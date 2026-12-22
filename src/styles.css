@@ -25,3 +25,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .cloud-panel{display:flex;flex-direction:column;gap:7px;padding:10px;margin-bottom:8px;border:1px solid #293748;border-radius:8px;background:#121a24;max-height:220px;overflow:auto}.cloud-project-row{display:flex;flex-direction:column;gap:3px;text-align:left;padding:8px;border:1px solid #263646;border-radius:6px;background:#18222c;color:#dce5f0;cursor:pointer}.cloud-project-row strong{font-size:11px}.cloud-project-row small,.cloud-panel>small{font-size:9px;color:#8290a4}.cloud-error{color:#ff8c9b!important}.cloud-project-row:disabled{opacity:.45;cursor:wait}
 
 .scene-name-input{width:150px;max-width:24vw;background:transparent;border:0;border-bottom:1px solid transparent;color:#dce5f0;font:inherit;outline:none;padding:2px 3px}.scene-name-input:focus{border-bottom-color:#00e5ff}.scene-name-input:hover{border-bottom-color:#344354}
+
+.mini-range-label{display:inline-flex;align-items:center;gap:4px;color:#8290a4;font:9px 'DM Mono',monospace;white-space:nowrap}.mini-range{width:48px;height:3px;accent-color:#00e5ff;vertical-align:middle}
