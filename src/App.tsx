@@ -47,7 +47,6 @@ export default function App() {
 
   const sampleTarget = (frame: number) => sampleChannel(frame, 'target');
   const sampleRoot = (frame: number) => sampleChannel(frame, 'root');
-  };
 
   const angles = useMemo(
     () => solveTwoBoneIK(rig.root, rig.target, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1),
