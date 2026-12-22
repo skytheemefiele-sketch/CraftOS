@@ -22,9 +22,9 @@ Updated: 2026-12-23
 - CI workflow for TypeScript typecheck and Vite production build.
 
 ## In progress / partial
-- Confirm the latest animation-engine commits pass CI and reach the intended Render service before treating the new controls as live.
+- Latest full-body rig, cloud-sync and audio features have passed CI at their respective commits; confirm the newest local-project and naming changes complete CI and Render deployment before treating every latest control as live.
 - Cloud project browser/list/load, create, and revision-aware updates are wired; revision conflicts are surfaced rather than overwritten. Conflict comparison/merge UI, automatic local-to-cloud reconciliation, and asset uploads (including cloud audio assets) are not yet complete.
-- Craft Motion is a functional foundation, not a full animation suite. Deeper parent-child pivot editing, mesh deformation/skin weights, swap layers, automatic paper cleanup/vectorization, advanced onion-skin controls, effects, audio and MP4/WebCodecs export remain. Current video export is a short WebM fallback, not MP4. Current video export is a short WebM fallback, not MP4.
+- Craft Motion is a functional foundation, not a full animation suite. Deeper parent-child pivot editing, mesh deformation/skin weights, swap layers, automatic paper cleanup/vectorization, advanced onion-skin controls, visual effects, and MP4/WebCodecs export remain. Current video export is a short WebM fallback with audio, not MP4.
 - Auth still needs password reset, Google OAuth, rate limiting, email verification, account recovery and production security review.
 - Admin role is assigned only to an account matching optional Render secret ADMIN_EMAIL at registration; no admin account has been bootstrapped yet.
 
