@@ -1,0 +1,18 @@
+const TOKEN_KEY='craftos.session';
+export type CraftUser={id:string;email:string;displayName:string;role:string};
+export function getToken(){return localStorage.getItem(TOKEN_KEY)}
+export async function apiRequest<T>(path:string,init:RequestInit={}):Promise<T>{
+ const token=getToken();
+ const response=await fetch(path,{...init,headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{}),...init.headers}});
+ if(!response.ok){const body=await response.json().catch(()=>({}));throw new Error(body.error||`request_failed_${response.status}`)}
+ return response.status===204?undefined as T:response.json();
+}
+export async function authenticate(email:string,password:string,displayName?:string,register=false){
+ const result=await apiRequest<{user:CraftUser;token:string}>(register?'/api/auth/register':'/api/auth/login',{method:'POST',body:JSON.stringify({email,password,displayName})});
+ localStorage.setItem(TOKEN_KEY,result.token);return result.user;
+}
+export async function currentUser(){return apiRequest<{user:CraftUser}>('/api/me').then(r=>r.user)}
+export async function signOut(){try{await apiRequest<void>('/api/auth/logout',{method:'POST'})}finally{localStorage.removeItem(TOKEN_KEY)}}
+export type CloudProject={id:string;name:string;aspect_ratio:string;revision:number;updated_at:string};
+export async function listCloudProjects(){return apiRequest<{projects:CloudProject[]}>('/api/projects').then(r=>r.projects)}
+export async function createCloudProject(name:string,document:unknown){return apiRequest<{project:CloudProject}>('/api/projects',{method:'POST',body:JSON.stringify({name,document})}).then(r=>r.project)}
