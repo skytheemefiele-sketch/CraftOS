@@ -1,44 +1,26 @@
 # CraftOS
+CraftOS is a mobile-first creative ecosystem delivered as a PWA. Craft Motion is the flagship animation studio.
 
-CraftOS is a mobile-first creative PWA. Its V1 flagship is **Craft Motion**, a browser-based character animation studio.
+## Implemented foundation
+- Vite + React + TypeScript frontend and responsive Craft Motion canvas.
+- Versioned rig/scene model, analytical two-bone IK, IndexedDB local autosave.
+- Express API: health/config, email-password account endpoints, project list/create, wallet read, lessons, and role-gated admin endpoints.
+- Neon PostgreSQL schema for users, sessions, projects, assets, credit ledger, payment transactions, earning claims, lessons, admin configuration, and audit events.
+- Render Blueprint for a Frankfurt Node web service serving the PWA and API.
 
-## Current milestone
+## Deferred integrations
+OAuth, payments, YouTube/Monetag verification, Backblaze B2, GPU inference and provider-specific credentials remain gated until secure flows and provider configuration are completed.
 
-This repository contains the first local-first studio slice:
-- Vite + React + TypeScript app shell
-- Interactive two-bone IK rig canvas
-- Versioned JSON rig and scene-chunk model
-- IndexedDB project persistence with 800 ms debounced autosave
-- JSON scene export and local reopen
-- Responsive dark studio UI
-
-Cloud sync, auth, payments, earning, and GPU-backed AI are intentionally not wired yet.
-
-## Run locally
-
+## Local development
 ```bash
 npm install
 npm run dev
 ```
-
-## Verify
-
+Set `DATABASE_URL` and a strong `JWT_SECRET` to run the API:
 ```bash
-npm run typecheck
-npm run build
+npm start
 ```
+Apply `db/migrations/001_initial.sql` to the dedicated CraftOS Neon database before enabling API-backed features.
 
-## First milestone acceptance
-
-1. Open the studio on a supported phone/tablet browser.
-2. Drag the target crosshair; the two-bone arm follows using analytical IK.
-3. Wait for the local save indicator.
-4. Reload the page; the pose should restore from IndexedDB.
-5. Export the scene JSON and inspect its versioned rig/chunk structure.
-
-## Architecture notes
-
-- Project state is local-first in IndexedDB.
-- Scene chunk and rig types are versioned from the first commit.
-- No credentials or external service dependencies are required for this milestone.
-- Cloud project quotas and orphan-file cleanup are Phase 2 server-side responsibilities.
+## Render
+The root `render.yaml` is the Render Blueprint. It expects `DATABASE_URL`; Render generates `JWT_SECRET`. Never commit secrets.
