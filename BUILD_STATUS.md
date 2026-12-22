@@ -1,6 +1,6 @@
 # CraftOS — Live Build Status
 
-Updated: 2026-12-22
+Updated: 2026-12-23
 
 ## Repository and infrastructure
 - GitHub: https://github.com/skytheemefiele-sketch/CraftOS (main)
@@ -13,7 +13,7 @@ Updated: 2026-12-22
 
 ## Implemented
 - React + TypeScript PWA shell, responsive hub navigation, Home/Create/Learn/Earn/Wallet surfaces, and standalone Motion route.
-- Craft Motion: versioned scene/rig model, analytical two-bone IK, draggable pose target, freehand drawing, drawing persistence in IndexedDB, scene JSON export, timeline frame seek, keyframe insertion and interpolation foundations, body blockout.
+- Craft Motion: versioned scene/rig model, analytical two-bone IK, draggable pose target, freehand drawing, drawing persistence in IndexedDB, scene JSON export, timeline frame seek, keyframe insertion, persisted animation tracks, linear/ease-in/ease-out/ease-in-out interpolation, adjacent-frame onion-skin pose previews, body blockout.
 - Express API: health/config, email/password registration/login, bcrypt password hashing, JWT auth, database-backed revocable sessions, logout, account profile, project create/list/read/update/archive, wallet read, public lessons, role-gated admin overview/config.
 - Hub account panel for sign-in and registration.
 - Neon tables for users/sessions/projects/assets/credit ledger and double-entry journal/payments/earning claims/lessons/admin configuration/audit log.
@@ -22,9 +22,9 @@ Updated: 2026-12-22
 - CI workflow for TypeScript typecheck and Vite production build.
 
 ## In progress / partial
-- Render deployment is being stabilized after first build failures caused by production install omitting React type declarations. The build dependency placement has been corrected; verify the newest deployment.
+- Confirm the latest animation-engine commits pass CI and reach the intended Render service before treating the new controls as live.
 - Full project cloud sync UI and local-to-cloud conflict resolution are not yet complete.
-- Craft Motion is a functional foundation, not a full animation suite. Full character rig hierarchy, editable pivots, mesh deformation, swap layers, scanning/vectorization, curves, onion skinning, effects, audio and MP4 export remain.
+- Craft Motion is a functional foundation, not a full animation suite. Full character rig hierarchy, editable pivots, mesh deformation, swap layers, scanning/vectorization, multi-channel transform curves, advanced onion-skin controls, effects, audio and MP4 export remain.
 - Auth still needs password reset, Google OAuth, rate limiting, email verification, account recovery and production security review.
 - Admin role is assigned only to an account matching optional Render secret ADMIN_EMAIL at registration; no admin account has been bootstrapped yet.
 
