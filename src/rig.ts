@@ -17,7 +17,9 @@ export type CraftRig = {
   target: Vec2;
 };
 
-export type SceneStroke = { points: Vec2[]; color: string; width: number };\n\nexport type SceneChunk = {
+export type SceneStroke = { points: Vec2[]; color: string; width: number };
+
+export type SceneChunk = {
   version: 1;
   id: string;
   name: string;
@@ -25,6 +27,7 @@ export type SceneStroke = { points: Vec2[]; color: string; width: number };\n\ne
   durationFrames: number;
   rig: CraftRig;
   updatedAt: number;
+  drawings: SceneStroke[];
 };
 
 export const starterRig = (): CraftRig => ({
@@ -62,6 +65,7 @@ export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = []): S
     fps: 24,
     durationFrames: 72,
     rig,
+    drawings,
     updatedAt: Date.now()
   };
 }
