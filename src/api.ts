@@ -15,4 +15,6 @@ export async function currentUser(){return apiRequest<{user:CraftUser}>('/api/me
 export async function signOut(){try{await apiRequest<void>('/api/auth/logout',{method:'POST'})}finally{localStorage.removeItem(TOKEN_KEY)}}
 export type CloudProject={id:string;name:string;aspect_ratio:string;revision:number;updated_at:string};
 export async function listCloudProjects(){return apiRequest<{projects:CloudProject[]}>('/api/projects').then(r=>r.projects)}
+export async function getCloudProject(id:string){return apiRequest<{project:CloudProject & {document:unknown}}>(`/api/projects/${encodeURIComponent(id)}`).then(r=>r.project)}
+export async function updateCloudProject(id:string,document:unknown,revision:number){return apiRequest<{project:CloudProject}>(`/api/projects/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({document,revision})}).then(r=>r.project)}
 export async function createCloudProject(name:string,document:unknown){return apiRequest<{project:CloudProject}>('/api/projects',{method:'POST',body:JSON.stringify({name,document})}).then(r=>r.project)}
