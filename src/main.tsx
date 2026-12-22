@@ -4,6 +4,7 @@ import App from './App';
 import Hub from './Hub';
 import './styles.css';
 import './hub.css';
+if ('serviceWorker' in navigator) window.addEventListener('load', () => { navigator.serviceWorker.register('/sw.js').catch(() => undefined); });
 import './hub.css';
 const path=location.pathname;
 const studio=path.startsWith('/motion/');
