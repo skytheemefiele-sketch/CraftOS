@@ -28,6 +28,24 @@ export async function saveScene(scene: SceneChunk): Promise<void> {
   db.close();
 }
 
+export async function listScenes(): Promise<Pick<SceneChunk,'id'|'name'|'updatedAt'>[]> {
+  const db = await openDb();
+  const rows = await new Promise<SceneChunk[]>((resolve,reject) => {
+    const tx=db.transaction(STORE,'readonly');
+    const request=tx.objectStore(STORE).getAll();
+    request.onsuccess=()=>resolve((request.result as SceneChunk[] | undefined) ?? []);
+    request.onerror=()=>reject(request.error ?? new Error('Could not list local projects'));
+  });
+  db.close();
+  return rows.map(({id,name,updatedAt})=>({id,name,updatedAt})).sort((a,b)=>b.updatedAt-a.updatedAt);
+}
+
+export async function deleteScene(id:string):Promise<void>{
+  const db=await openDb();
+  await new Promise<void>((resolve,reject)=>{const tx=db.transaction(STORE,'readwrite');tx.objectStore(STORE).delete(id);tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error ?? new Error('Delete failed'));});
+  db.close();
+}
+
 export async function loadScene(id: string): Promise<SceneChunk | null> {
   const db = await openDb();
   const value = await new Promise<SceneChunk | null>((resolve, reject) => {
