@@ -3,14 +3,14 @@ import helmet from 'helmet';
 import pg from 'pg';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const app=express(),{Pool}=pg,PORT=Number(process.env.PORT||10000),JWT_SECRET=process.env.JWT_SECRET;
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:undefined,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:10000}):null;
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../dist');
-app.disable('x-powered-by');app.set('trust proxy',1);app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:'12mb'}));
+app.disable('x-powered-by');app.set('trust proxy',1);app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:'12mb',verify:(req,_res,buf)=>{req.rawBody=Buffer.from(buf);}}));
 const db=(_q,s,n)=>pool?n():s.status(503).json({error:'database_not_configured'});
 const authRateWindows=new Map();
 function authRateLimit(q,s,n){const now=Date.now(),key=q.ip||q.socket.remoteAddress||'unknown',windowMs=15*60*1000;let entry=authRateWindows.get(key);if(!entry||now-entry.startedAt>=windowMs){entry={startedAt:now,count:0};authRateWindows.set(key,entry);}if(entry.count>=12){s.set('Retry-After',String(Math.ceil((windowMs-(now-entry.startedAt))/1000)));return s.status(429).json({error:'too_many_auth_attempts'});}entry.count++;if(authRateWindows.size>5000)for(const[k,v]of authRateWindows)if(now-v.startedAt>=windowMs)authRateWindows.delete(k);n();}
@@ -36,6 +36,29 @@ async function enforceProjectStorage(userId,document,excludeProjectId){
  const incoming=Buffer.byteLength(JSON.stringify(document??{}));
  if(Number(usage.rows[0].used)+incoming>Number(usage.rows[0].quota))throw Object.assign(new Error('storage_quota_exceeded'),{code:'STORAGE_QUOTA'});
 }
+
+const safeEqual=(left,right)=>{const a=Buffer.from(String(left??'')),b=Buffer.from(String(right??''));return a.length===b.length&&a.length>0&&timingSafeEqual(a,b);};
+async function settleVerifiedPayment(provider,reference,amountMinor,currency,payload){
+ const client=await pool.connect();
+ try{
+  await client.query('begin');
+  const found=await client.query('select * from payment_transactions where reference=$1 and provider=$2 for update',[reference,provider]);
+  if(!found.rowCount){await client.query('rollback');return false;}
+  const payment=found.rows[0];
+  if(payment.status==='verified'){await client.query('commit');return true;}
+  if(Number(payment.amount_minor)!==Number(amountMinor)||payment.currency!==currency||Number(payment.credit_amount)<=0){await client.query('rollback');return false;}
+  const userAccount='user:'+payment.user_id+':base',systemAccount='system:payments';
+  await client.query("insert into credit_journal_accounts(id,user_id,bucket) values($1,$2,'base') on conflict(id) do nothing",[userAccount,payment.user_id]);
+  await client.query("insert into credit_journal_accounts(id,user_id,bucket) values($1,null,'system') on conflict(id) do nothing",[systemAccount]);
+  const journal=await client.query("insert into credit_journal_transactions(reference,event_type,description) values($1,'PAYMENT_GRANT',$2) on conflict(reference) do nothing returning id",['payment:'+reference,'Verified '+provider+' payment']);
+  if(!journal.rowCount){await client.query('rollback');return false;}
+  await client.query("insert into credit_ledger(user_id,transaction_group,bucket,entry_type,amount,reference,description) values($1,$2,'base','GRANT',$3,$4,$5)",[payment.user_id,payment.id,payment.credit_amount,'payment:'+reference,'Purchased credits']);
+  await client.query('insert into credit_journal_entries(transaction_id,account_id,amount) values($1,$2,$3),($1,$4,$5)',[journal.rows[0].id,userAccount,payment.credit_amount,systemAccount,-payment.credit_amount]);
+  await client.query("update payment_transactions set status='verified',provider_payload=$2,updated_at=now() where id=$1",[payment.id,payload]);
+  await client.query('commit');return true;
+ }catch(error){await client.query('rollback');throw error;}finally{client.release();}
+}
+
 app.get('/healthz',async(_q,s)=>{try{if(pool)await pool.query('select 1');s.json({status:'ok',database:pool?'connected':'not_configured'})}catch{s.status(503).json({status:'degraded',database:'unavailable'})}});
 app.get('/api/config',async(_q,s)=>{let flags={ai_jobs_enabled:false,earn_claims_enabled:false};if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','earn_claims_enabled']]);for(const x of r.rows)flags[x.key]=x.value===true||x.value==='true'}catch{}s.json({product:'CraftOS',version:'0.2.0',flags})});
 app.post('/api/auth/register',authRateLimit,db,async(q,s)=>{const{email,password,displayName}=q.body||{};if(!email||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password.length<10)return s.status(400).json({error:'valid_email_and_10_character_password_required'});if(!JWT_SECRET)return s.status(503).json({error:'auth_not_configured'});try{const h=await bcrypt.hash(password,12),r=await pool.query("insert into users(email,display_name,password_hash,role) values(lower($1),$2,$3,case when lower($1)=lower(coalesce($4,'')) and $4<>'' then 'admin' else 'creator' end) returning id,email,display_name,role",[email,String(displayName||'').slice(0,80),h,process.env.ADMIN_EMAIL||'']),u=r.rows[0],token=await issueSession(u);s.status(201).json({user:{id:u.id,email:u.email,displayName:u.display_name},token})}catch(e){if(e.code==='23505')return s.status(409).json({error:'email_already_registered'});s.status(500).json({error:'registration_failed'})}});
@@ -47,10 +70,58 @@ app.put('/api/projects/:id',auth,db,async(q,s)=>{const{name,aspectRatio,document
 app.delete('/api/projects/:id',auth,db,async(q,s)=>{const r=await pool.query('update projects set archived_at=now() where id=$1 and user_id=$2 and archived_at is null returning id',[q.params.id,q.user.sub]);if(!r.rowCount)return s.status(404).json({error:'project_not_found'});s.status(204).end()});
 app.get('/api/projects',auth,db,async(q,s)=>{const r=await pool.query('select id,name,aspect_ratio,revision,updated_at from projects where user_id=$1 and archived_at is null order by updated_at desc limit 50',[q.user.sub]);s.json({projects:r.rows})});
 app.post('/api/projects',auth,db,async(q,s)=>{const{name,aspectRatio='9:16',document={}}=q.body||{};if(!name||typeof name!=='string')return s.status(400).json({error:'project_name_required'});try{await enforceProjectStorage(q.user.sub,document,null)}catch(e){if(e.code==='STORAGE_QUOTA')return s.status(413).json({error:'storage_quota_exceeded'});throw e;}const limit=await pool.query("select coalesce((select (value#>>'{}')::int from admin_config where key='free_project_limit'),5) as n");const c=await pool.query('select count(*)::int total from projects where user_id=$1 and archived_at is null',[q.user.sub]);if(c.rows[0].total>=limit.rows[0].n)return s.status(409).json({error:'free_project_limit_reached'});const r=await pool.query('insert into projects(user_id,name,aspect_ratio,document) values($1,$2,$3,$4) returning id,name,aspect_ratio,revision,document,updated_at',[q.user.sub,name.slice(0,100),aspectRatio,document]);s.status(201).json({project:r.rows[0]})});
+
+app.get('/api/wallet/packs',db,async(_q,s)=>{const r=await pool.query('select id,name,amount_minor,credits,currency from credit_packs where enabled=true order by sort_order,amount_minor');s.json({packs:r.rows})});
+app.post('/api/payments/checkout',auth,db,async(q,s)=>{
+ const{provider,packId}=q.body||{};
+ if(!['paystack','flutterwave'].includes(provider)||typeof packId!=='string')return s.status(400).json({error:'valid_provider_and_pack_required'});
+ const secret=provider==='paystack'?process.env.PAYSTACK_SECRET_KEY:process.env.FLUTTERWAVE_SECRET_KEY;
+ if(!secret)return s.status(503).json({error:'payment_provider_not_configured'});
+ const packResult=await pool.query('select * from credit_packs where id=$1 and enabled=true',[packId]);
+ if(!packResult.rowCount)return s.status(404).json({error:'credit_pack_unavailable'});
+ const pack=packResult.rows[0];if(pack.currency!=='NGN')return s.status(400).json({error:'unsupported_currency'});
+ const reference='craftos_'+randomUUID().replaceAll('-','');
+ const created=await pool.query("insert into payment_transactions(user_id,provider,reference,amount_minor,currency,credit_amount,status) values($1,$2,$3,$4,$5,$6,'pending') returning id",[q.user.sub,provider,reference,pack.amount_minor,pack.currency,pack.credits]);
+ try{
+  const base=process.env.APP_BASE_URL||'https://craftos-mrdk-mrdk.onrender.com';
+  let endpoint,body,headers={'Content-Type':'application/json'};
+  if(provider==='paystack'){endpoint='https://api.paystack.co/transaction/initialize';headers.Authorization='Bearer '+secret;body={email:q.user.email,amount:Number(pack.amount_minor),currency:pack.currency,reference,callback_url:base+'/wallet'};}
+  else{endpoint='https://api.flutterwave.com/v3/payments';headers.Authorization='Bearer '+secret;body={tx_ref:reference,amount:Number(pack.amount_minor)/100,currency:pack.currency,redirect_url:base+'/wallet',customer:{email:q.user.email},customizations:{title:'CraftOS credits',description:pack.name}};}
+  const response=await fetch(endpoint,{method:'POST',headers,body:JSON.stringify(body)});const result=await response.json();
+  const url=provider==='paystack'?result?.data?.authorization_url:result?.data?.link;
+  if(!response.ok||!url)throw new Error('payment_initialization_failed');
+  await pool.query('update payment_transactions set provider_payload=$2 where id=$1',[created.rows[0].id,result]);
+  s.status(201).json({reference,url,provider});
+ }catch(error){await pool.query("update payment_transactions set status='failed',provider_payload=$2 where id=$1",[created.rows[0].id,{error:error.message}]);s.status(502).json({error:'payment_initialization_failed'});}
+});
+app.post('/api/webhooks/paystack',db,async(q,s)=>{
+ const secret=process.env.PAYSTACK_SECRET_KEY;if(!secret)return s.status(503).end();
+ const expected=createHmac('sha512',secret).update(q.rawBody??'').digest('hex');
+ if(!safeEqual(q.headers['x-paystack-signature'],expected))return s.status(401).json({error:'invalid_webhook_signature'});
+ const event=q.body;if(event?.event!=='charge.success'||!event?.data?.reference)return s.status(200).json({received:true});
+ const verified=await fetch('https://api.paystack.co/transaction/verify/'+encodeURIComponent(event.data.reference),{headers:{Authorization:'Bearer '+secret}}).then(r=>r.json()).catch(()=>null);
+ const data=verified?.data;if(!verified?.status||data?.status!=='success')return s.status(400).json({error:'payment_not_verified'});
+ const ok=await settleVerifiedPayment('paystack',data.reference,data.amount,data.currency,event);
+ if(!ok)return s.status(409).json({error:'payment_mismatch_or_unknown_reference'});
+ s.json({received:true});
+});
+app.post('/api/webhooks/flutterwave',db,async(q,s)=>{
+ const secret=process.env.FLUTTERWAVE_SECRET_KEY,signature=q.headers['verif-hash'];if(!secret)return s.status(503).end();
+ if(!safeEqual(signature,secret))return s.status(401).json({error:'invalid_webhook_signature'});
+ const id=q.body?.data?.id;if(!id)return s.status(200).json({received:true});
+ const verified=await fetch('https://api.flutterwave.com/v3/transactions/'+encodeURIComponent(id)+'/verify',{headers:{Authorization:'Bearer '+secret}}).then(r=>r.json()).catch(()=>null);
+ const data=verified?.data;if(verified?.status!=='success'||data?.status!=='successful'||!data?.tx_ref)return s.status(400).json({error:'payment_not_verified'});
+ const ok=await settleVerifiedPayment('flutterwave',data.tx_ref,Math.round(Number(data.amount)*100),data.currency,q.body);
+ if(!ok)return s.status(409).json({error:'payment_mismatch_or_unknown_reference'});
+ s.json({received:true});
+});
+
 app.get('/api/wallet',auth,db,async(q,s)=>{const r=await pool.query('select bucket,coalesce(sum(amount),0)::bigint balance from credit_ledger where user_id=$1 group by bucket',[q.user.sub]);s.json({balances:r.rows})});
 app.get('/api/wallet/transactions',auth,db,async(q,s)=>{const r=await pool.query('select id,bucket,entry_type,amount,description,reference,created_at from credit_ledger where user_id=$1 order by created_at desc limit 50',[q.user.sub]);s.json({transactions:r.rows})});
 app.get('/api/lessons',db,async(_q,s)=>{const r=await pool.query('select id,title,cohort,summary,content,sort_order from lessons where published=true order by sort_order');s.json({lessons:r.rows})});
 app.get('/api/admin/overview',auth,admin,db,async(_q,s)=>{const r=await pool.query('select (select count(*) from users) users,(select count(*) from projects where archived_at is null) projects,(select count(*) from payment_transactions) payments');s.json({overview:r.rows[0]})});
+app.get('/api/admin/packs',auth,admin,db,async(_q,s)=>{const r=await pool.query('select id,name,amount_minor,credits,currency,enabled,sort_order from credit_packs order by sort_order,amount_minor');s.json({packs:r.rows})});
+app.put('/api/admin/packs/:id',auth,admin,db,async(q,s)=>{const{name,amountMinor,credits,currency='NGN',enabled=false,sortOrder=0}=q.body||{};if(!/^[a-z0-9_-]{2,40}$/.test(q.params.id)||!name||!Number.isSafeInteger(Number(amountMinor))||Number(amountMinor)<=0||!Number.isSafeInteger(Number(credits))||Number(credits)<=0||currency!=='NGN')return s.status(400).json({error:'invalid_credit_pack'});const r=await pool.query('insert into credit_packs(id,name,amount_minor,credits,currency,enabled,sort_order) values($1,$2,$3,$4,$5,$6,$7) on conflict(id) do update set name=excluded.name,amount_minor=excluded.amount_minor,credits=excluded.credits,currency=excluded.currency,enabled=excluded.enabled,sort_order=excluded.sort_order returning *',[q.params.id,String(name).slice(0,80),amountMinor,credits,currency,Boolean(enabled),Number(sortOrder)||0]);await pool.query('insert into admin_audit_log(actor_user_id,action,target,metadata) values($1,$2,$3,$4)',[q.user.sub,'credit_pack.upsert',q.params.id,{enabled:Boolean(enabled)}]);s.json({pack:r.rows[0]})});
 app.get('/api/admin/config',auth,admin,db,async(_q,s)=>{const r=await pool.query('select key,value,updated_at from admin_config order by key');s.json({config:r.rows})});
 app.put('/api/admin/config/:key',auth,admin,db,async(q,s)=>{const allowed=new Set(['ai_jobs_enabled','earn_claims_enabled','daily_gpu_spend_cap','gpu_endpoint_url','free_project_limit','free_storage_limit_bytes']);if(!allowed.has(q.params.key))return s.status(400).json({error:'unsupported_config_key'});const r=await pool.query('insert into admin_config(key,value,updated_by) values($1,$2,$3) on conflict(key) do update set value=excluded.value,updated_by=excluded.updated_by,updated_at=now() returning key,value,updated_at',[q.params.key,q.body?.value,q.user.sub]);await pool.query('insert into admin_audit_log(actor_user_id,action,target,metadata) values($1,$2,$3,$4)',[q.user.sub,'config.update',q.params.key,{value:q.body?.value}]);s.json({config:r.rows[0]})});
 app.use(express.static(root));app.get('*',async(q,s,n)=>{if(q.path.startsWith('/api/'))return n();try{s.type('html').send(await readFile(path.join(root,'index.html'),'utf8'))}catch{s.status(503).send('CraftOS frontend is building.')}});
