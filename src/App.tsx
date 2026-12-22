@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, CircleHelp, Download, FolderOpen, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
-import { createSceneChunk, solveTwoBoneIK, starterRig, type CraftRig, type Vec2 } from './rig';
+import { createSceneChunk, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type Vec2 } from './rig';
 import { loadScene, saveScene } from './storage';
 import { createCloudProject } from './api';
 
@@ -13,14 +13,28 @@ export default function App() {
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
   const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw'>('select');
   const [showGrid, setShowGrid] = useState(true);
+  const [onionSkin, setOnionSkin] = useState(true);
   const [strokes, setStrokes] = useState<{ points: Vec2[]; color: string; width: number }[]>([]);
   const [activeStroke, setActiveStroke] = useState<Vec2[] | null>(null);
   const [zoom, setZoom] = useState(100);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [keyframes, setKeyframes] = useState<{ frame: number; target: Vec2 }[]>([{ frame: 0, target: starterRig().target }, { frame: 72, target: { x: 0.69, y: 0.34 } }]);
+  const [keyframes, setKeyframes] = useState<MotionKeyframe[]>([{ frame: 0, target: starterRig().target, easing: 'linear' }, { frame: 72, target: { x: 0.69, y: 0.34 }, easing: 'ease-in-out' }]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef(false);
+
+  const sampleTarget = (frame: number) => {
+    const ordered = [...keyframes].sort((a,b) => a.frame-b.frame);
+    const left = [...ordered].reverse().find(k => k.frame <= frame) ?? ordered[0];
+    const right = ordered.find(k => k.frame >= frame) ?? ordered[ordered.length-1];
+    if (!left || !right) return rig.target;
+    let t = clamp((frame-left.frame)/Math.max(1,right.frame-left.frame),0,1);
+    const easing = left.easing ?? 'linear';
+    if (easing === 'ease-in') t *= t;
+    else if (easing === 'ease-out') t = 1-(1-t)*(1-t);
+    else if (easing === 'ease-in-out') t = t < 0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+    return { x:left.target.x+(right.target.x-left.target.x)*t, y:left.target.y+(right.target.y-left.target.y)*t };
+  };
 
   const angles = useMemo(
     () => solveTwoBoneIK(rig.root, rig.target, rig.bones[0].length, rig.bones[1].length),
@@ -53,6 +67,17 @@ export default function App() {
     const scale = Math.min(w, h) * (zoom / 100);
     const root = { x: rig.root.x * w, y: rig.root.y * h };
     const target = { x: rig.target.x * w, y: rig.target.y * h };
+    if (onionSkin) {
+      for (const ghostFrame of [Math.max(0,currentFrame-1), Math.min(72,currentFrame+1)]) {
+        if (ghostFrame === currentFrame) continue;
+        const ghostTarget = sampleTarget(ghostFrame);
+        const ghostAngles = solveTwoBoneIK(rig.root, ghostTarget, rig.bones[0].length, rig.bones[1].length);
+        const gx = ghostTarget.x*w, gy = ghostTarget.y*h;
+        const ge = {x:root.x+Math.cos(ghostAngles.shoulder)*rig.bones[0].length*scale,y:root.y+Math.sin(ghostAngles.shoulder)*rig.bones[0].length*scale};
+        const opacity = ghostFrame < currentFrame ? 'rgba(255,92,168,.32)' : 'rgba(0,229,255,.32)';
+        ctx.strokeStyle=opacity; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(root.x,root.y); ctx.lineTo(ge.x,ge.y); ctx.lineTo(gx,gy); ctx.stroke();
+      }
+    }
     const elbow = {
       x: root.x + Math.cos(angles.shoulder) * rig.bones[0].length * scale,
       y: root.y + Math.sin(angles.shoulder) * rig.bones[0].length * scale
@@ -113,7 +138,7 @@ export default function App() {
     ctx.fillText('ROOT', root.x - 17, root.y + 27);
     ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
-  }, [angles, rig, showGrid, zoom, strokes, activeStroke]);
+  }, [angles, rig, showGrid, zoom, strokes, activeStroke, onionSkin, currentFrame, keyframes]);
 
   useEffect(() => {
     draw();
@@ -129,11 +154,8 @@ export default function App() {
     const timer = window.setInterval(() => {
       setCurrentFrame(frame => {
         const next = frame >= 72 ? 0 : frame + 1;
-        const ordered = [...keyframes].sort((a,b) => a.frame-b.frame);
-        const left = [...ordered].reverse().find(k => k.frame <= next) ?? ordered[0];
-        const right = ordered.find(k => k.frame >= next) ?? ordered[ordered.length-1];
-        const t = clamp((next-left.frame)/Math.max(1,right.frame-left.frame),0,1);
-        if (left && right) setRig(current => ({...current,target:{x:left.target.x+(right.target.x-left.target.x)*t,y:left.target.y+(right.target.y-left.target.y)*t}}));
+        const target = sampleTarget(next);
+        setRig(current => ({...current,target}));
         return next;
       });
     }, 1000/24);
@@ -143,7 +165,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     loadScene('scene-001').then(scene => {
-      if (active && scene?.rig) { setRig(scene.rig); setStrokes(scene.drawings ?? []); }
+      if (active && scene?.rig) { setRig(scene.rig); setStrokes(scene.drawings ?? []); if(scene.keyframes?.length) setKeyframes(scene.keyframes); }
     }).catch(() => setSaved('error'));
     return () => { active = false; };
   }, []);
@@ -151,10 +173,10 @@ export default function App() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSaved('saving');
-      saveScene(createSceneChunk(rig, strokes)).then(() => setSaved('saved')).catch(() => setSaved('error'));
+      saveScene(createSceneChunk(rig, strokes, keyframes)).then(() => setSaved('saved')).catch(() => setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes]);
+  }, [rig, strokes, keyframes]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top)/rect.height,0.01,0.99)}; };
 
@@ -173,22 +195,18 @@ export default function App() {
   const cloudSave = async () => { setSaved('saving'); try { await createCloudProject('Craft Motion Scene', createSceneChunk(rig, strokes)); setSaved('cloud'); } catch { setSaved('error'); } };
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes), keyframes }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes, keyframes) }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
     URL.revokeObjectURL(url);
   };
 
-  const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target }]); };
-  const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target }].sort((a,b) => a.frame-b.frame));
+  const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, easing: 'linear' }]); };
+  const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, easing: 'ease-in-out' }].sort((a,b) => a.frame-b.frame));
   const seekFrame = (frame: number) => {
     setPlaying(false); setCurrentFrame(frame);
-    const ordered = [...keyframes].sort((a,b) => a.frame-b.frame);
-    const left = [...ordered].reverse().find(k => k.frame <= frame) ?? ordered[0];
-    const right = ordered.find(k => k.frame >= frame) ?? ordered[ordered.length-1];
-    const t = clamp((frame-left.frame)/Math.max(1,right.frame-left.frame),0,1);
-    if (left && right) setRig(current => ({...current,target:{x:left.target.x+(right.target.x-left.target.x)*t,y:left.target.y+(right.target.y-left.target.y)*t}}));
+    setRig(current => ({...current,target:sampleTarget(frame)}));
   };
 
   return (
@@ -211,7 +229,7 @@ export default function App() {
         <section className="studio">
           <div className="studio-toolbar">
             <div className="phase-tabs"><button className="phase active"><span>01</span> Setup</button><button className="phase"><span>02</span> Animate</button><button className="phase"><span>03</span> Render</button></div>
-            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
+            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
           </div>
 
           <div className="canvas-wrap">
@@ -230,7 +248,7 @@ export default function App() {
           </div>
 
           <div className="timeline">
-            <div className="timeline-head"><div><strong>SCENE 01</strong><span> · Untitled scene</span></div><div><button className="play-button" onClick={() => setPlaying(v => !v)} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button><span>00:{String(Math.floor(currentFrame/24)).padStart(2,"0")} / 00:03</span><button className="small-action" onClick={addKeyframe}>+ Key</button></div></div>
+            <div className="timeline-head"><div><strong>SCENE 01</strong><span> · Untitled scene</span></div><div><button className="play-button" onClick={() => setPlaying(v => !v)} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button><span>00:{String(Math.floor(currentFrame/24)).padStart(2,"0")} / 00:03</span><button className="small-action" onClick={addKeyframe}>+ Key</button><select aria-label="Keyframe easing" value={keyframes.find(k=>k.frame===currentFrame)?.easing ?? 'ease-in-out'} onChange={event=>setKeyframes(items=>items.map(k=>k.frame===currentFrame?{...k,easing:event.target.value as MotionKeyframe['easing']}:k))}><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option></select></div></div>
             <div className="ruler">{[0,12,24,36,48,60,72].map(frame => <button key={frame} onClick={() => seekFrame(frame)}>{frame}</button>)}</div>
             <div className="track"><span className="track-name">Rig · Arm</span><div className="track-lane" onClick={event => { const rect=event.currentTarget.getBoundingClientRect(); seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*72)); }}>{keyframes.map(key => <i key={key.frame} title={"Frame "+key.frame} style={{position:"absolute",left:(key.frame/72*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/72*100)+"%"}}/></div></div>
           </div>
@@ -242,7 +260,7 @@ export default function App() {
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
           <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
-          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
       </section>
       <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
