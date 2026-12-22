@@ -17,7 +17,7 @@ Required on Render:
 
 Optional:
 - `ADMIN_EMAIL`: exact email address that should receive the admin role on registration. Set before creating that account; never expose this value publicly.
-- Provider integration variables are intentionally not configured until credentials are available: `PAYSTACK_SECRET_KEY`, `FLUTTERWAVE_SECRET_KEY`, `APP_BASE_URL`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `SENDGRID_API_KEY`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `MONETAG_PUBLISHER_ID`, `GPU_ENDPOINT_URL`.
+- Provider integration variables are intentionally not configured until credentials are available: `PAYSTACK_SECRET_KEY`, `FLUTTERWAVE_SECRET_KEY`, `APP_BASE_URL`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_REGION`, `B2_ENDPOINT`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `SENDGRID_API_KEY`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `MONETAG_PUBLISHER_ID`, `GPU_ENDPOINT_URL`.
 
 ## Database migrations
 Apply migrations in order:
@@ -40,5 +40,5 @@ npm start
 ## Safety and feature flags
 - `earn_claims_enabled=false` and `ai_jobs_enabled=false` by default.
 - No fake wallet credits or ad rewards are issued.
-- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. YouTube/Monetag, B2 object storage, email and GPU integrations remain disabled until credentials and provider verification flows are configured.
+- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials and bucket settings are supplied. YouTube/Monetag, B2 object storage, email and GPU integrations remain disabled until credentials and provider verification flows are configured.
 - Cloud project quota defaults to 5 active projects; free asset storage defaults to 50 MB per user.
