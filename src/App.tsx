@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, CircleHelp, Download, FolderOpen, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
 import { createSceneChunk, solveTwoBoneIK, starterRig, type CraftRig, type Vec2 } from './rig';
 import { loadScene, saveScene } from './storage';
+import { createCloudProject } from './api';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -9,7 +10,7 @@ function clamp(value: number, min: number, max: number) {
 
 export default function App() {
   const [rig, setRig] = useState<CraftRig>(() => starterRig());
-  const [saved, setSaved] = useState<'saving' | 'saved' | 'local' | 'error'>('local');
+  const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
   const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [strokes, setStrokes] = useState<{ points: Vec2[]; color: string; width: number }[]>([]);
@@ -169,6 +170,8 @@ export default function App() {
     setRig(current => ({ ...current, target: point }));
   };
 
+  const cloudSave = async () => { setSaved('saving'); try { await createCloudProject('Craft Motion Scene', createSceneChunk(rig, strokes)); setSaved('cloud'); } catch { setSaved('error'); } };
+
   const exportJson = () => {
     const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes), keyframes }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -193,7 +196,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand"><div className="brand-mark">C</div><div><strong>CRAFT<span>OS</span></strong><small>CREATIVE OPERATING SYSTEM</small></div></div>
         <div className="project-name"><span className="live-dot" /> Craft Motion <span className="muted">/</span> First Rig <span className="chevron">⌄</span></div>
-        <div className="top-actions"><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help"><CircleHelp size={18}/></button><div className="avatar">S</div></div>
+        <div className="top-actions"><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help"><CircleHelp size={18}/></button><div className="avatar">S</div></div>
       </header>
 
       <section className="workspace">
@@ -239,7 +242,7 @@ export default function App() {
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
           <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
-          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
       </section>
       <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
