@@ -204,6 +204,7 @@ export default function App() {
 
   const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, easing: 'linear' }]); };
   const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, easing: 'ease-in-out' }].sort((a,b) => a.frame-b.frame));
+  const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
   const seekFrame = (frame: number) => {
     setPlaying(false); setCurrentFrame(frame);
     setRig(current => ({...current,target:sampleTarget(frame)}));
@@ -248,7 +249,7 @@ export default function App() {
           </div>
 
           <div className="timeline">
-            <div className="timeline-head"><div><strong>SCENE 01</strong><span> · Untitled scene</span></div><div><button className="play-button" onClick={() => setPlaying(v => !v)} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button><span>00:{String(Math.floor(currentFrame/24)).padStart(2,"0")} / 00:03</span><button className="small-action" onClick={addKeyframe}>+ Key</button><select aria-label="Keyframe easing" value={keyframes.find(k=>k.frame===currentFrame)?.easing ?? 'ease-in-out'} onChange={event=>setKeyframes(items=>items.map(k=>k.frame===currentFrame?{...k,easing:event.target.value as MotionKeyframe['easing']}:k))}><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option></select></div></div>
+            <div className="timeline-head"><div><strong>SCENE 01</strong><span> · Untitled scene</span></div><div><button className="play-button" onClick={() => setPlaying(v => !v)} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button><span>00:{String(Math.floor(currentFrame/24)).padStart(2,"0")} / 00:03</span><button className="small-action" onClick={addKeyframe}>+ Key</button><button className="small-action" onClick={deleteKeyframe} disabled={!keyframes.some(k=>k.frame===currentFrame) || keyframes.length<=1}>Delete key</button><select aria-label="Keyframe easing" disabled={!keyframes.some(k=>k.frame===currentFrame)} value={keyframes.find(k=>k.frame===currentFrame)?.easing ?? 'ease-in-out'} onChange={event=>setKeyframes(items=>items.map(k=>k.frame===currentFrame?{...k,easing:event.target.value as MotionKeyframe['easing']}:k))}><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option></select></div></div>
             <div className="ruler">{[0,12,24,36,48,60,72].map(frame => <button key={frame} onClick={() => seekFrame(frame)}>{frame}</button>)}</div>
             <div className="track"><span className="track-name">Rig · Arm</span><div className="track-lane" onClick={event => { const rect=event.currentTarget.getBoundingClientRect(); seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*72)); }}>{keyframes.map(key => <i key={key.frame} title={"Frame "+key.frame} style={{position:"absolute",left:(key.frame/72*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/72*100)+"%"}}/></div></div>
           </div>
