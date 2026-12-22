@@ -21,5 +21,7 @@ export type Lesson={id:string;title:string;cohort:string;summary:string;sort_ord
 export async function getLessons(){return apiRequest<{lessons:Lesson[]}>('/api/lessons').then(r=>r.lessons)}
 export type WalletBalance={bucket:'free_daily'|'promo'|'base';balance:string|number};
 export async function getWallet(){return apiRequest<{balances:WalletBalance[]}>('/api/wallet').then(r=>r.balances)}
+export type WalletTransaction={id:string;bucket:string;entry_type:string;amount:string|number;description:string;reference:string|null;created_at:string};
+export async function getWalletTransactions(){return apiRequest<{transactions:WalletTransaction[]}>('/api/wallet/transactions').then(r=>r.transactions)}
 export async function archiveCloudProject(id:string){return apiRequest<void>(`/api/projects/${encodeURIComponent(id)}`,{method:'DELETE'})}
 export async function createCloudProject(name:string,document:unknown){return apiRequest<{project:CloudProject}>('/api/projects',{method:'POST',body:JSON.stringify({name,document})}).then(r=>r.project)}
