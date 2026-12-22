@@ -28,3 +28,9 @@ export async function startCreditCheckout(packId:string,provider:'paystack'|'flu
 export async function getWalletTransactions(){return apiRequest<{transactions:WalletTransaction[]}>('/api/wallet/transactions').then(r=>r.transactions)}
 export async function archiveCloudProject(id:string){return apiRequest<void>(`/api/projects/${encodeURIComponent(id)}`,{method:'DELETE'})}
 export async function createCloudProject(name:string,document:unknown){return apiRequest<{project:CloudProject}>('/api/projects',{method:'POST',body:JSON.stringify({name,document})}).then(r=>r.project)}
+
+export type CraftAsset={id:string;project_id:string|null;mime_type:string;size_bytes:number|string;upload_status:string;created_at:string};
+export async function listAssets(){return apiRequest<{assets:CraftAsset[]}>('/api/assets').then(r=>r.assets)}
+export async function uploadAsset(file:File){const ticket=await apiRequest<{asset:CraftAsset;uploadUrl:string;method:'PUT';headers:Record<string,string>}>('/api/assets/upload-url',{method:'POST',body:JSON.stringify({name:file.name,contentType:file.type,sizeBytes:file.size})});const uploaded=await fetch(ticket.uploadUrl,{method:'PUT',headers:ticket.headers,body:file});if(!uploaded.ok)throw new Error('asset_upload_failed');return apiRequest<{asset:CraftAsset}>('/api/assets/'+encodeURIComponent(ticket.asset.id)+'/complete',{method:'POST'}).then(r=>r.asset)}
+export async function getAssetUrl(id:string){return apiRequest<{url:string}>(`/api/assets/${encodeURIComponent(id)}/download-url`).then(r=>r.url)}
+export async function deleteAsset(id:string){return apiRequest<void>(`/api/assets/${encodeURIComponent(id)}`,{method:'DELETE'})}
