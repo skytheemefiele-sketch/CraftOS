@@ -440,7 +440,7 @@ export default function App() {
               className={activeTool === 'select' ? 'rig-canvas' : 'rig-canvas pan-mode'}
               onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke([point]);}else{const point=canvasPoint(event);const root=rig.root;const target=rig.target;const distance=(p:Vec2)=>Math.hypot((p.x-(point?.x??0))*event.currentTarget.clientWidth,(p.y-(point?.y??0))*event.currentTarget.clientHeight);dragModeRef.current=point&&distance(root)<distance(target)&&distance(root)<28?'root':'target';dragRef.current=true;updateTarget(event);}}}
               onPointerMove={updateTarget}
-              onPointerUp={() => {dragRef.current=false;if(activeStroke&&activeStroke.length>1)setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:activeStroke,color:drawColor,width:drawWidth}]);setActiveStroke(null);}}
+              onPointerUp={() => {dragRef.current=false;const completed=activeStroke;if(completed&&completed.length>1){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:completed,color:drawColor,width:drawWidth}]);}setActiveStroke(null);}}
               onPointerCancel={() => {dragRef.current=false;setActiveStroke(null);}}
               aria-label="Interactive rig canvas. Drag the root pivot or target crosshair to move and pose the character."
             />
