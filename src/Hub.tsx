@@ -5,7 +5,6 @@ import AdminPanel from './AdminPanel';
 import { ArrowUpRight, BookOpen, Coins, Film, Home, LockKeyhole, Plus, Settings2, Sparkles, Wallet } from 'lucide-react';
 
 const items=[['Home','/','home'],['Create','/create','create'],['Learn','/learn','learn'],['Earn','/earn','earn'],['Wallet','/wallet','wallet']];
-const cohorts=['Zero-to-Motion','Physics & Timing','Acting & Emotion','Character Rigging Craft','Action & Fight Direction','Finishing & Storytelling'];
 export default function Hub(){
  const [page,setPage]=useState(location.pathname==='/create'?'Create':location.pathname==='/learn'?'Learn':location.pathname==='/earn'?'Earn':location.pathname==='/wallet'?'Wallet':location.pathname==='/admin'?'Admin':'Home');
  const [api,setApi]=useState('Checking API…');
