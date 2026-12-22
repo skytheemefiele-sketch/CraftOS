@@ -19,6 +19,8 @@ app.disable('x-powered-by');app.set('trust proxy',1);app.use(helmet({contentSecu
 const db=(_q,s,n)=>pool?n():s.status(503).json({error:'database_not_configured'});
 const authRateWindows=new Map();
 function authRateLimit(q,s,n){const now=Date.now(),key=q.ip||q.socket.remoteAddress||'unknown',windowMs=15*60*1000;let entry=authRateWindows.get(key);if(!entry||now-entry.startedAt>=windowMs){entry={startedAt:now,count:0};authRateWindows.set(key,entry);}if(entry.count>=12){s.set('Retry-After',String(Math.ceil((windowMs-(now-entry.startedAt))/1000)));return s.status(429).json({error:'too_many_auth_attempts'});}entry.count++;if(authRateWindows.size>5000)for(const[k,v]of authRateWindows)if(now-v.startedAt>=windowMs)authRateWindows.delete(k);n();}
+const userActionWindows=new Map();
+function userActionLimit(action,max,windowMs){return(q,s,n)=>{const now=Date.now(),key=q.user.sub+':'+action;let entry=userActionWindows.get(key);if(!entry||now-entry.startedAt>=windowMs){entry={startedAt:now,count:0};userActionWindows.set(key,entry);}if(entry.count>=max){s.set('Retry-After',String(Math.ceil((windowMs-(now-entry.startedAt))/1000)));return s.status(429).json({error:'action_rate_limited'});}entry.count++;n();};}
 const hashToken = token => createHash('sha256').update(token).digest('hex');
 async function issueSession(user){
  const token=jwt.sign({sub:user.id,role:user.role,email:user.email,jti:randomUUID()},JWT_SECRET,{expiresIn:'7d'});
@@ -96,7 +98,7 @@ app.post('/api/projects',auth,db,async(q,s)=>{const{name,aspectRatio='9:16',docu
 
 
 app.get('/api/assets',auth,db,async(q,s)=>{const r=await pool.query("select id,project_id,mime_type,size_bytes,upload_status,created_at from assets where user_id=$1 and is_temporary=false order by created_at desc limit 100",[q.user.sub]);s.json({assets:r.rows})});
-app.post('/api/assets/upload-url',auth,db,async(q,s)=>{
+app.post('/api/assets/upload-url',auth,userActionLimit('asset-upload',30,60*60*1000),db,async(q,s)=>{
  if(!b2)return s.status(503).json({error:'object_storage_not_configured'});
  const{name,contentType,sizeBytes,projectId}=q.body||{};
  const allowed=new Set(['image/jpeg','image/png','image/webp','audio/mpeg','audio/mp4','audio/wav','audio/ogg','video/webm','video/mp4']);
@@ -127,7 +129,7 @@ app.delete('/api/assets/:id',auth,db,async(q,s)=>{
 });
 
 app.get('/api/wallet/packs',db,async(_q,s)=>{const r=await pool.query('select id,name,amount_minor,credits,currency from credit_packs where enabled=true order by sort_order,amount_minor');s.json({packs:r.rows})});
-app.post('/api/payments/checkout',auth,db,async(q,s)=>{
+app.post('/api/payments/checkout',auth,userActionLimit('payment-checkout',6,60*60*1000),db,async(q,s)=>{
  const{provider,packId}=q.body||{};
  if(!['paystack','flutterwave'].includes(provider)||typeof packId!=='string')return s.status(400).json({error:'valid_provider_and_pack_required'});
  const secret=provider==='paystack'?process.env.PAYSTACK_SECRET_KEY:process.env.FLUTTERWAVE_SECRET_KEY;
