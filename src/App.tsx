@@ -169,7 +169,7 @@ export default function App() {
       ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke();
     };
     strokes.forEach(stroke => paintStroke(stroke.points,stroke.color,stroke.width));
-    if(activeStroke) paintStroke(activeStroke,'#ff5ca8',3);
+    if(activeStroke) paintStroke(activeStroke,drawColor,drawWidth);
 
     // Simple full-body character blockout around the editable IK arm.
     const unit = scale;
