@@ -12,7 +12,22 @@ const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATAB
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../dist');
 app.disable('x-powered-by');app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:'1mb'}));
 const db=(_q,s,n)=>pool?n():s.status(503).json({error:'database_not_configured'});
-function auth(q,s,n){const t=(q.headers.authorization||'').replace(/^Bearer\s+/i,'');if(!t||!JWT_SECRET)return s.status(401).json({error:'authentication_required'});try{q.user=jwt.verify(t,JWT_SECRET);n()}catch{return s.status(401).json({error:'invalid_session'})}}
+const hashToken = token => createHash('sha256').update(token).digest('hex');
+async function issueSession(user){
+ const token=jwt.sign({sub:user.id,role:user.role,email:user.email,jti:randomUUID()},JWT_SECRET,{expiresIn:'7d'});
+ await pool.query("insert into user_sessions(user_id,token_hash,expires_at) values($1,$2,now()+interval '7 days')",[user.id,hashToken(token)]);
+ return token;
+}
+async function auth(q,s,n){
+ const token=(q.headers.authorization||'').replace(/^Bearer\\s+/i,'');
+ if(!token||!JWT_SECRET)return s.status(401).json({error:'authentication_required'});
+ try{
+  const claims=jwt.verify(token,JWT_SECRET);
+  const session=await pool.query('select 1 from user_sessions where user_id=$1 and token_hash=$2 and revoked_at is null and expires_at>now()',[claims.sub,hashToken(token)]);
+  if(!session.rowCount)return s.status(401).json({error:'session_expired'});
+  q.user=claims;n();
+ }catch{return s.status(401).json({error:'invalid_session'})}
+}
 const admin=(q,s,n)=>q.user?.role==='admin'?n():s.status(403).json({error:'admin_required'});
 app.get('/healthz',async(_q,s)=>{try{if(pool)await pool.query('select 1');s.json({status:'ok',database:pool?'connected':'not_configured'})}catch{s.status(503).json({status:'degraded',database:'unavailable'})}});
 app.get('/api/config',async(_q,s)=>{let flags={ai_jobs_enabled:false,earn_claims_enabled:false};if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','earn_claims_enabled']]);for(const x of r.rows)flags[x.key]=x.value===true||x.value==='true'}catch{}s.json({product:'CraftOS',version:'0.2.0',flags})});
