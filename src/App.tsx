@@ -65,7 +65,12 @@ export default function App() {
     if (backgroundImage && imageRef.current?.complete) {
       ctx.globalAlpha = 0.42;
       ctx.filter = scanCleanup ? 'grayscale(1) contrast(1.65) brightness(1.08)' : 'none';
-      ctx.drawImage(imageRef.current, 0, 0, w, h);
+      const imageWidth = imageRef.current.naturalWidth || imageRef.current.width;
+      const imageHeight = imageRef.current.naturalHeight || imageRef.current.height;
+      const imageScale = Math.min(w / imageWidth, h / imageHeight);
+      const imageX = (w - imageWidth * imageScale) / 2;
+      const imageY = (h - imageHeight * imageScale) / 2;
+      ctx.drawImage(imageRef.current, imageX, imageY, imageWidth * imageScale, imageHeight * imageScale);
       ctx.filter = 'none';
       ctx.globalAlpha = 1;
     }
