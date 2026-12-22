@@ -64,6 +64,24 @@ async function settleVerifiedPayment(provider,reference,amountMinor,currency,pay
  }catch(error){await client.query('rollback');throw error;}finally{client.release();}
 }
 
+
+async function grantDailyCredits(userId){
+ const configured=await pool.query("select coalesce((value#>>'{}')::bigint,0) amount from admin_config where key='free_daily_credit_amount'");
+ const amount=Number(configured.rows[0]?.amount||0);if(!Number.isSafeInteger(amount)||amount<=0)return;
+ const day=new Date().toISOString().slice(0,10),reference='daily:'+userId+':'+day,client=await pool.connect(),group=randomUUID();
+ try{
+  await client.query('begin');
+  const grant=await client.query("insert into credit_ledger(user_id,transaction_group,bucket,entry_type,amount,reference,description,expires_at) values($1,$2,'free_daily','GRANT',$3,$4,'Daily free credits',date_trunc('day',now())+interval '1 day') on conflict(reference) do nothing returning id",[userId,group,amount,reference]);
+  if(!grant.rowCount){await client.query('commit');return;}
+  const userAccount='user:'+userId+':free_daily',systemAccount='system:daily';
+  await client.query("insert into credit_journal_accounts(id,user_id,bucket) values($1,$2,'free_daily') on conflict(id) do nothing",[userAccount,userId]);
+  await client.query("insert into credit_journal_accounts(id,user_id,bucket) values($1,null,'system') on conflict(id) do nothing",[systemAccount]);
+  const journal=await client.query("insert into credit_journal_transactions(reference,event_type,description) values($1,'DAILY_GRANT','Daily free credit grant') returning id",[reference]);
+  await client.query('insert into credit_journal_entries(transaction_id,account_id,amount) values($1,$2,$3),($1,$4,$5)',[journal.rows[0].id,userAccount,amount,systemAccount,-amount]);
+  await client.query('commit');
+ }catch(error){await client.query('rollback');throw error;}finally{client.release();}
+}
+
 app.get('/healthz',async(_q,s)=>{try{if(pool)await pool.query('select 1');s.json({status:'ok',database:pool?'connected':'not_configured'})}catch{s.status(503).json({status:'degraded',database:'unavailable'})}});
 app.get('/api/config',async(_q,s)=>{let flags={ai_jobs_enabled:false,earn_claims_enabled:false};if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','earn_claims_enabled']]);for(const x of r.rows)flags[x.key]=x.value===true||x.value==='true'}catch{}s.json({product:'CraftOS',version:'0.2.0',flags})});
 app.post('/api/auth/register',authRateLimit,db,async(q,s)=>{const{email,password,displayName}=q.body||{};if(!email||!/^\S+@\S+\.\S+$/.test(email)||typeof password!=='string'||password.length<10)return s.status(400).json({error:'valid_email_and_10_character_password_required'});if(!JWT_SECRET)return s.status(503).json({error:'auth_not_configured'});try{const h=await bcrypt.hash(password,12),r=await pool.query("insert into users(email,display_name,password_hash,role) values(lower($1),$2,$3,case when lower($1)=lower(coalesce($4,'')) and $4<>'' then 'admin' else 'creator' end) returning id,email,display_name,role",[email,String(displayName||'').slice(0,80),h,process.env.ADMIN_EMAIL||'']),u=r.rows[0],token=await issueSession(u);s.status(201).json({user:{id:u.id,email:u.email,displayName:u.display_name},token})}catch(e){if(e.code==='23505')return s.status(409).json({error:'email_already_registered'});s.status(500).json({error:'registration_failed'})}});
@@ -153,14 +171,14 @@ app.post('/api/webhooks/flutterwave',db,async(q,s)=>{
  s.json({received:true});
 });
 
-app.get('/api/wallet',auth,db,async(q,s)=>{const r=await pool.query('select bucket,coalesce(sum(amount),0)::bigint balance from credit_ledger where user_id=$1 group by bucket',[q.user.sub]);s.json({balances:r.rows})});
+app.get('/api/wallet',auth,db,async(q,s)=>{await grantDailyCredits(q.user.sub);const r=await pool.query("select bucket,coalesce(sum(amount) filter(where expires_at is null or expires_at>now()),0)::bigint balance from credit_ledger where user_id=$1 group by bucket",[q.user.sub]);s.json({balances:r.rows})});
 app.get('/api/wallet/transactions',auth,db,async(q,s)=>{const r=await pool.query('select id,bucket,entry_type,amount,description,reference,created_at from credit_ledger where user_id=$1 order by created_at desc limit 50',[q.user.sub]);s.json({transactions:r.rows})});
 app.get('/api/lessons',db,async(_q,s)=>{const r=await pool.query('select id,title,cohort,summary,content,sort_order from lessons where published=true order by sort_order');s.json({lessons:r.rows})});
 app.get('/api/admin/overview',auth,admin,db,async(_q,s)=>{const r=await pool.query('select (select count(*) from users) users,(select count(*) from projects where archived_at is null) projects,(select count(*) from payment_transactions) payments');s.json({overview:r.rows[0]})});
 app.get('/api/admin/packs',auth,admin,db,async(_q,s)=>{const r=await pool.query('select id,name,amount_minor,credits,currency,enabled,sort_order from credit_packs order by sort_order,amount_minor');s.json({packs:r.rows})});
 app.put('/api/admin/packs/:id',auth,admin,db,async(q,s)=>{const{name,amountMinor,credits,currency='NGN',enabled=false,sortOrder=0}=q.body||{};if(!/^[a-z0-9_-]{2,40}$/.test(q.params.id)||!name||!Number.isSafeInteger(Number(amountMinor))||Number(amountMinor)<=0||!Number.isSafeInteger(Number(credits))||Number(credits)<=0||currency!=='NGN')return s.status(400).json({error:'invalid_credit_pack'});const r=await pool.query('insert into credit_packs(id,name,amount_minor,credits,currency,enabled,sort_order) values($1,$2,$3,$4,$5,$6,$7) on conflict(id) do update set name=excluded.name,amount_minor=excluded.amount_minor,credits=excluded.credits,currency=excluded.currency,enabled=excluded.enabled,sort_order=excluded.sort_order returning *',[q.params.id,String(name).slice(0,80),amountMinor,credits,currency,Boolean(enabled),Number(sortOrder)||0]);await pool.query('insert into admin_audit_log(actor_user_id,action,target,metadata) values($1,$2,$3,$4)',[q.user.sub,'credit_pack.upsert',q.params.id,{enabled:Boolean(enabled)}]);s.json({pack:r.rows[0]})});
 app.get('/api/admin/config',auth,admin,db,async(_q,s)=>{const r=await pool.query('select key,value,updated_at from admin_config order by key');s.json({config:r.rows})});
-app.put('/api/admin/config/:key',auth,admin,db,async(q,s)=>{const allowed=new Set(['ai_jobs_enabled','earn_claims_enabled','daily_gpu_spend_cap','gpu_endpoint_url','free_project_limit','free_storage_limit_bytes']);if(!allowed.has(q.params.key))return s.status(400).json({error:'unsupported_config_key'});const r=await pool.query('insert into admin_config(key,value,updated_by) values($1,$2,$3) on conflict(key) do update set value=excluded.value,updated_by=excluded.updated_by,updated_at=now() returning key,value,updated_at',[q.params.key,q.body?.value,q.user.sub]);await pool.query('insert into admin_audit_log(actor_user_id,action,target,metadata) values($1,$2,$3,$4)',[q.user.sub,'config.update',q.params.key,{value:q.body?.value}]);s.json({config:r.rows[0]})});
+app.put('/api/admin/config/:key',auth,admin,db,async(q,s)=>{const allowed=new Set(['ai_jobs_enabled','earn_claims_enabled','free_daily_credit_amount','daily_gpu_spend_cap','gpu_endpoint_url','free_project_limit','free_storage_limit_bytes']);if(!allowed.has(q.params.key))return s.status(400).json({error:'unsupported_config_key'});const r=await pool.query('insert into admin_config(key,value,updated_by) values($1,$2,$3) on conflict(key) do update set value=excluded.value,updated_by=excluded.updated_by,updated_at=now() returning key,value,updated_at',[q.params.key,q.body?.value,q.user.sub]);await pool.query('insert into admin_audit_log(actor_user_id,action,target,metadata) values($1,$2,$3,$4)',[q.user.sub,'config.update',q.params.key,{value:q.body?.value}]);s.json({config:r.rows[0]})});
 app.use(express.static(root));app.get('*',async(q,s,n)=>{if(q.path.startsWith('/api/'))return n();try{s.type('html').send(await readFile(path.join(root,'index.html'),'utf8'))}catch{s.status(503).send('CraftOS frontend is building.')}});
 app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.status(500).json({error:'internal_server_error'})});
 
