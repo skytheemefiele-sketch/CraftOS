@@ -13,6 +13,9 @@ export default function App() {
   const [activeTool, setActiveTool] = useState<'select' | 'hand'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [zoom, setZoom] = useState(100);
+  const [currentFrame, setCurrentFrame] = useState(0);
+  const [playing, setPlaying] = useState(false);
+  const [keyframes, setKeyframes] = useState<{ frame: number; target: Vec2 }[]>([{ frame: 0, target: starterRig().target }, { frame: 72, target: { x: 0.69, y: 0.34 } }]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const dragRef = useRef(false);
 
@@ -121,14 +124,23 @@ export default function App() {
   };
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify(createSceneChunk(rig), null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig), keyframes }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
     URL.revokeObjectURL(url);
   };
 
-  const reset = () => setRig(starterRig());
+  const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target }]); };
+  const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target }].sort((a,b) => a.frame-b.frame));
+  const seekFrame = (frame: number) => {
+    setPlaying(false); setCurrentFrame(frame);
+    const ordered = [...keyframes].sort((a,b) => a.frame-b.frame);
+    const left = [...ordered].reverse().find(k => k.frame <= frame) ?? ordered[0];
+    const right = ordered.find(k => k.frame >= frame) ?? ordered[ordered.length-1];
+    const t = clamp((frame-left.frame)/Math.max(1,right.frame-left.frame),0,1);
+    if (left && right) setRig(current => ({...current,target:{x:left.target.x+(right.target.x-left.target.x)*t,y:left.target.y+(right.target.y-left.target.y)*t}}));
+  };
 
   return (
     <main className="app-shell">
@@ -168,9 +180,9 @@ export default function App() {
           </div>
 
           <div className="timeline">
-            <div className="timeline-head"><div><strong>SCENE 01</strong><span> · Untitled scene</span></div><div><button className="play-button"><Play size={13} fill="currentColor"/></button><span>00:00 / 00:03</span></div></div>
-            <div className="ruler"><span>00</span><span>12</span><span>24</span><span>36</span><span>48</span><span>60</span><span>72</span></div>
-            <div className="track"><span className="track-name">Rig · Arm</span><div className="track-lane"><i/><i/><i/></div></div>
+            <div className="timeline-head"><div><strong>SCENE 01</strong><span> · Untitled scene</span></div><div><button className="play-button" onClick={() => setPlaying(v => !v)} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button><span>00:{String(Math.floor(currentFrame/24)).padStart(2,"0")} / 00:03</span><button className="small-action" onClick={addKeyframe}>+ Key</button></div></div>
+            <div className="ruler">{[0,12,24,36,48,60,72].map(frame => <button key={frame} onClick={() => seekFrame(frame)}>{frame}</button>)}</div>
+            <div className="track"><span className="track-name">Rig · Arm</span><div className="track-lane" onClick={event => { const rect=event.currentTarget.getBoundingClientRect(); seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*72)); }}>{keyframes.map(key => <i key={key.frame} title={"Frame "+key.frame} style={{position:"absolute",left:(key.frame/72*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/72*100)+"%"}}/></div></div>
           </div>
         </section>
 
