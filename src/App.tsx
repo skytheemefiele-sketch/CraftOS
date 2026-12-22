@@ -64,7 +64,22 @@ export default function App() {
     ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(target.x, target.y); ctx.stroke();
     ctx.setLineDash([]);
 
+    // Simple full-body character blockout around the editable IK arm.
+    const unit = scale;
+    const neck = { x: root.x, y: root.y - unit * 0.15 };
+    const hip = { x: root.x, y: root.y + unit * 0.36 };
+    const head = { x: root.x, y: root.y - unit * 0.29 };
     ctx.lineCap = 'round';
+    ctx.strokeStyle = '#7f91a8'; ctx.lineWidth = 17;
+    ctx.beginPath(); ctx.moveTo(neck.x, neck.y); ctx.lineTo(hip.x, hip.y); ctx.stroke();
+    ctx.fillStyle = '#dce6f1'; ctx.beginPath(); ctx.arc(head.x, head.y, unit * 0.105, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#7f91a8'; ctx.lineWidth = 9;
+    ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(hip.x-unit*0.12, hip.y+unit*0.29); ctx.lineTo(hip.x-unit*0.14, hip.y+unit*0.48); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(hip.x+unit*0.12, hip.y+unit*0.29); ctx.lineTo(hip.x+unit*0.14, hip.y+unit*0.48); ctx.stroke();
+    ctx.strokeStyle = '#52647a'; ctx.lineWidth = 10;
+    ctx.beginPath(); ctx.moveTo(root.x-unit*0.12, root.y-unit*0.13); ctx.lineTo(root.x-unit*0.3, root.y+unit*0.03); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(root.x+unit*0.12, root.y-unit*0.13); ctx.lineTo(root.x+unit*0.29, root.y+unit*0.03); ctx.stroke();
+
     ctx.lineWidth = 13;
     ctx.strokeStyle = '#00e5ff';
     ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(elbow.x, elbow.y); ctx.stroke();
@@ -95,6 +110,22 @@ export default function App() {
     observer.observe(canvas);
     return () => observer.disconnect();
   }, [draw]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const timer = window.setInterval(() => {
+      setCurrentFrame(frame => {
+        const next = frame >= 72 ? 0 : frame + 1;
+        const ordered = [...keyframes].sort((a,b) => a.frame-b.frame);
+        const left = [...ordered].reverse().find(k => k.frame <= next) ?? ordered[0];
+        const right = ordered.find(k => k.frame >= next) ?? ordered[ordered.length-1];
+        const t = clamp((next-left.frame)/Math.max(1,right.frame-left.frame),0,1);
+        if (left && right) setRig(current => ({...current,target:{x:left.target.x+(right.target.x-left.target.x)*t,y:left.target.y+(right.target.y-left.target.y)*t}}));
+        return next;
+      });
+    }, 1000/24);
+    return () => window.clearInterval(timer);
+  }, [playing,keyframes]);
 
   useEffect(() => {
     let active = true;
@@ -189,7 +220,7 @@ export default function App() {
         <aside className="inspector">
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
           <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>2 bones · IK enabled</small></div></div></div>
-          <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>02</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div></div>
+          <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
           <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
           <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && setRig(scene.rig)).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
