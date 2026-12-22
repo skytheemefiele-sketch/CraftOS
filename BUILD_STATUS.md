@@ -14,6 +14,8 @@ Updated: 2026-12-22
 - Applied the initial schema migration to the dedicated Neon database and seeded the six curriculum cohort records.
 - Added Render Blueprint `render.yaml` for a Frankfurt Node web service, with a generated JWT secret and a manual DATABASE_URL secret.
 - Added CraftOS hub navigation and initial Home, Create, Learn, Earn, and Wallet surfaces; the full-screen Motion studio remains on its own route.
+- Added an offline PWA shell with a web app manifest and service worker registration.
+- Extended Craft Motion with a full-body character blockout, timeline frame seeking, keyframe insertion, and interpolation playback foundations.
 - Added API/backend and deployment documentation.
 
 ## Infrastructure status
@@ -28,7 +30,7 @@ Updated: 2026-12-22
 - Timeline, keyframe editing, Bezier curves, onion skinning, effects, audio and chunked MP4 export.
 - Full offline PWA service worker, sync/revision conflict handling, and asset storage adapter.
 - Complete auth/session lifecycle, Google OAuth, password reset and role provisioning.
-- Correct double-entry ledger posting/holds/settlement/refunds/expiry/reconciliation services and transactional tests.
+- Complete journal posting/holds/settlement/refunds/expiry/reconciliation services and transactional tests.
 - Paystack/Flutterwave webhooks, YouTube/Monetag verification, fraud controls.
 - Backblaze B2 integration and orphan cleanup worker.
 - AI job lifecycle, provider-neutral GPU adapter, spend breaker and refunds.
@@ -36,4 +38,5 @@ Updated: 2026-12-22
 
 ## Verification
 - GitHub Actions workflow is present. Latest run after hub integration was queued at last check; earlier CI run for dependency changes succeeded. Do not treat the current tree as verified until the latest run completes.
+- Latest typecheck workflow run is in progress after fixing unused imports and implicit-any route parameters; previous runs failed on those exact TypeScript issues. Re-check the newest run before calling the build verified.
 - No user acceptance testing has been run. As requested, consolidate device and end-to-end testing after feature completion.
