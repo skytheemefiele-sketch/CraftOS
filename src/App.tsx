@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, Camera, CircleHelp, Download, FolderOpen, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
+import { Activity, Camera, Music2, CircleHelp, Download, FolderOpen, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
 import { createSceneChunk, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type Vec2 } from './rig';
 import { loadScene, saveScene } from './storage';
 import { createCloudProject, getCloudProject, listCloudProjects, updateCloudProject, type CloudProject } from './api';
@@ -17,6 +17,8 @@ export default function App() {
   const [onionSkin, setOnionSkin] = useState(true);
   const [backgroundImage, setBackgroundImage] = useState<string | undefined>(undefined);
   const [scanCleanup, setScanCleanup] = useState(false);
+  const [audioDataUrl, setAudioDataUrl] = useState<string | undefined>(undefined);
+  const [audioName, setAudioName] = useState<string | undefined>(undefined);
   const [strokes, setStrokes] = useState<{ points: Vec2[]; color: string; width: number }[]>([]);
   const [activeStroke, setActiveStroke] = useState<Vec2[] | null>(null);
   const [zoom, setZoom] = useState(100);
@@ -33,6 +35,8 @@ export default function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const scanInputRef = useRef<HTMLInputElement>(null);
+  const audioInputRef = useRef<HTMLInputElement>(null);
+  const audioRef = useRef<HTMLAudioElement>(null);
   const dragRef = useRef(false);
   const dragModeRef = useRef<'target' | 'root'>('target');
 
@@ -227,7 +231,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     loadScene('scene-001').then(scene => {
-      if (active && scene?.rig) { setRig(normalizeRig(scene.rig)); setStrokes(scene.drawings ?? []); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); if(scene.keyframes?.length) setKeyframes(scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root}))); }
+      if (active && scene?.rig) { setRig(normalizeRig(scene.rig)); setStrokes(scene.drawings ?? []); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); if(scene.keyframes?.length) setKeyframes(scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root}))); }
     }).catch(() => setSaved('error')).finally(() => { if (active) setHydrated(true); });
     return () => { active = false; };
   }, []);
@@ -236,10 +240,10 @@ export default function App() {
     if (!hydrated) return;
     const timer = window.setTimeout(() => {
       setSaved('saving');
-      saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup)).then(() => setSaved('saved')).catch(() => setSaved('error'));
+      saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName)).then(() => setSaved('saved')).catch(() => setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, hydrated]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, hydrated]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top)/rect.height,0.01,0.99)}; };
 
@@ -253,6 +257,18 @@ export default function App() {
       y: clamp((event.clientY - rect.top) / rect.height, 0.04, 0.96)
     };
     setRig(current => dragModeRef.current === 'root' ? ({ ...current, root: point }) : ({ ...current, target: point }));
+  };
+
+  const importAudio = async (file?: File) => {
+    if (!file) return;
+    if (file.size > 8 * 1024 * 1024) { setCloudError('Audio files must be 8 MB or smaller for local storage.'); return; }
+    try { const dataUrl=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);}); setAudioDataUrl(dataUrl); setAudioName(file.name); }
+    catch { setSaved('error'); }
+  };
+
+  const togglePlayback = () => {
+    if (playing) { setPlaying(false); audioRef.current?.pause(); }
+    else { if(audioRef.current){audioRef.current.currentTime=currentFrame/24;void audioRef.current.play().catch(()=>setCloudError('Tap play again to allow audio playback.'));} setPlaying(true); }
   };
 
   const importScan = async (file?: File) => {
@@ -341,7 +357,7 @@ export default function App() {
         <section className="studio">
           <div className="studio-toolbar">
             <div className="phase-tabs"><button className="phase active"><span>01</span> Setup</button><button className="phase"><span>02</span> Animate</button><button className="phase"><span>03</span> Render</button></div>
-            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>{backgroundImage && <><button className="small-action" onClick={() => setScanCleanup(v => !v)}>{scanCleanup ? 'Clean scan on' : 'Clean scan off'}</button><button className="small-action" onClick={() => {setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportVideo} disabled={exporting}><Download size={14}/> {exporting ? 'Recording…' : 'Export video'}</button><button className="small-action" onClick={exportJson}><Download size={14}/> Scene JSON</button></div>
+            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button><button className="small-action" onClick={() => audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>{audioDataUrl && <button className="small-action" onClick={() => {setAudioDataUrl(undefined);setAudioName(undefined);audioRef.current?.pause();}}>Clear audio</button>}<input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/><audio ref={audioRef} src={audioDataUrl} loop preload="auto" hidden/>{backgroundImage && <><button className="small-action" onClick={() => setScanCleanup(v => !v)}>{scanCleanup ? 'Clean scan on' : 'Clean scan off'}</button><button className="small-action" onClick={() => {setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportVideo} disabled={exporting}><Download size={14}/> {exporting ? 'Recording…' : 'Export video'}</button><button className="small-action" onClick={exportJson}><Download size={14}/> Scene JSON</button></div>
           </div>
 
           <div className="canvas-wrap">
@@ -360,7 +376,7 @@ export default function App() {
           </div>
 
           <div className="timeline">
-            <div className="timeline-head"><div><strong>SCENE 01</strong><span> · Untitled scene</span></div><div><button className="play-button" onClick={() => setPlaying(v => !v)} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button><span>00:{String(Math.floor(currentFrame/24)).padStart(2,"0")} / 00:03</span><button className="small-action" onClick={addKeyframe}>+ Key</button><button className="small-action" onClick={deleteKeyframe} disabled={!keyframes.some(k=>k.frame===currentFrame) || keyframes.length<=1}>Delete key</button><select aria-label="Keyframe easing" disabled={!keyframes.some(k=>k.frame===currentFrame)} value={keyframes.find(k=>k.frame===currentFrame)?.easing ?? 'ease-in-out'} onChange={event=>setKeyframes(items=>items.map(k=>k.frame===currentFrame?{...k,easing:event.target.value as MotionKeyframe['easing']}:k))}><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option></select></div></div>
+            <div className="timeline-head"><div><strong>SCENE 01</strong><span> · Untitled scene{audioName ? ` · ♪ ${audioName}` : ''}</span></div><div><button className="play-button" onClick={togglePlayback} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button><span>00:{String(Math.floor(currentFrame/24)).padStart(2,"0")} / 00:03</span><button className="small-action" onClick={addKeyframe}>+ Key</button><button className="small-action" onClick={deleteKeyframe} disabled={!keyframes.some(k=>k.frame===currentFrame) || keyframes.length<=1}>Delete key</button><select aria-label="Keyframe easing" disabled={!keyframes.some(k=>k.frame===currentFrame)} value={keyframes.find(k=>k.frame===currentFrame)?.easing ?? 'ease-in-out'} onChange={event=>setKeyframes(items=>items.map(k=>k.frame===currentFrame?{...k,easing:event.target.value as MotionKeyframe['easing']}:k))}><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option></select></div></div>
             <div className="ruler">{[0,12,24,36,48,60,72].map(frame => <button key={frame} onClick={() => seekFrame(frame)}>{frame}</button>)}</div>
             <div className="track"><span className="track-name">Rig · Arm</span><div className="track-lane" onClick={event => { const rect=event.currentTarget.getBoundingClientRect(); seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*72)); }}>{keyframes.map(key => <i key={key.frame} title={"Frame "+key.frame} style={{position:"absolute",left:(key.frame/72*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/72*100)+"%"}}/></div></div>
           </div>
@@ -372,7 +388,7 @@ export default function App() {
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>{rig.bones.length+3}</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>IK ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>IK CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left arm</span><small>FK CHAIN</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left / right legs</span><small>FK CHAINS</small></div></div>
           <div className="inspector-section"><div className="section-title">FK LIMB POSE <span>6 JOINTS</span></div>{[['left-upper','Left upper arm'],['left-fore','Left forearm'],['left-thigh','Left thigh'],['left-shin','Left shin'],['right-thigh','Right thigh'],['right-shin','Right shin']].map(([id,label])=>{const bone=rig.bones.find(item=>item.id===id);return bone?<div className="property" key={id}><span>{label} · {Math.round(bone.angle*180/Math.PI)}°</span><input className="bone-slider" aria-label={`${label} angle`} type="range" min="-3.14" max="3.14" step="0.03" value={bone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,angle:Number(event.target.value)}:item)}))}/></div>:null})}</div><div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Upper arm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[0].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===0?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Forearm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[1].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===1?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Bend direction</span><button className="small-action" onClick={()=>setRig(current=>({...current,bend:current.bend===-1?1:-1}))}>{rig.bend===-1?'Reverse':'Forward'}</button></div><div className="property"><span>Root pivot X / Y</span><strong>{rig.root.x.toFixed(2)} / {rig.root.y.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
-          <div className="inspector-footer">{cloudPanel && <div className="cloud-panel"><div className="section-title">CLOUD PROJECTS <button className="small-action" onClick={()=>void refreshCloudProjects()} disabled={cloudBusy}>Refresh</button></div><button className="small-action" onClick={()=>{setCloudProjectId(null);setCloudRevision(null);setCloudPanel(false);setCloudError('');}}>＋ Save as new cloud project</button>{cloudBusy && <small>Loading cloud files…</small>}{cloudProjects.map(project=><button className="cloud-project-row" key={project.id} onClick={()=>void loadCloudProject(project.id)} disabled={cloudBusy}><strong>{project.name}</strong><small>{new Date(project.updated_at).toLocaleString()}</small></button>)}{!cloudBusy && !cloudProjects.length && !cloudError && <small>No cloud projects yet.</small>}</div>}{cloudError && <small className="cloud-error">{cloudError}</small>}<button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> {cloudProjectId ? 'Sync cloud' : 'Cloud save'}</button><button className="folder-button" onClick={() => {const next=!cloudPanel;setCloudPanel(next);if(next)void refreshCloudProjects();}}><FolderOpen size={15}/> {cloudPanel ? 'Close cloud' : 'Cloud projects'}</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setCloudProjectId(null),setCloudRevision(null),setRig(normalizeRig(scene.rig)), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+          <div className="inspector-footer">{cloudPanel && <div className="cloud-panel"><div className="section-title">CLOUD PROJECTS <button className="small-action" onClick={()=>void refreshCloudProjects()} disabled={cloudBusy}>Refresh</button></div><button className="small-action" onClick={()=>{setCloudProjectId(null);setCloudRevision(null);setCloudPanel(false);setCloudError('');}}>＋ Save as new cloud project</button>{cloudBusy && <small>Loading cloud files…</small>}{cloudProjects.map(project=><button className="cloud-project-row" key={project.id} onClick={()=>void loadCloudProject(project.id)} disabled={cloudBusy}><strong>{project.name}</strong><small>{new Date(project.updated_at).toLocaleString()}</small></button>)}{!cloudBusy && !cloudProjects.length && !cloudError && <small>No cloud projects yet.</small>}</div>}{cloudError && <small className="cloud-error">{cloudError}</small>}<button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> {cloudProjectId ? 'Sync cloud' : 'Cloud save'}</button><button className="folder-button" onClick={() => {const next=!cloudPanel;setCloudPanel(next);if(next)void refreshCloudProjects();}}><FolderOpen size={15}/> {cloudPanel ? 'Close cloud' : 'Cloud projects'}</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setCloudProjectId(null),setCloudRevision(null),setRig(normalizeRig(scene.rig)), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), setAudioDataUrl(scene.audioDataUrl), setAudioName(scene.audioName), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
       </section>
       <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
