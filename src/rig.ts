@@ -54,6 +54,13 @@ export const starterRig = (): CraftRig => ({
   bend: 1
 });
 
+export function normalizeRig(rig: CraftRig): CraftRig {
+  const defaults = starterRig();
+  const bones = defaults.bones.map(base => ({...base, ...(rig.bones.find(bone => bone.id === base.id) ?? {})}));
+  const known = new Set(defaults.bones.map(bone => bone.id));
+  return {...defaults, ...rig, bones: [...bones, ...rig.bones.filter(bone => !known.has(bone.id))]};
+}
+
 export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, bend = 1) {
   const dx = target.x - root.x;
   const dy = target.y - root.y;
