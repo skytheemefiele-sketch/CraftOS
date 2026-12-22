@@ -47,6 +47,21 @@ export default function App() {
 
   const sampleTarget = (frame: number) => sampleChannel(frame, 'target');
   const sampleRoot = (frame: number) => sampleChannel(frame, 'root');
+  const sampleBoneAngle = (frame: number, boneId: string): number => {
+    const ordered = [...keyframes].sort((a,b) => a.frame-b.frame);
+    const left = [...ordered].reverse().find(k => k.frame <= frame) ?? ordered[0];
+    const right = ordered.find(k => k.frame >= frame) ?? ordered[ordered.length-1];
+    const fallback = rig.bones.find(b => b.id === boneId)?.angle ?? 0;
+    if (!left || !right) return fallback;
+    let t = clamp((frame-left.frame)/Math.max(1,right.frame-left.frame),0,1);
+    if (left.easing === 'ease-in') t *= t;
+    else if (left.easing === 'ease-out') t = 1-(1-t)*(1-t);
+    else if (left.easing === 'ease-in-out') t = t < 0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+    const from = left.boneAngles?.[boneId] ?? fallback;
+    const to = right.boneAngles?.[boneId] ?? from;
+    const delta = Math.atan2(Math.sin(to-from),Math.cos(to-from));
+    return from + delta*t;
+  };
 
   const angles = useMemo(
     () => solveTwoBoneIK(rig.root, rig.target, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1),
@@ -138,11 +153,17 @@ export default function App() {
     ctx.strokeStyle = '#7f91a8'; ctx.lineWidth = 17;
     ctx.beginPath(); ctx.moveTo(neck.x, neck.y); ctx.lineTo(hip.x, hip.y); ctx.stroke();
     ctx.fillStyle = '#dce6f1'; ctx.beginPath(); ctx.arc(head.x, head.y, unit * 0.105, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = '#7f91a8'; ctx.lineWidth = 9;
-    ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(hip.x-unit*0.12, hip.y+unit*0.29); ctx.lineTo(hip.x-unit*0.14, hip.y+unit*0.48); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(hip.x, hip.y); ctx.lineTo(hip.x+unit*0.12, hip.y+unit*0.29); ctx.lineTo(hip.x+unit*0.14, hip.y+unit*0.48); ctx.stroke();
-    ctx.strokeStyle = '#52647a'; ctx.lineWidth = 10;
-    ctx.beginPath(); ctx.moveTo(root.x-unit*0.12, root.y-unit*0.13); ctx.lineTo(root.x-unit*0.3, root.y+unit*0.03); ctx.stroke();
+    const fkBone = (id:string) => rig.bones.find(b=>b.id===id)!;
+    const drawFkChain = (start:{x:number;y:number}, firstId:string, secondId:string, color:string) => {
+      const first=fkBone(firstId), second=fkBone(secondId);
+      const joint={x:start.x+Math.cos(first.angle)*first.length*unit,y:start.y+Math.sin(first.angle)*first.length*unit};
+      const tip={x:joint.x+Math.cos(second.angle)*second.length*unit,y:joint.y+Math.sin(second.angle)*second.length*unit};
+      ctx.strokeStyle=color;ctx.lineWidth=9;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(joint.x,joint.y);ctx.lineTo(tip.x,tip.y);ctx.stroke();
+      ctx.fillStyle='#b8c6d7';ctx.beginPath();ctx.arc(joint.x,joint.y,5,0,Math.PI*2);ctx.fill();
+    };
+    drawFkChain({x:root.x-unit*.12,y:root.y-unit*.13},'left-upper','left-fore','#52647a');
+    drawFkChain(hip,'left-thigh','left-shin','#7f91a8');
+    drawFkChain(hip,'right-thigh','right-shin','#7f91a8');
     ctx.beginPath(); ctx.moveTo(root.x+unit*0.12, root.y-unit*0.13); ctx.lineTo(root.x+unit*0.29, root.y+unit*0.03); ctx.stroke();
 
     ctx.lineWidth = 13;
@@ -190,7 +211,7 @@ export default function App() {
         const next = frame >= 72 ? 0 : frame + 1;
         const target = sampleTarget(next);
         const root = sampleRoot(next);
-        setRig(current => ({...current,target,root}));
+        setRig(current => ({...current,target,root,bones:current.bones.map(bone=>({...bone,angle:sampleBoneAngle(next,bone.id)}))}));
         return next;
       });
     }, 1000/24);
@@ -285,11 +306,11 @@ export default function App() {
   };
 
   const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, root: starterRig().root, easing: 'linear' as const }]); };
-  const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
+  const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, boneAngles: Object.fromEntries(rig.bones.map(bone=>[bone.id,bone.angle])), easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
   const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
   const seekFrame = (frame: number) => {
     setPlaying(false); setCurrentFrame(frame);
-    setRig(current => ({...current,target:sampleTarget(frame),root:sampleRoot(frame)}));
+    setRig(current => ({...current,target:sampleTarget(frame),root:sampleRoot(frame),bones:current.bones.map(bone=>({...bone,angle:sampleBoneAngle(frame,bone.id)}))}));
   };
 
   return (
@@ -340,8 +361,8 @@ export default function App() {
         <aside className="inspector">
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
           <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>2 bones · IK enabled</small></div></div></div>
-          <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
-          <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Upper arm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[0].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===0?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Forearm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[1].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===1?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Bend direction</span><button className="small-action" onClick={()=>setRig(current=>({...current,bend:current.bend===-1?1:-1}))}>{rig.bend===-1?'Reverse':'Forward'}</button></div><div className="property"><span>Root pivot X / Y</span><strong>{rig.root.x.toFixed(2)} / {rig.root.y.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
+          <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>{rig.bones.length+3}</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>IK ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>IK CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left arm</span><small>FK CHAIN</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left / right legs</span><small>FK CHAINS</small></div></div>
+          <div className="inspector-section"><div className="section-title">FK LIMB POSE <span>6 JOINTS</span></div>{[['left-upper','Left upper arm'],['left-fore','Left forearm'],['left-thigh','Left thigh'],['left-shin','Left shin'],['right-thigh','Right thigh'],['right-shin','Right shin']].map(([id,label])=>{const bone=rig.bones.find(item=>item.id===id);return bone?<div className="property" key={id}><span>{label} · {Math.round(bone.angle*180/Math.PI)}°</span><input className="bone-slider" aria-label={`${label} angle`} type="range" min="-3.14" max="3.14" step="0.03" value={bone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,angle:Number(event.target.value)}:item)}))}/></div>:null})}</div><div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Upper arm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[0].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===0?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Forearm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[1].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===1?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Bend direction</span><button className="small-action" onClick={()=>setRig(current=>({...current,bend:current.bend===-1?1:-1}))}>{rig.bend===-1?'Reverse':'Forward'}</button></div><div className="property"><span>Root pivot X / Y</span><strong>{rig.root.x.toFixed(2)} / {rig.root.y.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
           <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
