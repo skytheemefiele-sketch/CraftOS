@@ -39,6 +39,7 @@ export default function App() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const audioSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
+  const audioOutputConnectedRef = useRef(false);
   const dragRef = useRef(false);
   const dragModeRef = useRef<'target' | 'root'>('target');
 
@@ -306,7 +307,7 @@ export default function App() {
       audioContextRef.current ??= new AudioContext();
       audioSourceRef.current ??= audioContextRef.current.createMediaElementSource(audioRef.current);
       audioDestination = audioContextRef.current.createMediaStreamDestination();
-      audioSourceRef.current.connect(audioContextRef.current.destination);
+      if(!audioOutputConnectedRef.current){audioSourceRef.current.connect(audioContextRef.current.destination);audioOutputConnectedRef.current=true;}
       audioSourceRef.current.connect(audioDestination);
       await audioContextRef.current.resume();
     }
