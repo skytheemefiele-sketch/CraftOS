@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getCreditPacks, getLessons, getToken, getWallet, getWalletTransactions, startCreditCheckout, type CreditPack, type Lesson, type WalletBalance, type WalletTransaction } from './api';
 import AuthPanel from './AuthPanel';
 import AdminPanel from './AdminPanel';
-import { ArrowUpRight, BookOpen, Coins, Film, Home, LockKeyhole, Plus, Settings2, Sparkles, Wallet } from 'lucide-react';
+import { Activity, ArrowUpRight, BookOpen, Coins, Film, Home, LockKeyhole, Plus, Settings2, Sparkles, Wallet } from 'lucide-react';
 
 const items=[['Home','/','home'],['Create','/create','create'],['Learn','/learn','learn'],['Earn','/earn','earn'],['Wallet','/wallet','wallet']];
 export default function Hub(){
