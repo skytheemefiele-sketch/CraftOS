@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { authenticate, currentUser, getToken, signOut, type CraftUser } from './api';
 
 export default function AuthPanel(){
@@ -11,7 +11,7 @@ export default function AuthPanel(){
  const [error,setError]=useState('');
  const [busy,setBusy]=useState(false);
  useEffect(()=>{if(getToken())currentUser().then(setUser).catch(()=>signOut().catch(()=>undefined));},[]);
- async function submit(e:React.FormEvent){
+ async function submit(e:FormEvent){
   e.preventDefault();setBusy(true);setError('');
   try{setUser(await authenticate(email,password,displayName,register));setPassword('');setOpen(false);}
   catch(err){setError(err instanceof Error?err.message:'Could not sign in');}
