@@ -364,6 +364,50 @@ export default function App() {
 
   const exportFrame = () => { const canvas=canvasRef.current; if(!canvas)return; canvas.toBlob(blob=>{if(!blob){setCloudError('Could not export this frame.');return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;const base=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase();link.download=base+'-frame-'+String(currentFrame).padStart(3,'0')+'.png';link.click();URL.revokeObjectURL(url);},'image/png'); };
 
+  const exportMp4 = async () => {
+    const canvas=canvasRef.current;if(!canvas)return;
+    const originalRig=rig,originalFrame=currentFrame;
+    setExporting(true);setCloudError('');
+    try{
+      const {Output,Mp4OutputFormat,BufferTarget,CanvasSource,AudioBufferSource,Quality,getFirstEncodableVideoCodec,getFirstEncodableAudioCodec}=await import('mediabunny');
+      const format=new Mp4OutputFormat({fastStart:'in-memory'});
+      const codec=await getFirstEncodableVideoCodec(format.getSupportedVideoCodecs(),{width:canvas.width,height:canvas.height});
+      if(!codec)throw new Error('This browser does not expose a compatible MP4 video encoder.');
+      const target=new BufferTarget();
+      const output=new Output({format,target});
+      const videoSource=new CanvasSource(canvas,{codec,quality:new Quality('high'),transform:{frameRate:24}});
+      output.addVideoTrack(videoSource);
+      let audioSource:InstanceType<typeof AudioBufferSource>|undefined;
+      let decodedAudio:AudioBuffer|undefined;
+      if(audioDataUrl){
+        const audioCodec=await getFirstEncodableAudioCodec(format.getSupportedAudioCodecs());
+        if(audioCodec){
+          const context=audioContextRef.current??new AudioContext();audioContextRef.current=context;
+          const response=await fetch(audioDataUrl);decodedAudio=await context.decodeAudioData(await response.arrayBuffer());
+          const frames=Math.max(1,Math.floor(decodedAudio.sampleRate*3)),looped=context.createBuffer(decodedAudio.numberOfChannels,frames,decodedAudio.sampleRate);
+          for(let channel=0;channel<decodedAudio.numberOfChannels;channel++){const source=decodedAudio.getChannelData(channel),destination=looped.getChannelData(channel);for(let index=0;index<frames;index++)destination[index]=source[index%source.length];}
+          audioSource=new AudioBufferSource({codec:audioCodec,quality:new Quality('high')});output.addAudioTrack(audioSource);
+          decodedAudio=looped;
+        }
+      }
+      await output.start();
+      for(let frame=0;frame<72;frame++){
+        setCurrentFrame(frame);
+        setRig({...originalRig,target:sampleTarget(frame),root:sampleRoot(frame),bones:originalRig.bones.map(bone=>({...bone,angle:sampleBoneAngle(bone.id,frame)}))});
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+        await videoSource.add(frame/24,1/24);
+      }
+      if(audioSource&&decodedAudio)await audioSource.add(decodedAudio);
+      videoSource.close();audioSource?.close();
+      await output.finalize();
+      const buffer=target.buffer;if(!buffer)throw new Error('MP4 output was empty.');
+      const blob=new Blob([buffer],{type:'video/mp4'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase()+'.mp4';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+      setSaved('saved');
+    }catch(error){setCloudError(error instanceof Error?'MP4 export unavailable: '+error.message:'MP4 export failed. Use WebM preview on this browser.');}
+    finally{setCurrentFrame(originalFrame);setRig(originalRig);setExporting(false);}
+  };
+
   const exportVideo = async () => {
     const canvas = canvasRef.current;
     if (!canvas || !('MediaRecorder' in window) || !canvas.captureStream) { setSaved('error'); return; }
@@ -443,7 +487,7 @@ export default function App() {
         <section className="studio">
           <div className="studio-toolbar">
             <div className="phase-tabs"><button className="phase active"><span>01</span> Setup</button><button className="phase"><span>02</span> Animate</button><button className="phase"><span>03</span> Render</button></div>
-            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button>{onionSkin && <><label className="mini-range-label">Range <input className="mini-range" aria-label="Onion skin range" type="range" min="1" max="4" step="1" value={onionRange} onChange={event=>setOnionRange(Number(event.target.value))}/>{onionRange}</label><label className="mini-range-label">Opacity <input className="mini-range" aria-label="Onion skin opacity" type="range" min="0.1" max="0.6" step="0.05" value={onionOpacity} onChange={event=>setOnionOpacity(Number(event.target.value))}/></label></>}<button className="small-action" onClick={() => setGlowEnabled(v => !v)}>{glowEnabled ? 'Glow FX on' : 'Glow FX off'}</button><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button><button className="small-action" onClick={() => audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>{audioDataUrl && <button className="small-action" onClick={() => {setAudioDataUrl(undefined);setAudioName(undefined);audioRef.current?.pause();}}>Clear audio</button>}<input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/><audio ref={audioRef} src={audioDataUrl} loop preload="auto" hidden/>{backgroundImage && <><button className="small-action" onClick={() => setScanCleanup(v => !v)}>{scanCleanup ? 'Clean scan on' : 'Clean scan off'}</button><label className="mini-range-label">Threshold <input className="mini-range" aria-label="Vectorization threshold" type="range" min="40" max="220" step="5" value={vectorThreshold} onChange={event=>setVectorThreshold(Number(event.target.value))}/>{vectorThreshold}</label><button className="small-action" onClick={vectorizeScan}>Vectorize scan</button><button className="small-action" onClick={() => {setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><button className="small-action" onClick={undoDrawing} disabled={!strokeUndo.length}>Undo ink</button><button className="small-action" onClick={redoDrawing} disabled={!strokeRedo.length}>Redo ink</button><label className="draw-setting">Ink <input aria-label="Drawing ink colour" type="color" value={drawColor} onChange={event=>setDrawColor(event.target.value)}/></label><label className="draw-setting">Size <input aria-label="Drawing brush size" type="range" min="1" max="12" value={drawWidth} onChange={event=>setDrawWidth(Number(event.target.value))}/></label><button className="small-action" onClick={clearDrawings} disabled={!strokes.length}>Clear ink</button><button className="small-action" onClick={exportFrame}><Download size={14}/> PNG frame</button><button className="small-action" onClick={exportVideo} disabled={exporting}><Download size={14}/> {exporting ? 'Recording…' : 'Export video'}</button><button className="small-action" onClick={exportJson}><Download size={14}/> Scene JSON</button></div>
+            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button>{onionSkin && <><label className="mini-range-label">Range <input className="mini-range" aria-label="Onion skin range" type="range" min="1" max="4" step="1" value={onionRange} onChange={event=>setOnionRange(Number(event.target.value))}/>{onionRange}</label><label className="mini-range-label">Opacity <input className="mini-range" aria-label="Onion skin opacity" type="range" min="0.1" max="0.6" step="0.05" value={onionOpacity} onChange={event=>setOnionOpacity(Number(event.target.value))}/></label></>}<button className="small-action" onClick={() => setGlowEnabled(v => !v)}>{glowEnabled ? 'Glow FX on' : 'Glow FX off'}</button><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button><button className="small-action" onClick={() => audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>{audioDataUrl && <button className="small-action" onClick={() => {setAudioDataUrl(undefined);setAudioName(undefined);audioRef.current?.pause();}}>Clear audio</button>}<input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/><audio ref={audioRef} src={audioDataUrl} loop preload="auto" hidden/>{backgroundImage && <><button className="small-action" onClick={() => setScanCleanup(v => !v)}>{scanCleanup ? 'Clean scan on' : 'Clean scan off'}</button><label className="mini-range-label">Threshold <input className="mini-range" aria-label="Vectorization threshold" type="range" min="40" max="220" step="5" value={vectorThreshold} onChange={event=>setVectorThreshold(Number(event.target.value))}/>{vectorThreshold}</label><button className="small-action" onClick={vectorizeScan}>Vectorize scan</button><button className="small-action" onClick={() => {setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><button className="small-action" onClick={undoDrawing} disabled={!strokeUndo.length}>Undo ink</button><button className="small-action" onClick={redoDrawing} disabled={!strokeRedo.length}>Redo ink</button><label className="draw-setting">Ink <input aria-label="Drawing ink colour" type="color" value={drawColor} onChange={event=>setDrawColor(event.target.value)}/></label><label className="draw-setting">Size <input aria-label="Drawing brush size" type="range" min="1" max="12" value={drawWidth} onChange={event=>setDrawWidth(Number(event.target.value))}/></label><button className="small-action" onClick={clearDrawings} disabled={!strokes.length}>Clear ink</button><button className="small-action" onClick={exportFrame}><Download size={14}/> PNG frame</button><button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button><button className="small-action" onClick={exportVideo} disabled={exporting}><Download size={14}/> {exporting ? 'Recording…' : 'Export video'}</button><button className="small-action" onClick={exportJson}><Download size={14}/> Scene JSON</button></div>
           </div>
 
           <div className="canvas-wrap">
