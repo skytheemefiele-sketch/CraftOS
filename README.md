@@ -3,9 +3,9 @@ CraftOS is a mobile-first creative ecosystem delivered as a PWA. Craft Motion is
 
 ## Current implementation
 - Vite + React + TypeScript hub and responsive Craft Motion canvas.
-- Versioned rig/scene model, analytical two-bone IK, freehand vector drawing, IndexedDB local autosave, JSON scene export and keyframe interpolation foundations.
+- Versioned rig/scene model, analytical two-bone IK, editable full-body FK rig, hero/chibi/tall presets, freehand drawing with undo/redo and adjustable ink, IndexedDB local autosave, PNG frame and JSON scene export, audio and WebM preview export.
 - Express API with health/config, email/password registration and login, database-backed revocable sessions, account profile, cloud project create/list/read/update/archive, wallet balances and ledger history, published lesson content and per-account lesson progress, role-gated admin configuration, configurable credit packs, Paystack/Flutterwave checkout initialization, signed provider webhook verification and idempotent credit settlement.
-- Neon PostgreSQL schema for users, sessions, projects, assets, credit ledger and double-entry journal, payment transactions, earning claims, lessons, admin configuration and audit events.
+- Neon PostgreSQL schema for users, sessions, projects, assets, credit ledger and double-entry journal, payment transactions, earning claims, lessons and progress, configurable credit packs, admin configuration and audit events.
 - Render Free Frankfurt Node web service serving the PWA and API.
 - Account sign-in/registration UI in the hub. Sessions are stored in the browser and hashed in the database.
 
@@ -17,15 +17,19 @@ Required on Render:
 
 Optional:
 - `ADMIN_EMAIL`: exact email address that should receive the admin role on registration. Set before creating that account; never expose this value publicly.
-- Provider integration variables are intentionally not configured until credentials are available: `PAYSTACK_SECRET_KEY`, `FLUTTERWAVE_SECRET_KEY`, `APP_BASE_URL`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_REGION`, `B2_ENDPOINT`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `SENDGRID_API_KEY`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `MONETAG_PUBLISHER_ID`, `GPU_ENDPOINT_URL`.
+- Provider integration variables are intentionally not configured until credentials are available: `PAYSTACK_SECRET_KEY`, `FLUTTERWAVE_SECRET_KEY`, `APP_BASE_URL`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_REGION`, `B2_ENDPOINT`, `SENDGRID_API_KEY`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `MONETAG_PUBLISHER_ID`, `GPU_ENDPOINT_URL`.
 
 ## Database migrations
 Apply migrations in order:
 1. `db/migrations/001_initial.sql`
 2. `db/migrations/002_ledger_and_quotas.sql`
 3. `db/migrations/003_sessions_and_journal_hardening.sql`
+4. `db/migrations/004_credit_packs.sql`
+5. `db/migrations/005_asset_upload_lifecycle.sql`
+6. `db/migrations/006_daily_credit_policy.sql`
+7. `db/migrations/007_lesson_progress.sql`
 
-The dedicated CraftOS Neon database has these migrations applied and six published curriculum cohort records seeded.
+The dedicated CraftOS Neon database has all seven migrations applied, six published curriculum lessons seeded with full lesson content, and per-account lesson progress enabled.
 
 ## Local development
 ```bash
@@ -40,5 +44,5 @@ npm start
 ## Safety and feature flags
 - `earn_claims_enabled=false` and `ai_jobs_enabled=false` by default.
 - No fake wallet credits or ad rewards are issued.
-- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials and bucket settings are supplied. YouTube/Monetag, B2 object storage, email and GPU integrations remain disabled until credentials and provider verification flows are configured.
+- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials, bucket settings and bucket CORS rules are supplied. YouTube/Monetag, email and GPU integrations remain disabled until credentials and provider verification flows are configured.
 - Cloud project quota defaults to 5 active projects; free asset storage defaults to 50 MB per user.
