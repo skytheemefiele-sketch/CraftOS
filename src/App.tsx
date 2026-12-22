@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, CircleHelp, Download, FolderOpen, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
+import { Activity, Camera, CircleHelp, Download, FolderOpen, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
 import { createSceneChunk, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type Vec2 } from './rig';
 import { loadScene, saveScene } from './storage';
 import { createCloudProject } from './api';
@@ -14,6 +14,7 @@ export default function App() {
   const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
+  const [backgroundImage, setBackgroundImage] = useState<string | undefined>(undefined);
   const [strokes, setStrokes] = useState<{ points: Vec2[]; color: string; width: number }[]>([]);
   const [activeStroke, setActiveStroke] = useState<Vec2[] | null>(null);
   const [zoom, setZoom] = useState(100);
@@ -21,6 +22,8 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [keyframes, setKeyframes] = useState<MotionKeyframe[]>([{ frame: 0, target: starterRig().target, easing: 'linear' }, { frame: 72, target: { x: 0.69, y: 0.34 }, easing: 'ease-in-out' }]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const imageRef = useRef<HTMLImageElement | null>(null);
+  const scanInputRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef(false);
 
   const sampleTarget = (frame: number) => {
@@ -56,6 +59,12 @@ export default function App() {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#10141d';
     ctx.fillRect(0, 0, w, h);
+
+    if (backgroundImage && imageRef.current?.complete) {
+      ctx.globalAlpha = 0.42;
+      ctx.drawImage(imageRef.current, 0, 0, w, h);
+      ctx.globalAlpha = 1;
+    }
 
     if (showGrid) {
       ctx.strokeStyle = 'rgba(151, 169, 194, .075)';
@@ -138,7 +147,14 @@ export default function App() {
     ctx.fillText('ROOT', root.x - 17, root.y + 27);
     ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
-  }, [angles, rig, showGrid, zoom, strokes, activeStroke, onionSkin, currentFrame, keyframes]);
+  }, [angles, rig, showGrid, zoom, strokes, activeStroke, onionSkin, currentFrame, keyframes, backgroundImage]);
+
+  useEffect(() => {
+    if (!backgroundImage) { imageRef.current = null; draw(); return; }
+    const image = new Image();
+    image.onload = () => { imageRef.current = image; draw(); };
+    image.src = backgroundImage;
+  }, [backgroundImage, draw]);
 
   useEffect(() => {
     draw();
@@ -165,7 +181,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     loadScene('scene-001').then(scene => {
-      if (active && scene?.rig) { setRig(scene.rig); setStrokes(scene.drawings ?? []); if(scene.keyframes?.length) setKeyframes(scene.keyframes); }
+      if (active && scene?.rig) { setRig(scene.rig); setStrokes(scene.drawings ?? []); setBackgroundImage(scene.backgroundImage); if(scene.keyframes?.length) setKeyframes(scene.keyframes); }
     }).catch(() => setSaved('error'));
     return () => { active = false; };
   }, []);
@@ -173,7 +189,7 @@ export default function App() {
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setSaved('saving');
-      saveScene(createSceneChunk(rig, strokes, keyframes)).then(() => setSaved('saved')).catch(() => setSaved('error'));
+      saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage)).then(() => setSaved('saved')).catch(() => setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
   }, [rig, strokes, keyframes]);
@@ -190,6 +206,22 @@ export default function App() {
       y: clamp((event.clientY - rect.top) / rect.height, 0.04, 0.96)
     };
     setRig(current => ({ ...current, target: point }));
+  };
+
+  const importScan = async (file?: File) => {
+    if (!file) return;
+    try {
+      const bitmap = await createImageBitmap(file);
+      const ratio = Math.min(1, 1600 / Math.max(bitmap.width, bitmap.height));
+      const scanCanvas = document.createElement('canvas');
+      scanCanvas.width = Math.max(1, Math.round(bitmap.width * ratio));
+      scanCanvas.height = Math.max(1, Math.round(bitmap.height * ratio));
+      const scanContext = scanCanvas.getContext('2d');
+      if (!scanContext) throw new Error('Image processing is unavailable');
+      scanContext.drawImage(bitmap, 0, 0, scanCanvas.width, scanCanvas.height);
+      bitmap.close();
+      setBackgroundImage(scanCanvas.toDataURL('image/jpeg', 0.78));
+    } catch { setSaved('error'); }
   };
 
   const cloudSave = async () => { setSaved('saving'); try { await createCloudProject('Craft Motion Scene', createSceneChunk(rig, strokes, keyframes)); setSaved('cloud'); } catch { setSaved('error'); } };
@@ -230,7 +262,7 @@ export default function App() {
         <section className="studio">
           <div className="studio-toolbar">
             <div className="phase-tabs"><button className="phase active"><span>01</span> Setup</button><button className="phase"><span>02</span> Animate</button><button className="phase"><span>03</span> Render</button></div>
-            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
+            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>{backgroundImage && <button className="small-action" onClick={() => setBackgroundImage(undefined)}>Clear scan</button>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
           </div>
 
           <div className="canvas-wrap">
@@ -261,7 +293,7 @@ export default function App() {
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
           <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
-          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
       </section>
       <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
