@@ -23,7 +23,7 @@ Updated: 2026-12-23
 
 ## In progress / partial
 - Confirm the latest animation-engine commits pass CI and reach the intended Render service before treating the new controls as live.
-- Full project cloud sync UI and local-to-cloud conflict resolution are not yet complete.
+- Cloud project browser/list/load, create, and revision-aware updates are wired; revision conflicts are surfaced rather than overwritten. Conflict comparison/merge UI, automatic local-to-cloud reconciliation, and asset uploads are not yet complete.
 - Craft Motion is a functional foundation, not a full animation suite. Deeper parent-child pivot editing, mesh deformation/skin weights, swap layers, automatic paper cleanup/vectorization, advanced onion-skin controls, effects, audio and MP4/WebCodecs export remain. Current video export is a short WebM fallback, not MP4. Current video export is a short WebM fallback, not MP4.
 - Auth still needs password reset, Google OAuth, rate limiting, email verification, account recovery and production security review.
 - Admin role is assigned only to an account matching optional Render secret ADMIN_EMAIL at registration; no admin account has been bootstrapped yet.
