@@ -3,7 +3,7 @@ CraftOS is a mobile-first creative ecosystem delivered as a PWA. Craft Motion is
 
 ## Current implementation
 - Vite + React + TypeScript hub and responsive Craft Motion canvas.
-- Versioned rig/scene model, analytical two-bone IK, editable full-body FK rig, hero/chibi/tall presets, freehand drawing with undo/redo and adjustable ink, IndexedDB local autosave, PNG frame and JSON scene export, audio and WebM preview export.
+- Versioned rig/scene model, analytical two-bone IK, editable full-body FK rig, hero/chibi/tall presets, freehand drawing with undo/redo and adjustable ink, threshold-based local paper-scan vectorization, IndexedDB local autosave, PNG frame and JSON scene export, audio, WebM preview and WebCodecs/Mediabunny MP4 export with AAC when supported.
 - Express API with health/config, email/password registration and login, database-backed revocable sessions, account profile, cloud project create/list/read/update/archive, wallet balances and ledger history, published lesson content and per-account lesson progress, role-gated admin configuration, configurable credit packs, Paystack/Flutterwave checkout initialization, signed provider webhook verification and idempotent credit settlement.
 - Neon PostgreSQL schema for users, sessions, projects, assets, credit ledger and double-entry journal, payment transactions, earning claims, lessons and progress, configurable credit packs, admin configuration and audit events.
 - Render Free Frankfurt Node web service serving the PWA and API.
