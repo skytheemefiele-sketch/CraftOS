@@ -224,10 +224,10 @@ export default function App() {
     } catch { setSaved('error'); }
   };
 
-  const cloudSave = async () => { setSaved('saving'); try { await createCloudProject('Craft Motion Scene', createSceneChunk(rig, strokes, keyframes)); setSaved('cloud'); } catch { setSaved('error'); } };
+  const cloudSave = async () => { setSaved('saving'); try { await createCloudProject('Craft Motion Scene', createSceneChunk(rig, strokes, keyframes, backgroundImage)); setSaved('cloud'); } catch { setSaved('error'); } };
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes, keyframes) }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes, keyframes, backgroundImage) }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
@@ -293,7 +293,7 @@ export default function App() {
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
           <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
-          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
       </section>
       <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
