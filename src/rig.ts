@@ -19,7 +19,7 @@ export type CraftRig = {
 };
 
 export type SceneStroke = { points: Vec2[]; color: string; width: number };
-export type MotionKeyframe = { frame: number; target: Vec2; easing: 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' };
+export type MotionKeyframe = { frame: number; target: Vec2; root?: Vec2; easing: 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' };
 
 export type SceneChunk = {
   version: 1;
