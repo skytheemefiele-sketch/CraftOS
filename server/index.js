@@ -3,12 +3,17 @@ import helmet from 'helmet';
 import pg from 'pg';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
+import { S3Client, PutObjectCommand, GetObjectCommand, HeadObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
+import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const app=express(),{Pool}=pg,PORT=Number(process.env.PORT||10000),JWT_SECRET=process.env.JWT_SECRET;
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:undefined,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:10000}):null;
+const b2Region=process.env.B2_REGION||'us-east-005';
+const b2Bucket=process.env.B2_BUCKET;
+const b2=process.env.B2_KEY_ID&&process.env.B2_APPLICATION_KEY&&b2Bucket?new S3Client({region:b2Region,endpoint:process.env.B2_ENDPOINT||`https://s3.${b2Region}.backblazeb2.com`,forcePathStyle:true,credentials:{accessKeyId:process.env.B2_KEY_ID,secretAccessKey:process.env.B2_APPLICATION_KEY}}):null;
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../dist');
 app.disable('x-powered-by');app.set('trust proxy',1);app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:'12mb',verify:(req,_res,buf)=>{req.rawBody=Buffer.from(buf);}}));
 const db=(_q,s,n)=>pool?n():s.status(503).json({error:'database_not_configured'});
@@ -71,6 +76,38 @@ app.delete('/api/projects/:id',auth,db,async(q,s)=>{const r=await pool.query('up
 app.get('/api/projects',auth,db,async(q,s)=>{const r=await pool.query('select id,name,aspect_ratio,revision,updated_at from projects where user_id=$1 and archived_at is null order by updated_at desc limit 50',[q.user.sub]);s.json({projects:r.rows})});
 app.post('/api/projects',auth,db,async(q,s)=>{const{name,aspectRatio='9:16',document={}}=q.body||{};if(!name||typeof name!=='string')return s.status(400).json({error:'project_name_required'});try{await enforceProjectStorage(q.user.sub,document,null)}catch(e){if(e.code==='STORAGE_QUOTA')return s.status(413).json({error:'storage_quota_exceeded'});throw e;}const limit=await pool.query("select coalesce((select (value#>>'{}')::int from admin_config where key='free_project_limit'),5) as n");const c=await pool.query('select count(*)::int total from projects where user_id=$1 and archived_at is null',[q.user.sub]);if(c.rows[0].total>=limit.rows[0].n)return s.status(409).json({error:'free_project_limit_reached'});const r=await pool.query('insert into projects(user_id,name,aspect_ratio,document) values($1,$2,$3,$4) returning id,name,aspect_ratio,revision,document,updated_at',[q.user.sub,name.slice(0,100),aspectRatio,document]);s.status(201).json({project:r.rows[0]})});
 
+
+app.get('/api/assets',auth,db,async(q,s)=>{const r=await pool.query("select id,project_id,mime_type,size_bytes,upload_status,created_at from assets where user_id=$1 and is_temporary=false order by created_at desc limit 100",[q.user.sub]);s.json({assets:r.rows})});
+app.post('/api/assets/upload-url',auth,db,async(q,s)=>{
+ if(!b2)return s.status(503).json({error:'object_storage_not_configured'});
+ const{name,contentType,sizeBytes,projectId}=q.body||{};
+ const allowed=new Set(['image/jpeg','image/png','image/webp','audio/mpeg','audio/mp4','audio/wav','audio/ogg','video/webm','video/mp4']);
+ if(typeof name!=='string'||!name.trim()||!allowed.has(contentType)||!Number.isSafeInteger(Number(sizeBytes))||Number(sizeBytes)<=0||Number(sizeBytes)>20*1024*1024)return s.status(400).json({error:'invalid_asset_metadata'});
+ if(projectId){const project=await pool.query('select 1 from projects where id=$1 and user_id=$2 and archived_at is null',[projectId,q.user.sub]);if(!project.rowCount)return s.status(404).json({error:'project_not_found'});}
+ const id=randomUUID(),safeName=name.trim().replace(/[^a-z0-9._-]+/gi,'_').slice(0,100),key=q.user.sub+'/'+id+'/'+safeName;
+ try{
+  const command=new PutObjectCommand({Bucket:b2Bucket,Key:key,ContentType:contentType});
+  const uploadUrl=await getSignedUrl(b2,command,{expiresIn:300});
+  const row=await pool.query("insert into assets(id,user_id,project_id,storage_key,mime_type,size_bytes,is_temporary,expires_at,upload_status) values($1,$2,$3,$4,$5,$6,true,now()+interval '1 day','pending') returning id,project_id,mime_type,size_bytes,upload_status",[id,q.user.sub,projectId||null,key,contentType,sizeBytes]);
+  s.status(201).json({asset:row.rows[0],uploadUrl,method:'PUT',headers:{'Content-Type':contentType},expiresIn:300});
+ }catch(error){if(error.message?.includes('user_storage_quota_exceeded'))return s.status(413).json({error:'storage_quota_exceeded'});throw error;}
+});
+app.post('/api/assets/:id/complete',auth,db,async(q,s)=>{
+ if(!b2)return s.status(503).json({error:'object_storage_not_configured'});
+ const found=await pool.query("select id,storage_key from assets where id=$1 and user_id=$2 and upload_status='pending'",[q.params.id,q.user.sub]);if(!found.rowCount)return s.status(404).json({error:'pending_asset_not_found'});
+ try{await b2.send(new HeadObjectCommand({Bucket:b2Bucket,Key:found.rows[0].storage_key}));const r=await pool.query("update assets set is_temporary=false,expires_at=null,upload_status='ready' where id=$1 and user_id=$2 returning id,project_id,mime_type,size_bytes,upload_status",[q.params.id,q.user.sub]);s.json({asset:r.rows[0]});}catch{return s.status(409).json({error:'uploaded_object_not_found'});}
+});
+app.get('/api/assets/:id/download-url',auth,db,async(q,s)=>{
+ if(!b2)return s.status(503).json({error:'object_storage_not_configured'});
+ const r=await pool.query("select storage_key,mime_type from assets where id=$1 and user_id=$2 and upload_status='ready'",[q.params.id,q.user.sub]);if(!r.rowCount)return s.status(404).json({error:'asset_not_found'});
+ const url=await getSignedUrl(b2,new GetObjectCommand({Bucket:b2Bucket,Key:r.rows[0].storage_key,ResponseContentType:r.rows[0].mime_type}),{expiresIn:300});s.json({url,expiresIn:300});
+});
+app.delete('/api/assets/:id',auth,db,async(q,s)=>{
+ const r=await pool.query('select storage_key from assets where id=$1 and user_id=$2',[q.params.id,q.user.sub]);if(!r.rowCount)return s.status(404).json({error:'asset_not_found'});
+ if(b2)await b2.send(new DeleteObjectCommand({Bucket:b2Bucket,Key:r.rows[0].storage_key}));
+ await pool.query('delete from assets where id=$1 and user_id=$2',[q.params.id,q.user.sub]);s.status(204).end();
+});
+
 app.get('/api/wallet/packs',db,async(_q,s)=>{const r=await pool.query('select id,name,amount_minor,credits,currency from credit_packs where enabled=true order by sort_order,amount_minor');s.json({packs:r.rows})});
 app.post('/api/payments/checkout',auth,db,async(q,s)=>{
  const{provider,packId}=q.body||{};
@@ -126,4 +163,14 @@ app.get('/api/admin/config',auth,admin,db,async(_q,s)=>{const r=await pool.query
 app.put('/api/admin/config/:key',auth,admin,db,async(q,s)=>{const allowed=new Set(['ai_jobs_enabled','earn_claims_enabled','daily_gpu_spend_cap','gpu_endpoint_url','free_project_limit','free_storage_limit_bytes']);if(!allowed.has(q.params.key))return s.status(400).json({error:'unsupported_config_key'});const r=await pool.query('insert into admin_config(key,value,updated_by) values($1,$2,$3) on conflict(key) do update set value=excluded.value,updated_by=excluded.updated_by,updated_at=now() returning key,value,updated_at',[q.params.key,q.body?.value,q.user.sub]);await pool.query('insert into admin_audit_log(actor_user_id,action,target,metadata) values($1,$2,$3,$4)',[q.user.sub,'config.update',q.params.key,{value:q.body?.value}]);s.json({config:r.rows[0]})});
 app.use(express.static(root));app.get('*',async(q,s,n)=>{if(q.path.startsWith('/api/'))return n();try{s.type('html').send(await readFile(path.join(root,'index.html'),'utf8'))}catch{s.status(503).send('CraftOS frontend is building.')}});
 app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.status(500).json({error:'internal_server_error'})});
+
+async function cleanupExpiredAssets(){
+ if(!pool)return;
+ try{
+  const expired=await pool.query("select id,storage_key from assets where is_temporary=true and expires_at<now() limit 100");
+  for(const asset of expired.rows){try{if(b2)await b2.send(new DeleteObjectCommand({Bucket:b2Bucket,Key:asset.storage_key}));await pool.query('delete from assets where id=$1',[asset.id]);}catch(error){console.error('asset_cleanup_failed',asset.id,error.message);}}
+ }catch(error){console.error('asset_cleanup_query_failed',error.message);}
+}
+
+setTimeout(()=>void cleanupExpiredAssets(),15000);setInterval(()=>void cleanupExpiredAssets(),60*60*1000).unref();
 app.listen(PORT,'0.0.0.0',()=>console.log('CraftOS listening on '+PORT));
