@@ -101,3 +101,11 @@ export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], ke
     updatedAt: Date.now()
   };
 }
+export type RigPreset = 'hero' | 'chibi' | 'tall';
+export function createRigPreset(preset:RigPreset):CraftRig {
+ const rig=starterRig();
+ if(preset==='chibi'){rig.name='Chibi';rig.root={x:0.5,y:0.55};rig.bones=rig.bones.map(b=>({...b,length:Number((b.length*0.72).toFixed(3))}));}
+ else if(preset==='tall'){rig.name='Tall Hero';rig.root={x:0.5,y:0.48};rig.bones=rig.bones.map(b=>({...b,length:Number((b.length*(b.id.includes('thigh')||b.id.includes('shin')?1.2:1.08)).toFixed(3))}));}
+ else {rig.name='Hero';}
+ return rig;
+}
