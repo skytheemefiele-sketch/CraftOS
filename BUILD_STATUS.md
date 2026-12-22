@@ -5,7 +5,7 @@ Updated: 2026-12-23
 ## Repository and infrastructure
 - GitHub: https://github.com/skytheemefiele-sketch/CraftOS (main)
 - Neon: dedicated `craftos-production` project, PostgreSQL 17, database `craftos`, Frankfurt region.
-- Neon schema: migrations 001–003 applied; six published curriculum records seeded.
+- Neon schema: migrations 001–007 applied; six published curriculum records seeded.
 - Render: Free Frankfurt Node service `craftos-mrdk-mrdk` provisioned from the updated Blueprint. The original `craftos-mrdk` service also exists from the first sync; keep the newer service as the intended deployment and avoid modifying unrelated services.
 - Intended app URL: https://craftos-mrdk-mrdk.onrender.com
 - Render environment keys on intended service: DATABASE_URL, JWT_SECRET, NODE_ENV. DATABASE_URL is stored as a secret; do not expose it.
@@ -23,9 +23,9 @@ Updated: 2026-12-23
 
 ## In progress / partial
 - Render production build (including `node --check server/index.js`, TypeScript build and Vite bundle) is live with the local/cloud project, audio, wallet, curriculum, combined project/asset storage quota and auth-throttling changes. `/healthz` reports `status: ok` and `database: connected`; `/learn` returns all six published Neon lessons. Final consolidated device/acceptance testing remains deferred.
-- Cloud project browser/list/load, create, and revision-aware updates are wired; revision conflicts are surfaced rather than overwritten. Scene JSON, drawings, reference images, and imported audio can sync inside the project document, with a 12 MB request ceiling and the combined 50 MB per-user project/asset quota. Conflict comparison/merge UI, automatic local-to-cloud reconciliation, and a dedicated object-storage asset pipeline are not yet complete.
+- Cloud project browser/list/load/create/update/archive and revision-aware updates are wired; revision conflicts are surfaced rather than overwritten. Scene JSON, drawings, reference images and imported audio can sync inside the project document, with a 12 MB request ceiling. A separate private B2 asset library now supports presigned uploads/downloads, ownership checks, object-size verification, per-user quota enforcement and cleanup of expired pending uploads. Conflict comparison/merge UI and automatic local-to-cloud reconciliation remain.
 - Craft Motion is a functional foundation, not a full animation suite. Deeper parent-child pivot editing, mesh deformation/skin weights, swap layers, automatic paper cleanup/vectorization, advanced visual effects, and MP4/WebCodecs export remain. Drawing undo/redo, adjustable ink colour/width, PNG frame export, local/cloud project archive controls are implemented. Current video export is a short WebM fallback with audio, not MP4.
-- Auth still needs password reset, Google OAuth, rate limiting, email verification, account recovery and production security review.
+- Auth still needs password reset, Google OAuth, email verification, account recovery, distributed rate limiting and production security review. Basic IP-based throttling is already in place for login/registration; payment and asset creation also have per-account rate limits.
 - Admin role is assigned only to an account matching optional Render secret ADMIN_EMAIL at registration; no admin account has been bootstrapped yet.
 
 ## Deferred external integrations (explicit blockers)
@@ -34,7 +34,7 @@ Updated: 2026-12-23
 - Backblaze B2: signed upload/download lifecycle, ownership checks, size verification, quota accounting and orphan cleanup are implemented; application keys, bucket and region remain configuration tasks.
 - SendGrid: API key and verified sender/domain.
 - GPU: provider selection and endpoint credentials; AI job lifecycle, spend cap and refunds.
-- These features remain disabled by default. No placeholder credentials or simulated payouts are used.
+- Payments remain unavailable until provider secrets and at least one published credit pack are configured. B2 storage remains unavailable until bucket credentials and CORS settings are configured. Earn and AI remain disabled by default. No placeholder credentials or simulated payouts are used.
 
 ## Consolidated acceptance testing
 Per BUILD_POLICY.md, defer user/device acceptance until the integrated feature set is complete. Engineering CI and infrastructure checks may run during development but do not count as final acceptance.
