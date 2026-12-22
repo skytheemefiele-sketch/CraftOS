@@ -13,11 +13,11 @@ export default function AuthPanel(){
  useEffect(()=>{if(getToken())currentUser().then(setUser).catch(()=>signOut().catch(()=>undefined));},[]);
  async function submit(e:FormEvent){
   e.preventDefault();setBusy(true);setError('');
-  try{setUser(await authenticate(email,password,displayName,register));setPassword('');setOpen(false);}
+  try{setUser(await authenticate(email,password,displayName,register));window.dispatchEvent(new Event('craftos-auth-change'));setPassword('');setOpen(false);}
   catch(err){setError(err instanceof Error?err.message:'Could not sign in');}
   finally{setBusy(false);}
  }
- async function logout(){await signOut();setUser(null);setOpen(false);}
+ async function logout(){await signOut();setUser(null);window.dispatchEvent(new Event('craftos-auth-change'));setOpen(false);}
  return <div className="auth-area">
   {user?<button className="auth-trigger" onClick={()=>setOpen(v=>!v)}>{user.displayName||user.email} <span>⌄</span></button>:<button className="auth-trigger" onClick={()=>setOpen(v=>!v)}>Sign in <span>↗</span></button>}
   {open&&<div className="auth-popover">
