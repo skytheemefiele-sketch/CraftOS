@@ -1,9 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, CircleHelp, Download, FolderOpen, Hand, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
 import { createSceneChunk, solveTwoBoneIK, starterRig, type CraftRig, type Vec2 } from './rig';
 import { loadScene, saveScene } from './storage';
-
-const PROJECT_ID = 'craft-motion-first-rig';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -111,7 +109,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [rig]);
 
-  const updateTarget = (event: React.PointerEvent<HTMLCanvasElement>) => {
+  const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current;
     if (!canvas || !dragRef.current) return;
     const rect = canvas.getBoundingClientRect();
