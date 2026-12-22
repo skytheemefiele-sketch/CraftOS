@@ -237,11 +237,31 @@ export default function App() {
 
   useEffect(() => {
     let active = true;
-    loadScene('scene-001').then(scene => {
-      if (active && scene?.rig) { setRig(normalizeRig(scene.rig)); setStrokes(scene.drawings ?? []); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); if(scene.keyframes?.length) setKeyframes(scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root}))); }
+    setHydrated(false);
+    loadScene(sceneId).then(scene => {
+      if (!active) return;
+      if (scene?.rig) {
+        setSceneName(scene.name);
+        setRig(normalizeRig(scene.rig));
+        setStrokes(scene.drawings ?? []);
+        setBackgroundImage(scene.backgroundImage);
+        setScanCleanup(scene.scanCleanup ?? false);
+        setAudioDataUrl(scene.audioDataUrl);
+        setAudioName(scene.audioName);
+        if (scene.keyframes?.length) setKeyframes(scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root})));
+      } else {
+        setSceneName('Untitled scene');
+        setRig(starterRig());
+        setStrokes([]);
+        setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]);
+        setBackgroundImage(undefined);
+        setScanCleanup(false);
+        setAudioDataUrl(undefined);
+        setAudioName(undefined);
+      }
     }).catch(() => setSaved('error')).finally(() => { if (active) setHydrated(true); });
     return () => { active = false; };
-  }, []);
+  }, [sceneId]);
 
   useEffect(() => {
     if (!hydrated) return;
