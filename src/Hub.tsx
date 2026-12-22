@@ -17,5 +17,6 @@ export default function Hub(){
  {page==='Learn'&&<section className="hub-section"><div className="hub-section-head"><div><small>THE LEARNING PATH</small><h2>Six stages to animation</h2></div></div><div className="cohort-list">{cohorts.map((c,i)=><div className="cohort" key={c}><span>0{i+1}</span><div><b>{c}</b><small>{['FPS, holds and gestures','Bouncing balls, arcs and anticipation','Silhouettes, acting and lip-sync','Pivots, pinning and swap layers','Hit-stops, smears and camera shake','Editing, safe zones and storytelling'][i]}</small></div><span className="cohort-status">CURRICULUM</span></div>)}</div></section>}
  {page==='Earn'&&<section className="hub-section"><div className="locked-panel"><LockKeyhole/><div><h2>Earn is safely paused</h2><p>Reward claims stay disabled until YouTube and Monetag verification, anti-fraud checks and provider credentials are configured. No simulated rewards will be issued.</p><span>earn_claims_enabled = false</span></div></div></section>}
  {page==='Wallet'&&<section className="hub-section"><div className="wallet-balance"><small>AVAILABLE CREDITS</small><h2>0 <span>CRD</span></h2><p>Balances will appear here after account and ledger setup.</p></div><div className="cohort-list">{['Free daily credits','Promo credits','Base credits'].map((x,i)=><div className="cohort" key={x}><span>0{i+1}</span><b>{x}</b><strong>0</strong></div>)}</div></section>}
- {page==='Admin'&&<AdminPanel/>}\n </main></div>
+ {page==='Admin'&&<AdminPanel/>}
+ </main></div>
 }
