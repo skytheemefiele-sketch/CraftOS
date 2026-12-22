@@ -40,3 +40,11 @@ Updated: 2026-12-22
 - GitHub Actions workflow is present. Latest run after hub integration was queued at last check; earlier CI run for dependency changes succeeded. Do not treat the current tree as verified until the latest run completes.
 - Latest typecheck workflow run is in progress after fixing unused imports and implicit-any route parameters; previous runs failed on those exact TypeScript issues. Re-check the newest run before calling the build verified.
 - No user acceptance testing has been run. As requested, consolidate device and end-to-end testing after feature completion.
+
+
+## Update — 2026-12-22 (continued build)
+- Added a freehand drawing tool to the Craft Motion canvas. Strokes use normalized scene coordinates, render as vector paths, and are included in scene JSON exports; the toolbar can clear the ink.
+- Corrected bearer-token and email-validation regular expressions in the API server.
+- Render capacity is available again. Blueprint planning now succeeds and proposes one Frankfurt free-tier Node service named `craftos-mrdk`. No service has been provisioned yet; first sync requires review/approval and the Neon `DATABASE_URL` secret.
+- Render plan review: https://dashboard.render.com/blueprint/exs-dcl861bl550s738nn6jg/sync/exe-dclb2n3l550s7390u8bg
+- CI passed on baseline commit `dbc4c95553a01c3c22436da37f1b106594d35999`. CI for the latest drawing/API changes is pending; do not treat those commits as verified until the workflow completes.
