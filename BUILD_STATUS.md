@@ -22,7 +22,7 @@ Updated: 2026-12-23
 - CI workflow for TypeScript typecheck and Vite production build.
 
 ## In progress / partial
-- Render production builds have passed for the full-body rig, local/cloud project management, audio, wallet and curriculum UI changes through the published-lessons commit. The newest server-side storage-quota change is queued for deployment; final consolidated acceptance testing remains deferred.
+- Render production build (including `node --check server/index.js`, TypeScript build and Vite bundle) is live with the local/cloud project, audio, wallet, curriculum, combined project/asset storage quota and auth-throttling changes. `/healthz` reports `status: ok` and `database: connected`; `/learn` returns all six published Neon lessons. Final consolidated device/acceptance testing remains deferred.
 - Cloud project browser/list/load, create, and revision-aware updates are wired; revision conflicts are surfaced rather than overwritten. Scene JSON, drawings, reference images, and imported audio can sync inside the project document, with a 12 MB request ceiling and the combined 50 MB per-user project/asset quota. Conflict comparison/merge UI, automatic local-to-cloud reconciliation, and a dedicated object-storage asset pipeline are not yet complete.
 - Craft Motion is a functional foundation, not a full animation suite. Deeper parent-child pivot editing, mesh deformation/skin weights, swap layers, automatic paper cleanup/vectorization, advanced onion-skin controls, advanced visual effects, and MP4/WebCodecs export remain. Current video export is a short WebM fallback with audio, not MP4.
 - Auth still needs password reset, Google OAuth, rate limiting, email verification, account recovery and production security review.
