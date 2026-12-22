@@ -16,6 +16,7 @@ export default function App() {
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
   const [backgroundImage, setBackgroundImage] = useState<string | undefined>(undefined);
+  const [scanCleanup, setScanCleanup] = useState(false);
   const [strokes, setStrokes] = useState<{ points: Vec2[]; color: string; width: number }[]>([]);
   const [activeStroke, setActiveStroke] = useState<Vec2[] | null>(null);
   const [zoom, setZoom] = useState(100);
@@ -63,7 +64,9 @@ export default function App() {
 
     if (backgroundImage && imageRef.current?.complete) {
       ctx.globalAlpha = 0.42;
+      ctx.filter = scanCleanup ? 'grayscale(1) contrast(1.65) brightness(1.08)' : 'none';
       ctx.drawImage(imageRef.current, 0, 0, w, h);
+      ctx.filter = 'none';
       ctx.globalAlpha = 1;
     }
 
@@ -148,7 +151,7 @@ export default function App() {
     ctx.fillText('ROOT', root.x - 17, root.y + 27);
     ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
-  }, [angles, rig, showGrid, zoom, strokes, activeStroke, onionSkin, currentFrame, keyframes, backgroundImage]);
+  }, [angles, rig, showGrid, zoom, strokes, activeStroke, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -182,7 +185,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     loadScene('scene-001').then(scene => {
-      if (active && scene?.rig) { setRig(scene.rig); setStrokes(scene.drawings ?? []); setBackgroundImage(scene.backgroundImage); if(scene.keyframes?.length) setKeyframes(scene.keyframes); }
+      if (active && scene?.rig) { setRig(scene.rig); setStrokes(scene.drawings ?? []); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); if(scene.keyframes?.length) setKeyframes(scene.keyframes); }
     }).catch(() => setSaved('error')).finally(() => { if (active) setHydrated(true); });
     return () => { active = false; };
   }, []);
@@ -191,7 +194,7 @@ export default function App() {
     if (!hydrated) return;
     const timer = window.setTimeout(() => {
       setSaved('saving');
-      saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage)).then(() => setSaved('saved')).catch(() => setSaved('error'));
+      saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup)).then(() => setSaved('saved')).catch(() => setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
   }, [rig, strokes, keyframes, backgroundImage, hydrated]);
@@ -264,7 +267,7 @@ export default function App() {
         <section className="studio">
           <div className="studio-toolbar">
             <div className="phase-tabs"><button className="phase active"><span>01</span> Setup</button><button className="phase"><span>02</span> Animate</button><button className="phase"><span>03</span> Render</button></div>
-            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>{backgroundImage && <button className="small-action" onClick={() => setBackgroundImage(undefined)}>Clear scan</button>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
+            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>{backgroundImage && <><button className="small-action" onClick={() => setScanCleanup(v => !v)}>{scanCleanup ? 'Clean scan on' : 'Clean scan off'}</button><button className="small-action" onClick={() => {setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
           </div>
 
           <div className="canvas-wrap">
@@ -295,7 +298,7 @@ export default function App() {
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
           <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
-          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
       </section>
       <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
