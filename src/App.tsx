@@ -315,7 +315,7 @@ export default function App() {
   };
 
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
-  const openLocalProject = async (id:string) => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); setLocalPanel(false); };
+  const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
   const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled scene'); setLocalPanel(false); };
 
   const refreshCloudProjects = async () => { setCloudBusy(true); setCloudError(''); try { setCloudProjects(await listCloudProjects()); } catch (error) { setCloudError(error instanceof Error ? error.message : 'Could not load cloud projects'); } finally { setCloudBusy(false); } };
