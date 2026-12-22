@@ -13,7 +13,7 @@ Updated: 2026-12-23
 
 ## Implemented
 - React + TypeScript PWA shell, responsive hub navigation, Home/Create/Learn/Earn/Wallet surfaces, and standalone Motion route.
-- Craft Motion: versioned scene/rig model, analytical two-bone IK, draggable pose target, freehand drawing, drawing persistence in IndexedDB, scene JSON export, timeline frame seek, keyframe insertion, persisted animation tracks, linear/ease-in/ease-out/ease-in-out interpolation, adjacent-frame onion-skin pose previews, body blockout.
+- Craft Motion: versioned scene/rig model, analytical two-bone IK, draggable pose target, freehand drawing, drawing persistence in IndexedDB, scene JSON export, timeline frame seek, keyframe insertion/selection/deletion, persisted animation tracks, linear/ease-in/ease-out/ease-in-out interpolation, adjacent-frame onion-skin pose previews, mobile camera/photo paper-reference import with local JPEG downscaling and IndexedDB persistence, body blockout.
 - Express API: health/config, email/password registration/login, bcrypt password hashing, JWT auth, database-backed revocable sessions, logout, account profile, project create/list/read/update/archive, wallet read, public lessons, role-gated admin overview/config.
 - Hub account panel for sign-in and registration.
 - Neon tables for users/sessions/projects/assets/credit ledger and double-entry journal/payments/earning claims/lessons/admin configuration/audit log.
@@ -24,7 +24,7 @@ Updated: 2026-12-23
 ## In progress / partial
 - Confirm the latest animation-engine commits pass CI and reach the intended Render service before treating the new controls as live.
 - Full project cloud sync UI and local-to-cloud conflict resolution are not yet complete.
-- Craft Motion is a functional foundation, not a full animation suite. Full character rig hierarchy, editable pivots, mesh deformation, swap layers, scanning/vectorization, multi-channel transform curves, advanced onion-skin controls, effects, audio and MP4 export remain.
+- Craft Motion is a functional foundation, not a full animation suite. Full character rig hierarchy, editable pivots, mesh deformation, swap layers, automatic paper cleanup/vectorization, multi-channel transform curves, advanced onion-skin controls, effects, audio and MP4 export remain.
 - Auth still needs password reset, Google OAuth, rate limiting, email verification, account recovery and production security review.
 - Admin role is assigned only to an account matching optional Render secret ADMIN_EMAIL at registration; no admin account has been bootstrapped yet.
 
