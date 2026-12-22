@@ -1,0 +1,67 @@
+export type Vec2 = { x: number; y: number };
+
+export type Bone = {
+  id: string;
+  name: string;
+  parentId: string | null;
+  length: number;
+  angle: number;
+};
+
+export type CraftRig = {
+  version: 1;
+  id: string;
+  name: string;
+  root: Vec2;
+  bones: Bone[];
+  target: Vec2;
+};
+
+export type SceneChunk = {
+  version: 1;
+  id: string;
+  name: string;
+  fps: 24;
+  durationFrames: number;
+  rig: CraftRig;
+  updatedAt: number;
+};
+
+export const starterRig = (): CraftRig => ({
+  version: 1,
+  id: 'starter-rig',
+  name: 'First Motion',
+  root: { x: 0.5, y: 0.52 },
+  bones: [
+    { id: 'upper', name: 'Upper arm', parentId: null, length: 0.23, angle: -0.7 },
+    { id: 'fore', name: 'Forearm', parentId: 'upper', length: 0.2, angle: 0.9 }
+  ],
+  target: { x: 0.69, y: 0.34 }
+});
+
+export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, bend = 1) {
+  const dx = target.x - root.x;
+  const dy = target.y - root.y;
+  const rawDistance = Math.hypot(dx, dy);
+  const minDistance = Math.abs(a - b) + 0.0001;
+  const maxDistance = a + b - 0.0001;
+  const distance = Math.max(minDistance, Math.min(maxDistance, rawDistance || 0.0001));
+  const direction = Math.atan2(dy, dx);
+  const shoulderCos = Math.max(-1, Math.min(1, (a * a + distance * distance - b * b) / (2 * a * distance)));
+  const elbowCos = Math.max(-1, Math.min(1, (a * a + b * b - distance * distance) / (2 * a * b)));
+  const shoulder = direction - bend * Math.acos(shoulderCos);
+  const relativeElbow = bend * (Math.PI - Math.acos(elbowCos));
+  return { shoulder, relativeElbow, elbow: shoulder + relativeElbow };
+}
+
+export function createSceneChunk(rig: CraftRig): SceneChunk {
+  return {
+    version: 1,
+    id: 'scene-001',
+    name: 'Untitled scene',
+    fps: 24,
+    durationFrames: 72,
+    rig,
+    updatedAt: Date.now()
+  };
+}
