@@ -1,24 +1,6 @@
 {
-  "name": "craftos",
-  "private": true,
-  "version": "0.1.0",
-  "type": "module",
-  "scripts": {
-    "dev": "vite --host 0.0.0.0",
-    "build": "tsc -b && vite build",
-    "preview": "vite preview --host 0.0.0.0",
-    "typecheck": "tsc -b --pretty"
-  },
-  "dependencies": {
-    "@vitejs/plugin-react": "^4.3.4",
-    "vite": "^6.0.7",
-    "typescript": "~5.7.2",
-    "react": "^18.3.1",
-    "react-dom": "^18.3.1",
-    "lucide-react": "^0.468.0"
-  },
-  "devDependencies": {
-    "@types/react": "^18.3.18",
-    "@types/react-dom": "^18.3.5"
-  }
+  "name":"craftos","private":true,"version":"0.2.0","type":"module",
+  "scripts":{"dev":"vite --host 0.0.0.0","build":"tsc -b && vite build","preview":"vite preview --host 0.0.0.0","typecheck":"tsc -b --pretty","start":"node server/index.js"},
+  "dependencies":{"@vitejs/plugin-react":"^4.3.4","vite":"^6.0.7","typescript":"~5.7.2","react":"^18.3.1","react-dom":"^18.3.1","lucide-react":"^0.468.0","express":"^4.21.2","pg":"^8.13.1","helmet":"^8.0.0","jsonwebtoken":"^9.0.2","bcryptjs":"^2.4.3"},
+  "devDependencies":{"@types/react":"^18.3.18","@types/react-dom":"^18.3.5"}
 }
