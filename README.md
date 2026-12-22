@@ -35,11 +35,12 @@ The dedicated CraftOS Neon database has all seven migrations applied, six publis
 ```bash
 npm install
 npm run dev
-``
+```
+
 For the API, configure `DATABASE_URL` and `JWT_SECRET`, then:
 ```bash
 npm start
-``
+```
 
 ## Safety and feature flags
 - `earn_claims_enabled=false` and `ai_jobs_enabled=false` by default.
