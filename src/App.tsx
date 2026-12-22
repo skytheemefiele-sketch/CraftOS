@@ -22,6 +22,7 @@ export default function App() {
   const [zoom, setZoom] = useState(100);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [keyframes, setKeyframes] = useState<MotionKeyframe[]>([{ frame: 0, target: starterRig().target, root: starterRig().root, easing: 'linear' }, { frame: 72, target: { x: 0.69, y: 0.34 }, root: starterRig().root, easing: 'ease-in-out' }]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
@@ -246,6 +247,36 @@ export default function App() {
 
   const cloudSave = async () => { setSaved('saving'); try { await createCloudProject('Craft Motion Scene', createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup)); setSaved('cloud'); } catch { setSaved('error'); } };
 
+  const exportVideo = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !('MediaRecorder' in window) || !canvas.captureStream) { setSaved('error'); return; }
+    const mimeType = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type => MediaRecorder.isTypeSupported(type));
+    if (!mimeType) { setSaved('error'); return; }
+    setExporting(true);
+    setCurrentFrame(0);
+    const stream = canvas.captureStream(24);
+    const chunks: BlobPart[] = [];
+    const recorder = new MediaRecorder(stream, { mimeType });
+    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+    const finished = new Promise<void>(resolve => {
+      recorder.onstop = () => {
+        setPlaying(false);
+        stream.getTracks().forEach(track => track.stop());
+        const blob = new Blob(chunks, { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url; link.download = 'craft-motion-preview.webm'; link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        setExporting(false);
+        resolve();
+      };
+    });
+    recorder.start(200);
+    setPlaying(true);
+    window.setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 3000);
+    await finished;
+  };
+
   const exportJson = () => {
     const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup) }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -282,7 +313,7 @@ export default function App() {
         <section className="studio">
           <div className="studio-toolbar">
             <div className="phase-tabs"><button className="phase active"><span>01</span> Setup</button><button className="phase"><span>02</span> Animate</button><button className="phase"><span>03</span> Render</button></div>
-            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>{backgroundImage && <><button className="small-action" onClick={() => setScanCleanup(v => !v)}>{scanCleanup ? 'Clean scan on' : 'Clean scan off'}</button><button className="small-action" onClick={() => {setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
+            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>{backgroundImage && <><button className="small-action" onClick={() => setScanCleanup(v => !v)}>{scanCleanup ? 'Clean scan on' : 'Clean scan off'}</button><button className="small-action" onClick={() => {setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportVideo} disabled={exporting}><Download size={14}/> {exporting ? 'Recording…' : 'Export video'}</button><button className="small-action" onClick={exportJson}><Download size={14}/> Scene JSON</button></div>
           </div>
 
           <div className="canvas-wrap">
