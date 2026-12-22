@@ -35,6 +35,7 @@ export type SceneChunk = {
   scanCleanup?: boolean;
   audioDataUrl?: string;
   audioName?: string;
+  glowEnabled?: boolean;
 };
 
 export const starterRig = (): CraftRig => ({
@@ -78,7 +79,7 @@ export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, b
   return { shoulder, relativeElbow, elbow: shoulder + relativeElbow };
 }
 
-export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, sceneId = 'scene-001', sceneName = 'Untitled scene'): SceneChunk {
+export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, glowEnabled = false, sceneId = 'scene-001', sceneName = 'Untitled scene'): SceneChunk {
   return {
     version: 1,
     id: sceneId,
@@ -92,6 +93,7 @@ export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], ke
     scanCleanup,
     audioDataUrl,
     audioName,
+    glowEnabled,
     updatedAt: Date.now()
   };
 }
