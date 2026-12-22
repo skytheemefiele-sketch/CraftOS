@@ -354,6 +354,7 @@ export default function App() {
     const finished = new Promise<void>(resolve => {
       recorder.onstop = () => {
         setPlaying(false);
+        audioRef.current?.pause();
         stream.getTracks().forEach(track => track.stop());
         if(audioDestination && audioSourceRef.current) audioSourceRef.current.disconnect(audioDestination);
         const blob = new Blob(chunks, { type: mimeType });
@@ -367,6 +368,7 @@ export default function App() {
     });
     recorder.start(200);
     setPlaying(true);
+    if(audioRef.current && audioDataUrl){audioRef.current.currentTime=0;void audioRef.current.play().catch(()=>setCloudError('Audio playback was blocked; video will export without the soundtrack.'));}
     window.setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 3000);
     await finished;
   };
