@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, FolderOpen, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
-import { createSceneChunk, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type Vec2 } from './rig';
+import { createRigPreset, createSceneChunk, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type Vec2 } from './rig';
 import { deleteScene, listScenes, loadScene, saveScene } from './storage';
 import { archiveCloudProject, createCloudProject, getCloudProject, listCloudProjects, updateCloudProject, type CloudProject } from './api';
 
@@ -10,7 +10,7 @@ function clamp(value: number, min: number, max: number) {
 
 export default function App() {
   const [rig, setRig] = useState<CraftRig>(() => starterRig());
-  const [sceneId, setSceneId] = useState('scene-001');
+  const [sceneId, setSceneId] = useState(() => location.pathname.split('/').filter(Boolean).pop() || 'scene-001');
   const [sceneName, setSceneName] = useState('Untitled scene');
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
@@ -266,10 +266,13 @@ export default function App() {
         setAudioName(scene.audioName);
         setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]);
       } else {
-        setSceneName('Untitled scene');
-        setRig(starterRig());
+        const presetParam=new URLSearchParams(location.search).get('preset');
+        const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:'hero';
+        const presetRig=createRigPreset(preset);
+        setSceneName(presetRig.name);
+        setRig(presetRig);
         setStrokes([]); setStrokeUndo([]); setStrokeRedo([]);
-        setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]);
+        setKeyframes([{frame:0,target:presetRig.target,root:presetRig.root,boneAngles:Object.fromEntries(presetRig.bones.map(b=>[b.id,b.angle])),easing:'linear'}]);
         setBackgroundImage(undefined);
         setScanCleanup(false);
         setGlowEnabled(false);
