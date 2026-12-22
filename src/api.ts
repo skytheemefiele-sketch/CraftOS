@@ -18,6 +18,8 @@ export async function listCloudProjects(){return apiRequest<{projects:CloudProje
 export async function getCloudProject(id:string){return apiRequest<{project:CloudProject & {document:unknown}}>(`/api/projects/${encodeURIComponent(id)}`).then(r=>r.project)}
 export async function updateCloudProject(id:string,document:unknown,revision:number,name?:string){return apiRequest<{project:CloudProject}>(`/api/projects/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({document,revision,name})}).then(r=>r.project)}
 export type Lesson={id:string;title:string;cohort:string;summary:string;sort_order:number;content:{duration_minutes?:number;objectives?:string[];steps?:{title:string;detail:string}[];exercise?:string;checklist?:string[]}};
+export async function getLessonProgress(){return apiRequest<{progress:{lesson_id:string;completed_at:string}[]}>('/api/lesson-progress').then(r=>r.progress)}
+export async function setLessonProgress(id:string,completed:boolean){return apiRequest<{progress:{lesson_id:string;completed_at:string|null}}>(`/api/lessons/${encodeURIComponent(id)}/progress`,{method:'PUT',body:JSON.stringify({completed})}).then(r=>r.progress)}
 export async function getLessons(){return apiRequest<{lessons:Lesson[]}>('/api/lessons').then(r=>r.lessons)}
 export type WalletBalance={bucket:'free_daily'|'promo'|'base';balance:string|number};
 export async function getWallet(){return apiRequest<{balances:WalletBalance[]}>('/api/wallet').then(r=>r.balances)}
