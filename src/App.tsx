@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, CircleHelp, Download, FolderOpen, Hand, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
+import { Activity, CircleHelp, Download, FolderOpen, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
 import { createSceneChunk, solveTwoBoneIK, starterRig, type CraftRig, type Vec2 } from './rig';
 import { loadScene, saveScene } from './storage';
 
@@ -10,8 +10,10 @@ function clamp(value: number, min: number, max: number) {
 export default function App() {
   const [rig, setRig] = useState<CraftRig>(() => starterRig());
   const [saved, setSaved] = useState<'saving' | 'saved' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'hand'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw'>('select');
   const [showGrid, setShowGrid] = useState(true);
+  const [strokes, setStrokes] = useState<{ points: Vec2[]; color: string; width: number }[]>([]);
+  const [activeStroke, setActiveStroke] = useState<Vec2[] | null>(null);
   const [zoom, setZoom] = useState(100);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -64,6 +66,16 @@ export default function App() {
     ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(target.x, target.y); ctx.stroke();
     ctx.setLineDash([]);
 
+    // Freehand vector strokes are stored in normalized scene coordinates.
+    const paintStroke = (points: Vec2[], color: string, width: number) => {
+      if (points.length < 2) return;
+      ctx.beginPath();
+      points.forEach((point, index) => { const x=point.x*w, y=point.y*h; if(index===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+      ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke();
+    };
+    strokes.forEach(stroke => paintStroke(stroke.points,stroke.color,stroke.width));
+    if(activeStroke) paintStroke(activeStroke,'#ff5ca8',3);
+
     // Simple full-body character blockout around the editable IK arm.
     const unit = scale;
     const neck = { x: root.x, y: root.y - unit * 0.15 };
@@ -100,7 +112,7 @@ export default function App() {
     ctx.fillText('ROOT', root.x - 17, root.y + 27);
     ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
-  }, [angles, rig, showGrid, zoom]);
+  }, [angles, rig, showGrid, zoom, strokes, activeStroke]);
 
   useEffect(() => {
     draw();
@@ -143,7 +155,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [rig]);
 
-  const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
+  const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top)/rect.height,0.01,0.99)}; };\n\n  const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {\n    if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     const canvas = canvasRef.current;
     if (!canvas || !dragRef.current) return;
     const rect = canvas.getBoundingClientRect();
@@ -155,7 +167,7 @@ export default function App() {
   };
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig), keyframes }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig), keyframes, drawings: strokes }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
@@ -184,7 +196,7 @@ export default function App() {
       <section className="workspace">
         <aside className="left-rail">
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
-          <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><ZoomIn size={19}/><small>View</small></button>
+          <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><ZoomIn size={19}/><small>View</small></button>\n          <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Freehand drawing tool"><Pencil size={19}/><small>Draw</small></button>
           <div className="rail-spacer"/>
           <button className="rail-button" onClick={reset} aria-label="Reset rig"><RotateCcw size={18}/><small>Reset</small></button>
         </aside>
@@ -192,7 +204,7 @@ export default function App() {
         <section className="studio">
           <div className="studio-toolbar">
             <div className="phase-tabs"><button className="phase active"><span>01</span> Setup</button><button className="phase"><span>02</span> Animate</button><button className="phase"><span>03</span> Render</button></div>
-            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
+            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setStrokes([])}>Clear ink</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
           </div>
 
           <div className="canvas-wrap">
@@ -200,13 +212,13 @@ export default function App() {
             <canvas
               ref={canvasRef}
               className={activeTool === 'select' ? 'rig-canvas' : 'rig-canvas pan-mode'}
-              onPointerDown={event => { dragRef.current = true; event.currentTarget.setPointerCapture(event.pointerId); updateTarget(event); }}
+              onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke([point]);}else{dragRef.current=true;updateTarget(event);}}}
               onPointerMove={updateTarget}
-              onPointerUp={() => { dragRef.current = false; }}
-              onPointerCancel={() => { dragRef.current = false; }}
+              onPointerUp={() => {dragRef.current=false;if(activeStroke&&activeStroke.length>1)setStrokes(items=>[...items,{points:activeStroke,color:'#ff5ca8',width:3}]);setActiveStroke(null);}}
+              onPointerCancel={() => {dragRef.current=false;setActiveStroke(null);}}
               aria-label="Interactive two-bone rig canvas. Drag the target crosshair to pose the arm."
             />
-            <div className="canvas-hint"><span className="hint-key">DRAG</span> Move the target to pose the arm</div>
+            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':'Move the target to pose the arm'}</div>
             <div className="zoom-control"><button onClick={() => setZoom(v => clamp(v - 10, 70, 130))}>−</button><span>{zoom}%</span><button onClick={() => setZoom(v => clamp(v + 10, 70, 130))}>+</button></div>
           </div>
 
