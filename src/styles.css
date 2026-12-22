@@ -31,3 +31,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .fk-property{display:grid;grid-template-columns:1fr;gap:3px}.fk-property>span{color:#aab7c8;font-size:9px}.fk-property .bone-slider{margin:1px 0 4px}.fk-property .length-slider{accent-color:#ffb800}
 
 .draw-setting{display:inline-flex;align-items:center;gap:5px;color:#9ba9bd;font-size:10px;white-space:nowrap}.draw-setting input[type=color]{width:24px;height:22px;padding:1px;border:1px solid #344354;border-radius:5px;background:#111923}.draw-setting input[type=range]{width:54px;accent-color:#00e5ff}.small-action:disabled{opacity:.35;cursor:not-allowed}
+
+.local-project-row{display:flex;align-items:center;gap:6px}.local-project-row .cloud-project-row{flex:1;min-width:0;text-align:left}.delete-project{color:#ff8797;border-color:#55313a}
