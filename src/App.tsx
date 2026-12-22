@@ -315,8 +315,8 @@ export default function App() {
   };
 
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
-  const openLocalProject = async (id:string) => { setCloudProjectId(null); setCloudRevision(null); setSceneId(id); setLocalPanel(false); };
-  const newLocalProject = () => { setCloudProjectId(null); setCloudRevision(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled scene'); setLocalPanel(false); };
+  const openLocalProject = async (id:string) => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); setLocalPanel(false); };
+  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled scene'); setLocalPanel(false); };
 
   const refreshCloudProjects = async () => { setCloudBusy(true); setCloudError(''); try { setCloudProjects(await listCloudProjects()); } catch (error) { setCloudError(error instanceof Error ? error.message : 'Could not load cloud projects'); } finally { setCloudBusy(false); } };
   const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); setRig(normalizeRig(scene.rig)); setStrokes(scene.drawings ?? []); setKeyframes((scene.keyframes ?? []).map(key=>({...key,root:key.root ?? scene.rig.root}))); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setAudioDataUrl(undefined); setAudioName(undefined); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
