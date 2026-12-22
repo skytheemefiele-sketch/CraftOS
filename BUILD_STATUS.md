@@ -16,7 +16,7 @@ Updated: 2026-12-23
 - Craft Motion: versioned scene/rig model, analytical two-bone IK, draggable pose target, editable upper/forearm lengths and persisted bend-direction control, freehand drawing, drawing persistence in IndexedDB, multiple named local scenes with project listing/switching, scene JSON export, local audio-track import/playback with 8 MB guard, 3-second 24 FPS WebM preview export with audio capture through MediaRecorder, timeline frame seek, keyframe insertion/selection/deletion, persisted root-pivot, IK arm-target, and six FK limb-angle animation channels, draggable character root pivot, linear/ease-in/ease-out/ease-in-out interpolation, adjustable onion-skin pose previews (1–4 frame range and opacity), mobile camera/photo paper-reference import with local JPEG downscaling, non-destructive grayscale/contrast cleanup preview, persisted rig glow effect, and IndexedDB persistence, editable full-body blockout with independent FK chains for the secondary arm and both legs, with editable joint angles and bone lengths.
 - Express API: health/config, email/password registration/login, IP-based auth throttling, bcrypt password hashing, JWT auth, database-backed revocable sessions, logout, account profile, project create/list/read/update/archive, wallet balances and transaction history, published lesson content, configurable credit packs, Paystack/Flutterwave checkout initialization, provider signature + transaction verification, idempotent double-entry credit settlement, role-gated admin overview/config/pack management.
 - Hub account panel for sign-in and registration; authenticated wallet balances and ledger history read from the account ledger; six complete interactive Learn lessons with exercises/checklists loaded from Neon; three working rig presets (hero, chibi, tall); wallet credit pack purchase UI.
-- Neon tables for users/sessions/projects/assets/credit ledger and double-entry journal/payments/earning claims/lessons/admin configuration/audit log/credit packs; migration 004 applied.
+- Neon tables for users/sessions/projects/assets/credit ledger and double-entry journal/payments/earning claims/lessons/admin configuration/audit log/credit packs; migrations 004–005 applied. B2 presigned upload/download, ownership, quota and cleanup lifecycle are implemented.
 - Storage quota defaults (50 MB) and active project limit (5) are configurable.
 - Credit journal deferred balance trigger hardened for insert/update/delete.
 - CI workflow for TypeScript typecheck and Vite production build.
@@ -31,7 +31,7 @@ Updated: 2026-12-23
 ## Deferred external integrations (explicit blockers)
 - Paystack/Flutterwave: checkout initialization, signed webhook verification, provider-side transaction verification and idempotent credit settlement are implemented. Provider secrets, published credit pack prices and live end-to-end provider tests remain configuration tasks.
 - YouTube/Monetag: provider credentials, watch/claim verification and anti-fraud controls.
-- Backblaze B2: application keys, bucket and signed upload/download lifecycle.
+- Backblaze B2: signed upload/download lifecycle, ownership checks, size verification, quota accounting and orphan cleanup are implemented; application keys, bucket and region remain configuration tasks.
 - SendGrid: API key and verified sender/domain.
 - GPU: provider selection and endpoint credentials; AI job lifecycle, spend cap and refunds.
 - These features remain disabled by default. No placeholder credentials or simulated payouts are used.
