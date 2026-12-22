@@ -29,3 +29,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .mini-range-label{display:inline-flex;align-items:center;gap:4px;color:#8290a4;font:9px 'DM Mono',monospace;white-space:nowrap}.mini-range{width:48px;height:3px;accent-color:#00e5ff;vertical-align:middle}
 
 .fk-property{display:grid;grid-template-columns:1fr;gap:3px}.fk-property>span{color:#aab7c8;font-size:9px}.fk-property .bone-slider{margin:1px 0 4px}.fk-property .length-slider{accent-color:#ffb800}
+
+.draw-setting{display:inline-flex;align-items:center;gap:5px;color:#9ba9bd;font-size:10px;white-space:nowrap}.draw-setting input[type=color]{width:24px;height:22px;padding:1px;border:1px solid #344354;border-radius:5px;background:#111923}.draw-setting input[type=range]{width:54px;accent-color:#00e5ff}.small-action:disabled{opacity:.35;cursor:not-allowed}
