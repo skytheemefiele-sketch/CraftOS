@@ -13,7 +13,7 @@ Updated: 2026-12-23
 
 ## Implemented
 - React + TypeScript PWA shell, responsive hub navigation, Home/Create/Learn/Earn/Wallet surfaces, and standalone Motion route.
-- Craft Motion: versioned scene/rig model, analytical two-bone IK, draggable pose target, freehand drawing, drawing persistence in IndexedDB, scene JSON export, timeline frame seek, keyframe insertion/selection/deletion, persisted animation tracks, linear/ease-in/ease-out/ease-in-out interpolation, adjacent-frame onion-skin pose previews, mobile camera/photo paper-reference import with local JPEG downscaling, non-destructive grayscale/contrast cleanup preview, and IndexedDB persistence, body blockout.
+- Craft Motion: versioned scene/rig model, analytical two-bone IK, draggable pose target, editable upper/forearm lengths and persisted bend-direction control, freehand drawing, drawing persistence in IndexedDB, scene JSON export, timeline frame seek, keyframe insertion/selection/deletion, persisted animation tracks, linear/ease-in/ease-out/ease-in-out interpolation, adjacent-frame onion-skin pose previews, mobile camera/photo paper-reference import with local JPEG downscaling, non-destructive grayscale/contrast cleanup preview, and IndexedDB persistence, body blockout.
 - Express API: health/config, email/password registration/login, bcrypt password hashing, JWT auth, database-backed revocable sessions, logout, account profile, project create/list/read/update/archive, wallet read, public lessons, role-gated admin overview/config.
 - Hub account panel for sign-in and registration.
 - Neon tables for users/sessions/projects/assets/credit ledger and double-entry journal/payments/earning claims/lessons/admin configuration/audit log.
