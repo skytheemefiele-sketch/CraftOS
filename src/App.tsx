@@ -393,7 +393,7 @@ export default function App() {
       await output.start();
       for(let frame=0;frame<72;frame++){
         setCurrentFrame(frame);
-        setRig({...originalRig,target:sampleTarget(frame),root:sampleRoot(frame),bones:originalRig.bones.map(bone=>({...bone,angle:sampleBoneAngle(bone.id,frame)}))});
+        setRig({...originalRig,target:sampleTarget(frame),root:sampleRoot(frame),bones:originalRig.bones.map(bone=>({...bone,angle:sampleBoneAngle(frame,bone.id)}))});
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
         await videoSource.add(frame/24,1/24);
       }
