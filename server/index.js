@@ -94,8 +94,8 @@ app.post('/api/assets/upload-url',auth,db,async(q,s)=>{
 });
 app.post('/api/assets/:id/complete',auth,db,async(q,s)=>{
  if(!b2)return s.status(503).json({error:'object_storage_not_configured'});
- const found=await pool.query("select id,storage_key from assets where id=$1 and user_id=$2 and upload_status='pending'",[q.params.id,q.user.sub]);if(!found.rowCount)return s.status(404).json({error:'pending_asset_not_found'});
- try{await b2.send(new HeadObjectCommand({Bucket:b2Bucket,Key:found.rows[0].storage_key}));const r=await pool.query("update assets set is_temporary=false,expires_at=null,upload_status='ready' where id=$1 and user_id=$2 returning id,project_id,mime_type,size_bytes,upload_status",[q.params.id,q.user.sub]);s.json({asset:r.rows[0]});}catch{return s.status(409).json({error:'uploaded_object_not_found'});}
+ const found=await pool.query("select id,storage_key,size_bytes from assets where id=$1 and user_id=$2 and upload_status='pending'",[q.params.id,q.user.sub]);if(!found.rowCount)return s.status(404).json({error:'pending_asset_not_found'});
+ try{const head=await b2.send(new HeadObjectCommand({Bucket:b2Bucket,Key:found.rows[0].storage_key}));if(Number(head.ContentLength)!==Number(found.rows[0].size_bytes)){await pool.query("update assets set upload_status='failed' where id=$1",[q.params.id]);return s.status(413).json({error:'uploaded_size_mismatch'});}const r=await pool.query("update assets set is_temporary=false,expires_at=null,upload_status='ready' where id=$1 and user_id=$2 returning id,project_id,mime_type,size_bytes,upload_status",[q.params.id,q.user.sub]);s.json({asset:r.rows[0]});}catch{return s.status(409).json({error:'uploaded_object_not_found'});}
 });
 app.get('/api/assets/:id/download-url',auth,db,async(q,s)=>{
  if(!b2)return s.status(503).json({error:'object_storage_not_configured'});
