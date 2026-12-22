@@ -17,7 +17,7 @@ export type CraftRig = {
   target: Vec2;
 };
 
-export type SceneChunk = {
+export type SceneStroke = { points: Vec2[]; color: string; width: number };\n\nexport type SceneChunk = {
   version: 1;
   id: string;
   name: string;
@@ -54,7 +54,7 @@ export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, b
   return { shoulder, relativeElbow, elbow: shoulder + relativeElbow };
 }
 
-export function createSceneChunk(rig: CraftRig): SceneChunk {
+export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = []): SceneChunk {
   return {
     version: 1,
     id: 'scene-001',
