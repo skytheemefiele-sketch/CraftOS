@@ -47,13 +47,13 @@ export const starterRig = (): CraftRig => ({
   root: { x: 0.5, y: 0.52 },
   bones: [
     { id: 'upper', name: 'Upper arm', parentId: null, length: 0.23, angle: -0.7 },
-    { id: 'fore', name: 'Forearm', parentId: 'upper', length: 0.2, angle: 0.9 },
+    { id: 'fore', name: 'Forearm', parentId: 'upper', length: 0.2, angle: 1.6 },
     { id: 'left-upper', name: 'Left upper arm', parentId: null, length: 0.18, angle: -2.55 },
-    { id: 'left-fore', name: 'Left forearm', parentId: 'left-upper', length: 0.16, angle: -2.2 },
+    { id: 'left-fore', name: 'Left forearm', parentId: 'left-upper', length: 0.16, angle: 0.35 },
     { id: 'left-thigh', name: 'Left thigh', parentId: null, length: 0.29, angle: 2.0 },
-    { id: 'left-shin', name: 'Left shin', parentId: 'left-thigh', length: 0.25, angle: 1.7 },
+    { id: 'left-shin', name: 'Left shin', parentId: 'left-thigh', length: 0.25, angle: -0.3 },
     { id: 'right-thigh', name: 'Right thigh', parentId: null, length: 0.29, angle: 1.15 },
-    { id: 'right-shin', name: 'Right shin', parentId: 'right-thigh', length: 0.25, angle: 1.45 }
+    { id: 'right-shin', name: 'Right shin', parentId: 'right-thigh', length: 0.25, angle: 0.3 }
   ],
   target: { x: 0.69, y: 0.34 },
   bend: 1
