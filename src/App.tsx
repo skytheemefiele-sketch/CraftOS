@@ -185,7 +185,7 @@ export default function App() {
     const drawFkChain = (start:{x:number;y:number}, firstId:string, secondId:string, color:string) => {
       const first=fkBone(firstId), second=fkBone(secondId);
       const joint={x:start.x+Math.cos(first.angle)*first.length*unit,y:start.y+Math.sin(first.angle)*first.length*unit};
-      const tip={x:joint.x+Math.cos(second.angle)*second.length*unit,y:joint.y+Math.sin(second.angle)*second.length*unit};
+      const childWorldAngle=first.angle+second.angle;const tip={x:joint.x+Math.cos(childWorldAngle)*second.length*unit,y:joint.y+Math.sin(childWorldAngle)*second.length*unit};
       ctx.strokeStyle=color;ctx.lineWidth=9;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(joint.x,joint.y);ctx.lineTo(tip.x,tip.y);ctx.stroke();
       ctx.fillStyle='#b8c6d7';ctx.beginPath();ctx.arc(joint.x,joint.y,5,0,Math.PI*2);ctx.fill();
     };
