@@ -17,4 +17,6 @@ export type CloudProject={id:string;name:string;aspect_ratio:string;revision:num
 export async function listCloudProjects(){return apiRequest<{projects:CloudProject[]}>('/api/projects').then(r=>r.projects)}
 export async function getCloudProject(id:string){return apiRequest<{project:CloudProject & {document:unknown}}>(`/api/projects/${encodeURIComponent(id)}`).then(r=>r.project)}
 export async function updateCloudProject(id:string,document:unknown,revision:number,name?:string){return apiRequest<{project:CloudProject}>(`/api/projects/${encodeURIComponent(id)}`,{method:'PUT',body:JSON.stringify({document,revision,name})}).then(r=>r.project)}
+export type WalletBalance={bucket:'free_daily'|'promo'|'base';balance:string|number};
+export async function getWallet(){return apiRequest<{balances:WalletBalance[]}>('/api/wallet').then(r=>r.balances)}
 export async function createCloudProject(name:string,document:unknown){return apiRequest<{project:CloudProject}>('/api/projects',{method:'POST',body:JSON.stringify({name,document})}).then(r=>r.project)}
