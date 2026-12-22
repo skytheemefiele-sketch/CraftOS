@@ -1,0 +1,12 @@
+{
+  "name":"CraftOS — Creative Operating System",
+  "short_name":"CraftOS",
+  "description":"Create, learn and animate with CraftOS.",
+  "start_url":"/",
+  "scope":"/",
+  "display":"standalone",
+  "background_color":"#0d0f14",
+  "theme_color":"#0d0f14",
+  "orientation":"any",
+  "icons":[]
+}
