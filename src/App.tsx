@@ -22,7 +22,7 @@ export default function App() {
   const [zoom, setZoom] = useState(100);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
-  const [keyframes, setKeyframes] = useState<MotionKeyframe[]>([{ frame: 0, target: starterRig().target, easing: 'linear' }, { frame: 72, target: { x: 0.69, y: 0.34 }, easing: 'ease-in-out' }]);
+  const [keyframes, setKeyframes] = useState<MotionKeyframe[]>([{ frame: 0, target: starterRig().target, root: starterRig().root, easing: 'linear' }, { frame: 72, target: { x: 0.69, y: 0.34 }, root: starterRig().root, easing: 'ease-in-out' }]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const scanInputRef = useRef<HTMLInputElement>(null);
@@ -200,7 +200,7 @@ export default function App() {
   useEffect(() => {
     let active = true;
     loadScene('scene-001').then(scene => {
-      if (active && scene?.rig) { setRig(scene.rig); setStrokes(scene.drawings ?? []); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); if(scene.keyframes?.length) setKeyframes(scene.keyframes); }
+      if (active && scene?.rig) { setRig(scene.rig); setStrokes(scene.drawings ?? []); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); if(scene.keyframes?.length) setKeyframes(scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root}))); }
     }).catch(() => setSaved('error')).finally(() => { if (active) setHydrated(true); });
     return () => { active = false; };
   }, []);
@@ -254,7 +254,7 @@ export default function App() {
     URL.revokeObjectURL(url);
   };
 
-  const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, easing: 'linear' as const }]); };
+  const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, root: starterRig().root, easing: 'linear' as const }]); };
   const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
   const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
   const seekFrame = (frame: number) => {
