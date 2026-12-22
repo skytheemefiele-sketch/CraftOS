@@ -155,7 +155,10 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [rig, strokes]);
 
-  const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top)/rect.height,0.01,0.99)}; };\n\n  const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {\n    if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
+  const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top)/rect.height,0.01,0.99)}; };
+
+  const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
+    if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     const canvas = canvasRef.current;
     if (!canvas || !dragRef.current) return;
     const rect = canvas.getBoundingClientRect();
@@ -167,7 +170,7 @@ export default function App() {
   };
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig), keyframes, drawings: strokes }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes), keyframes }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
@@ -196,7 +199,8 @@ export default function App() {
       <section className="workspace">
         <aside className="left-rail">
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
-          <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><ZoomIn size={19}/><small>View</small></button>\n          <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Freehand drawing tool"><Pencil size={19}/><small>Draw</small></button>
+          <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><ZoomIn size={19}/><small>View</small></button>
+          <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Freehand drawing tool"><Pencil size={19}/><small>Draw</small></button>
           <div className="rail-spacer"/>
           <button className="rail-button" onClick={reset} aria-label="Reset rig"><RotateCcw size={18}/><small>Reset</small></button>
         </aside>
@@ -235,7 +239,7 @@ export default function App() {
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
           <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
-          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
       </section>
       <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
