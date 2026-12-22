@@ -18,6 +18,7 @@ export type CraftRig = {
 };
 
 export type SceneStroke = { points: Vec2[]; color: string; width: number };
+export type MotionKeyframe = { frame: number; target: Vec2; easing: 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' };
 
 export type SceneChunk = {
   version: 1;
@@ -28,6 +29,7 @@ export type SceneChunk = {
   rig: CraftRig;
   updatedAt: number;
   drawings: SceneStroke[];
+  keyframes: MotionKeyframe[];
 };
 
 export const starterRig = (): CraftRig => ({
@@ -57,7 +59,7 @@ export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, b
   return { shoulder, relativeElbow, elbow: shoulder + relativeElbow };
 }
 
-export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = []): SceneChunk {
+export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = []): SceneChunk {
   return {
     version: 1,
     id: 'scene-001',
@@ -66,6 +68,7 @@ export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = []): S
     durationFrames: 72,
     rig,
     drawings,
+    keyframes,
     updatedAt: Date.now()
   };
 }
