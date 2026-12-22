@@ -42,7 +42,7 @@ export default function App() {
   };
 
   const angles = useMemo(
-    () => solveTwoBoneIK(rig.root, rig.target, rig.bones[0].length, rig.bones[1].length),
+    () => solveTwoBoneIK(rig.root, rig.target, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1),
     [rig]
   );
 
@@ -84,7 +84,7 @@ export default function App() {
       for (const ghostFrame of [Math.max(0,currentFrame-1), Math.min(72,currentFrame+1)]) {
         if (ghostFrame === currentFrame) continue;
         const ghostTarget = sampleTarget(ghostFrame);
-        const ghostAngles = solveTwoBoneIK(rig.root, ghostTarget, rig.bones[0].length, rig.bones[1].length);
+        const ghostAngles = solveTwoBoneIK(rig.root, ghostTarget, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1);
         const gx = ghostTarget.x*w, gy = ghostTarget.y*h;
         const ge = {x:root.x+Math.cos(ghostAngles.shoulder)*rig.bones[0].length*scale,y:root.y+Math.sin(ghostAngles.shoulder)*rig.bones[0].length*scale};
         const opacity = ghostFrame < currentFrame ? 'rgba(255,92,168,.32)' : 'rgba(0,229,255,.32)';
@@ -296,7 +296,7 @@ export default function App() {
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
           <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>2 bones · IK enabled</small></div></div></div>
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
-          <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
+          <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Upper arm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[0].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===0?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Forearm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[1].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===1?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Bend direction</span><button className="small-action" onClick={()=>setRig(current=>({...current,bend:current.bend===-1?1:-1}))}>{rig.bend===-1?'Reverse':'Forward'}</button></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
           <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
