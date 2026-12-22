@@ -2,49 +2,39 @@
 
 Updated: 2026-12-22
 
-## Repository
-- GitHub: https://github.com/skytheemefiele-sketch/CraftOS
-- Default branch: main
-- Render Blueprint record: `exs-dcl861bl550s738nn6jg` (created, first plan failed before provisioning)
+## Repository and infrastructure
+- GitHub: https://github.com/skytheemefiele-sketch/CraftOS (main)
+- Neon: dedicated `craftos-production` project, PostgreSQL 17, database `craftos`, Frankfurt region.
+- Neon schema: migrations 001–003 applied; six published curriculum records seeded.
+- Render: Free Frankfurt Node service `craftos-mrdk-mrdk` provisioned from the updated Blueprint. The original `craftos-mrdk` service also exists from the first sync; keep the newer service as the intended deployment and avoid modifying unrelated services.
+- Intended app URL: https://craftos-mrdk-mrdk.onrender.com
+- Render environment keys on intended service: DATABASE_URL, JWT_SECRET, NODE_ENV. DATABASE_URL is stored as a secret; do not expose it.
+- Current deployment and GitHub CI must be checked before claiming live/healthy.
 
-## Implemented in this build pass
-- Added Express API server with health/config endpoints, email/password registration and login, JWT-protected account endpoint, project list/create foundation, wallet read endpoint, lesson catalogue, and role-gated admin overview/config endpoints.
-- Added Neon migration `db/migrations/001_initial.sql`: users, sessions, projects, assets, credit ledger, payment transactions, earning claims, lessons, admin config, and audit log.
-- Created dedicated Neon project `craftos-production` in `aws-eu-central-1`, PostgreSQL 17, with `main` branch and database `craftos`.
-- Applied the initial schema migration to the dedicated Neon database and seeded the six curriculum cohort records.
-- Added Render Blueprint `render.yaml` for a Frankfurt Node web service, with a generated JWT secret and a manual DATABASE_URL secret.
-- Added CraftOS hub navigation and initial Home, Create, Learn, Earn, and Wallet surfaces; the full-screen Motion studio remains on its own route.
-- Added an offline PWA shell with a web app manifest and service worker registration.
-- Extended Craft Motion with a full-body character blockout, timeline frame seeking, keyframe insertion, and interpolation playback foundations.
-- Added API/backend and deployment documentation.
+## Implemented
+- React + TypeScript PWA shell, responsive hub navigation, Home/Create/Learn/Earn/Wallet surfaces, and standalone Motion route.
+- Craft Motion: versioned scene/rig model, analytical two-bone IK, draggable pose target, freehand drawing, drawing persistence in IndexedDB, scene JSON export, timeline frame seek, keyframe insertion and interpolation foundations, body blockout.
+- Express API: health/config, email/password registration/login, bcrypt password hashing, JWT auth, database-backed revocable sessions, logout, account profile, project create/list/read/update/archive, wallet read, public lessons, role-gated admin overview/config.
+- Hub account panel for sign-in and registration.
+- Neon tables for users/sessions/projects/assets/credit ledger and double-entry journal/payments/earning claims/lessons/admin configuration/audit log.
+- Storage quota defaults (50 MB) and active project limit (5) are configurable.
+- Credit journal deferred balance trigger hardened for insert/update/delete.
+- CI workflow for TypeScript typecheck and Vite production build.
 
-## Infrastructure status
-- Neon project is provisioned and schema is applied: https://console.neon.tech/app/projects/fancy-pine-86417291
-- Render workspace currently lists 25 services. Render Blueprint planning returned an account resource-limit error: "Additional services & databases will exceed limit of 25". No Render service was provisioned and no public CraftOS URL exists yet.
-- Render Blueprint record exists but has not been applied.
-- Do not expose the Neon connection string in repository files or user-facing notes. It must be added to Render as a secret environment variable once service capacity is available.
+## In progress / partial
+- Render deployment is being stabilized after first build failures caused by production install omitting React type declarations. The build dependency placement has been corrected; verify the newest deployment.
+- Full project cloud sync UI and local-to-cloud conflict resolution are not yet complete.
+- Craft Motion is a functional foundation, not a full animation suite. Full character rig hierarchy, editable pivots, mesh deformation, swap layers, scanning/vectorization, curves, onion skinning, effects, audio and MP4 export remain.
+- Auth still needs password reset, Google OAuth, rate limiting, email verification, account recovery and production security review.
+- Admin role is assigned only to an account matching optional Render secret ADMIN_EMAIL at registration; no admin account has been bootstrapped yet.
 
-## Still to build
-- Full character rig (torso/head/legs, hierarchy, editable pivots, IK pinning, mesh deformation, swap layers).
-- Drawing tools, camera scanner, crop/cleanup, vectorization and import pipeline.
-- Timeline, keyframe editing, Bezier curves, onion skinning, effects, audio and chunked MP4 export.
-- Full offline PWA service worker, sync/revision conflict handling, and asset storage adapter.
-- Complete auth/session lifecycle, Google OAuth, password reset and role provisioning.
-- Complete journal posting/holds/settlement/refunds/expiry/reconciliation services and transactional tests.
-- Paystack/Flutterwave webhooks, YouTube/Monetag verification, fraud controls.
-- Backblaze B2 integration and orphan cleanup worker.
-- AI job lifecycle, provider-neutral GPU adapter, spend breaker and refunds.
-- Admin screens and complete operational controls, Terms/Privacy/Refund/Promo policy surfaces, observability and accessibility.
+## Deferred external integrations (explicit blockers)
+- Paystack/Flutterwave: provider credentials, signed webhook verification, payment settlement/refund workflows.
+- YouTube/Monetag: provider credentials, watch/claim verification and anti-fraud controls.
+- Backblaze B2: application keys, bucket and signed upload/download lifecycle.
+- SendGrid: API key and verified sender/domain.
+- GPU: provider selection and endpoint credentials; AI job lifecycle, spend cap and refunds.
+- These features remain disabled by default. No placeholder credentials or simulated payouts are used.
 
-## Verification
-- GitHub Actions workflow is present. Latest run after hub integration was queued at last check; earlier CI run for dependency changes succeeded. Do not treat the current tree as verified until the latest run completes.
-- Latest typecheck workflow run is in progress after fixing unused imports and implicit-any route parameters; previous runs failed on those exact TypeScript issues. Re-check the newest run before calling the build verified.
-- No user acceptance testing has been run. As requested, consolidate device and end-to-end testing after feature completion.
-
-
-## Update — 2026-12-22 (continued build)
-- Added a freehand drawing tool to the Craft Motion canvas. Strokes use normalized scene coordinates, render as vector paths, and are included in scene JSON exports; the toolbar can clear the ink.
-- Corrected bearer-token and email-validation regular expressions in the API server.
-- Render capacity is available again. Blueprint planning now succeeds and proposes one Frankfurt free-tier Node service named `craftos-mrdk`. No service has been provisioned yet; first sync requires review/approval and the Neon `DATABASE_URL` secret.
-- Render plan review: https://dashboard.render.com/blueprint/exs-dcl861bl550s738nn6jg/sync/exe-dclb2n3l550s7390u8bg
-- CI passed on baseline commit `dbc4c95553a01c3c22436da37f1b106594d35999`. CI for the latest drawing/API changes is pending; do not treat those commits as verified until the workflow completes.
+## Consolidated acceptance testing
+Per BUILD_POLICY.md, defer user/device acceptance until the integrated feature set is complete. Engineering CI and infrastructure checks may run during development but do not count as final acceptance.
