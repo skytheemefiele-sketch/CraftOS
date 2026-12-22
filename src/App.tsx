@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Activity, CircleHelp, Download, FolderOpen, Hand, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
+import { createSceneChunk, solveTwoBoneIK, starterRig, type CraftRig, type Vec2 } from './rig';
+import { loadScene, saveScene } from './storage';
+
+const PROJECT_ID = 'craft-motion-first-rig';
+
+function clamp(value: number, min: number, max: number) {
+  return Math.max(min, Math.min(max, value));
+}
+
+export default function App() {
+  const [rig, setRig] = useState<CraftRig>(() => starterRig());
+  const [saved, setSaved] = useState<'saving' | 'saved' | 'local' | 'error'>('local');
+  const [activeTool, setActiveTool] = useState<'select' | 'hand'>('select');
+  const [showGrid, setShowGrid] = useState(true);
+  const [zoom, setZoom] = useState(100);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const dragRef = useRef(false);
+
+  const angles = useMemo(
+    () => solveTwoBoneIK(rig.root, rig.target, rig.bones[0].length, rig.bones[1].length),
+    [rig]
+  );
+
+  const draw = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    canvas.width = Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+    ctx.scale(dpr, dpr);
+    const w = rect.width;
+    const h = rect.height;
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = '#10141d';
+    ctx.fillRect(0, 0, w, h);
+
+    if (showGrid) {
+      ctx.strokeStyle = 'rgba(151, 169, 194, .075)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < w; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+      for (let y = 0; y < h; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+    }
+
+    const scale = Math.min(w, h) * (zoom / 100);
+    const root = { x: rig.root.x * w, y: rig.root.y * h };
+    const target = { x: rig.target.x * w, y: rig.target.y * h };
+    const elbow = {
+      x: root.x + Math.cos(angles.shoulder) * rig.bones[0].length * scale,
+      y: root.y + Math.sin(angles.shoulder) * rig.bones[0].length * scale
+    };
+    const end = {
+      x: elbow.x + Math.cos(angles.elbow) * rig.bones[1].length * scale,
+      y: elbow.y + Math.sin(angles.elbow) * rig.bones[1].length * scale
+    };
+
+    ctx.setLineDash([5, 7]);
+    ctx.strokeStyle = 'rgba(0,229,255,.25)';
+    ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(target.x, target.y); ctx.stroke();
+    ctx.setLineDash([]);
+
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 13;
+    ctx.strokeStyle = '#00e5ff';
+    ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(elbow.x, elbow.y); ctx.stroke();
+    ctx.lineWidth = 10;
+    ctx.strokeStyle = '#ffb800';
+    ctx.beginPath(); ctx.moveTo(elbow.x, elbow.y); ctx.lineTo(end.x, end.y); ctx.stroke();
+
+    for (const [point, radius, fill] of [[root, 8, '#f4f7fb'], [elbow, 7, '#00e5ff'], [end, 6, '#ffb800']] as const) {
+      ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#10141d'; ctx.stroke();
+    }
+
+    ctx.beginPath(); ctx.arc(target.x, target.y, 13, 0, Math.PI * 2);
+    ctx.strokeStyle = '#f4f7fb'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(target.x - 19, target.y); ctx.lineTo(target.x + 19, target.y);
+    ctx.moveTo(target.x, target.y - 19); ctx.lineTo(target.x, target.y + 19); ctx.stroke();
+    ctx.fillStyle = '#9ba9bd'; ctx.font = '11px ui-monospace, monospace';
+    ctx.fillText('ROOT', root.x - 17, root.y + 27);
+    ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
+    ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
+  }, [angles, rig, showGrid, zoom]);
+
+  useEffect(() => {
+    draw();
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const observer = new ResizeObserver(draw);
+    observer.observe(canvas);
+    return () => observer.disconnect();
+  }, [draw]);
+
+  useEffect(() => {
+    let active = true;
+    loadScene('scene-001').then(scene => {
+      if (active && scene?.rig) setRig(scene.rig);
+    }).catch(() => setSaved('error'));
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setSaved('saving');
+      saveScene(createSceneChunk(rig)).then(() => setSaved('saved')).catch(() => setSaved('error'));
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [rig]);
+
+  const updateTarget = (event: React.PointerEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    if (!canvas || !dragRef.current) return;
+    const rect = canvas.getBoundingClientRect();
+    const point: Vec2 = {
+      x: clamp((event.clientX - rect.left) / rect.width, 0.04, 0.96),
+      y: clamp((event.clientY - rect.top) / rect.height, 0.04, 0.96)
+    };
+    setRig(current => ({ ...current, target: point }));
+  };
+
+  const exportJson = () => {
+    const blob = new Blob([JSON.stringify(createSceneChunk(rig), null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url; link.download = 'craft-motion-scene.json'; link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const reset = () => setRig(starterRig());
+
+  return (
+    <main className="app-shell">
+      <header className="topbar">
+        <div className="brand"><div className="brand-mark">C</div><div><strong>CRAFT<span>OS</span></strong><small>CREATIVE OPERATING SYSTEM</small></div></div>
+        <div className="project-name"><span className="live-dot" /> Craft Motion <span className="muted">/</span> First Rig <span className="chevron">⌄</span></div>
+        <div className="top-actions"><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help"><CircleHelp size={18}/></button><div className="avatar">S</div></div>
+      </header>
+
+      <section className="workspace">
+        <aside className="left-rail">
+          <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
+          <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><ZoomIn size={19}/><small>View</small></button>
+          <div className="rail-spacer"/>
+          <button className="rail-button" onClick={reset} aria-label="Reset rig"><RotateCcw size={18}/><small>Reset</small></button>
+        </aside>
+
+        <section className="studio">
+          <div className="studio-toolbar">
+            <div className="phase-tabs"><button className="phase active"><span>01</span> Setup</button><button className="phase"><span>02</span> Animate</button><button className="phase"><span>03</span> Render</button></div>
+            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={exportJson}><Download size={14}/> Export JSON</button></div>
+          </div>
+
+          <div className="canvas-wrap">
+            <div className="canvas-label"><span>VIEWPORT</span><span>PORTRAIT · 9:16</span></div>
+            <canvas
+              ref={canvasRef}
+              className={activeTool === 'select' ? 'rig-canvas' : 'rig-canvas pan-mode'}
+              onPointerDown={event => { dragRef.current = true; event.currentTarget.setPointerCapture(event.pointerId); updateTarget(event); }}
+              onPointerMove={updateTarget}
+              onPointerUp={() => { dragRef.current = false; }}
+              onPointerCancel={() => { dragRef.current = false; }}
+              aria-label="Interactive two-bone rig canvas. Drag the target crosshair to pose the arm."
+            />
+            <div className="canvas-hint"><span className="hint-key">DRAG</span> Move the target to pose the arm</div>
+            <div className="zoom-control"><button onClick={() => setZoom(v => clamp(v - 10, 70, 130))}>−</button><span>{zoom}%</span><button onClick={() => setZoom(v => clamp(v + 10, 70, 130))}>+</button></div>
+          </div>
+
+          <div className="timeline">
+            <div className="timeline-head"><div><strong>SCENE 01</strong><span> · Untitled scene</span></div><div><button className="play-button"><Play size={13} fill="currentColor"/></button><span>00:00 / 00:03</span></div></div>
+            <div className="ruler"><span>00</span><span>12</span><span>24</span><span>36</span><span>48</span><span>60</span><span>72</span></div>
+            <div className="track"><span className="track-name">Rig · Arm</span><div className="track-lane"><i/><i/><i/></div></div>
+          </div>
+        </section>
+
+        <aside className="inspector">
+          <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
+          <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>2 bones · IK enabled</small></div></div></div>
+          <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>02</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div></div>
+          <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
+          <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
+          <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && setRig(scene.rig)).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+        </aside>
+      </section>
+      <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
+    </main>
+  );
+}
