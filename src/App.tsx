@@ -10,6 +10,7 @@ function clamp(value: number, min: number, max: number) {
 
 export default function App() {
   const [rig, setRig] = useState<CraftRig>(() => starterRig());
+  const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
   const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw'>('select');
   const [showGrid, setShowGrid] = useState(true);
@@ -182,17 +183,18 @@ export default function App() {
     let active = true;
     loadScene('scene-001').then(scene => {
       if (active && scene?.rig) { setRig(scene.rig); setStrokes(scene.drawings ?? []); setBackgroundImage(scene.backgroundImage); if(scene.keyframes?.length) setKeyframes(scene.keyframes); }
-    }).catch(() => setSaved('error'));
+    }).catch(() => setSaved('error')).finally(() => { if (active) setHydrated(true); });
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
+    if (!hydrated) return;
     const timer = window.setTimeout(() => {
       setSaved('saving');
       saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage)).then(() => setSaved('saved')).catch(() => setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes]);
+  }, [rig, strokes, keyframes, backgroundImage, hydrated]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top)/rect.height,0.01,0.99)}; };
 
