@@ -15,6 +15,7 @@ export type CraftRig = {
   root: Vec2;
   bones: Bone[];
   target: Vec2;
+  bend?: 1 | -1;
 };
 
 export type SceneStroke = { points: Vec2[]; color: string; width: number };
@@ -43,7 +44,8 @@ export const starterRig = (): CraftRig => ({
     { id: 'upper', name: 'Upper arm', parentId: null, length: 0.23, angle: -0.7 },
     { id: 'fore', name: 'Forearm', parentId: 'upper', length: 0.2, angle: 0.9 }
   ],
-  target: { x: 0.69, y: 0.34 }
+  target: { x: 0.69, y: 0.34 },
+  bend: 1
 });
 
 export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, bend = 1) {
