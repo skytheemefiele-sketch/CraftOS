@@ -27,18 +27,25 @@ export default function App() {
   const imageRef = useRef<HTMLImageElement | null>(null);
   const scanInputRef = useRef<HTMLInputElement>(null);
   const dragRef = useRef(false);
+  const dragModeRef = useRef<'target' | 'root'>('target');
 
-  const sampleTarget = (frame: number) => {
+  const sampleChannel = (frame: number, channel: 'target' | 'root'): Vec2 => {
     const ordered = [...keyframes].sort((a,b) => a.frame-b.frame);
     const left = [...ordered].reverse().find(k => k.frame <= frame) ?? ordered[0];
     const right = ordered.find(k => k.frame >= frame) ?? ordered[ordered.length-1];
-    if (!left || !right) return rig.target;
+    if (!left || !right) return channel === 'root' ? rig.root : rig.target;
     let t = clamp((frame-left.frame)/Math.max(1,right.frame-left.frame),0,1);
     const easing = left.easing ?? 'linear';
     if (easing === 'ease-in') t *= t;
     else if (easing === 'ease-out') t = 1-(1-t)*(1-t);
     else if (easing === 'ease-in-out') t = t < 0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
-    return { x:left.target.x+(right.target.x-left.target.x)*t, y:left.target.y+(right.target.y-left.target.y)*t };
+    const from = left[channel] ?? (channel === 'root' ? rig.root : rig.target);
+    const to = right[channel] ?? from;
+    return { x:from.x+(to.x-from.x)*t, y:from.y+(to.y-from.y)*t };
+  };
+
+  const sampleTarget = (frame: number) => sampleChannel(frame, 'target');
+  const sampleRoot = (frame: number) => sampleChannel(frame, 'root');
   };
 
   const angles = useMemo(
@@ -89,11 +96,13 @@ export default function App() {
       for (const ghostFrame of [Math.max(0,currentFrame-1), Math.min(72,currentFrame+1)]) {
         if (ghostFrame === currentFrame) continue;
         const ghostTarget = sampleTarget(ghostFrame);
-        const ghostAngles = solveTwoBoneIK(rig.root, ghostTarget, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1);
+        const ghostRoot = sampleRoot(ghostFrame);
+        const ghostRootPx = {x:ghostRoot.x*w,y:ghostRoot.y*h};
+        const ghostAngles = solveTwoBoneIK(ghostRoot, ghostTarget, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1);
         const gx = ghostTarget.x*w, gy = ghostTarget.y*h;
-        const ge = {x:root.x+Math.cos(ghostAngles.shoulder)*rig.bones[0].length*scale,y:root.y+Math.sin(ghostAngles.shoulder)*rig.bones[0].length*scale};
+        const ge = {x:ghostRootPx.x+Math.cos(ghostAngles.shoulder)*rig.bones[0].length*scale,y:ghostRootPx.y+Math.sin(ghostAngles.shoulder)*rig.bones[0].length*scale};
         const opacity = ghostFrame < currentFrame ? 'rgba(255,92,168,.32)' : 'rgba(0,229,255,.32)';
-        ctx.strokeStyle=opacity; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(root.x,root.y); ctx.lineTo(ge.x,ge.y); ctx.lineTo(gx,gy); ctx.stroke();
+        ctx.strokeStyle=opacity; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(ghostRootPx.x,ghostRootPx.y); ctx.lineTo(ge.x,ge.y); ctx.lineTo(gx,gy); ctx.stroke();
       }
     }
     const elbow = {
@@ -180,7 +189,8 @@ export default function App() {
       setCurrentFrame(frame => {
         const next = frame >= 72 ? 0 : frame + 1;
         const target = sampleTarget(next);
-        setRig(current => ({...current,target}));
+        const root = sampleRoot(next);
+        setRig(current => ({...current,target,root}));
         return next;
       });
     }, 1000/24);
@@ -202,7 +212,7 @@ export default function App() {
       saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup)).then(() => setSaved('saved')).catch(() => setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, hydrated]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, hydrated]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top)/rect.height,0.01,0.99)}; };
 
@@ -215,7 +225,7 @@ export default function App() {
       x: clamp((event.clientX - rect.left) / rect.width, 0.04, 0.96),
       y: clamp((event.clientY - rect.top) / rect.height, 0.04, 0.96)
     };
-    setRig(current => ({ ...current, target: point }));
+    setRig(current => dragModeRef.current === 'root' ? ({ ...current, root: point }) : ({ ...current, target: point }));
   };
 
   const importScan = async (file?: File) => {
@@ -245,11 +255,11 @@ export default function App() {
   };
 
   const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, easing: 'linear' as const }]); };
-  const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
+  const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
   const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
   const seekFrame = (frame: number) => {
     setPlaying(false); setCurrentFrame(frame);
-    setRig(current => ({...current,target:sampleTarget(frame)}));
+    setRig(current => ({...current,target:sampleTarget(frame),root:sampleRoot(frame)}));
   };
 
   return (
@@ -280,13 +290,13 @@ export default function App() {
             <canvas
               ref={canvasRef}
               className={activeTool === 'select' ? 'rig-canvas' : 'rig-canvas pan-mode'}
-              onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke([point]);}else{dragRef.current=true;updateTarget(event);}}}
+              onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke([point]);}else{const point=canvasPoint(event);const root=rig.root;const target=rig.target;const distance=(p:Vec2)=>Math.hypot((p.x-(point?.x??0))*event.currentTarget.clientWidth,(p.y-(point?.y??0))*event.currentTarget.clientHeight);dragModeRef.current=point&&distance(root)<distance(target)&&distance(root)<28?'root':'target';dragRef.current=true;updateTarget(event);}}}
               onPointerMove={updateTarget}
               onPointerUp={() => {dragRef.current=false;if(activeStroke&&activeStroke.length>1)setStrokes(items=>[...items,{points:activeStroke,color:'#ff5ca8',width:3}]);setActiveStroke(null);}}
               onPointerCancel={() => {dragRef.current=false;setActiveStroke(null);}}
-              aria-label="Interactive two-bone rig canvas. Drag the target crosshair to pose the arm."
+              aria-label="Interactive rig canvas. Drag the root pivot or target crosshair to move and pose the character."
             />
-            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':'Move the target to pose the arm'}</div>
+            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':'Drag root pivot to move character · target to pose arm'}</div>
             <div className="zoom-control"><button onClick={() => setZoom(v => clamp(v - 10, 70, 130))}>−</button><span>{zoom}%</span><button onClick={() => setZoom(v => clamp(v + 10, 70, 130))}>+</button></div>
           </div>
 
@@ -301,7 +311,7 @@ export default function App() {
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
           <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>2 bones · IK enabled</small></div></div></div>
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>06</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Torso / Head</span><small>ROOT</small></div><div className="bone-row"><span className="bone-icon amber"/> <span>Legs / Feet</span><small>ROOT</small></div></div>
-          <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Upper arm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[0].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===0?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Forearm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[1].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===1?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Bend direction</span><button className="small-action" onClick={()=>setRig(current=>({...current,bend:current.bend===-1?1:-1}))}>{rig.bend===-1?'Reverse':'Forward'}</button></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
+          <div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Upper arm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[0].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===0?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Forearm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[1].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===1?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Bend direction</span><button className="small-action" onClick={()=>setRig(current=>({...current,bend:current.bend===-1?1:-1}))}>{rig.bend===-1?'Reverse':'Forward'}</button></div><div className="property"><span>Root pivot X / Y</span><strong>{rig.root.x.toFixed(2)} / {rig.root.y.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
           <div className="inspector-footer"><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> Cloud save</button><button className="folder-button" onClick={() => loadScene('scene-001').then(scene => scene && (setRig(scene.rig), setStrokes(scene.drawings ?? []), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), scene.keyframes?.length && setKeyframes(scene.keyframes))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
