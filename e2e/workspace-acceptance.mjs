@@ -316,6 +316,9 @@ try {
   const branchName=await page.getByLabel('Custom bone name',{exact:true}).inputValue();
   const branchRow=page.locator('.bone-row').filter({has:page.getByRole('button',{name:branchName,exact:true})});
   await branchRow.getByText('CHILD',{exact:true}).waitFor();
+  const parentJoint=page.getByLabel('Custom bone parent joint',{exact:true});
+  await parentJoint.selectOption('start');assert.equal(await parentJoint.inputValue(),'start');
+  await parentJoint.selectOption('end');assert.equal(await parentJoint.inputValue(),'end');
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
   console.log('P1-17: snap a new branch to an existing joint');
   await page.getByLabel('Library asset name',{exact:true}).fill('Acceptance rig');
