@@ -224,7 +224,7 @@ let gpuWorkerBusy=false;
 async function syncGpuRenderJobs(){
  if(gpuWorkerBusy||!pool||!process.env.GPU_ENDPOINT_URL||!process.env.GPU_ENDPOINT_TOKEN)return;
  gpuWorkerBusy=true;
- const endpoint=process.env.GPU_ENDPOINT_URL.replace(/\\/+$/,'');
+ const endpoint=process.env.GPU_ENDPOINT_URL.replace(/\/+$/,'');
  try{
   const configRows=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);
   const config=Object.fromEntries(configRows.rows.map(x=>[x.key,x.value]));
