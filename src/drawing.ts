@@ -45,3 +45,45 @@ export function pressureWidth(baseWidth: number, pressure: number): number {
   const normalized = Number.isFinite(pressure) ? Math.max(0.05, Math.min(1, pressure)) : 0.5;
   return baseWidth * (0.35 + 0.65 * normalized);
 }
+
+
+/** Distance from a point to a finite line segment in document coordinates. */
+export function distanceToSegment(point: Vec2, start: Vec2, end: Vec2): number {
+  const dx=end.x-start.x, dy=end.y-start.y;
+  const lengthSquared=dx*dx+dy*dy;
+  const t=lengthSquared===0?0:Math.max(0,Math.min(1,((point.x-start.x)*dx+(point.y-start.y)*dy)/lengthSquared));
+  return Math.hypot(point.x-(start.x+t*dx),point.y-(start.y+t*dy));
+}
+
+/** Screen-aware stroke hit test; tolerance is supplied in normalized document units. */
+export function hitTestStroke(point: Vec2, points: Vec2[], tolerance: number): boolean {
+  if(points.length===0)return false;
+  if(points.length===1)return Math.hypot(point.x-points[0].x,point.y-points[0].y)<=tolerance;
+  for(let i=1;i<points.length;i++)if(distanceToSegment(point,points[i-1],points[i])<=tolerance)return true;
+  return false;
+}
+
+/** Transform an entire vector stroke while retaining per-point pressure metadata. */
+export function transformStroke<T extends DrawingPoint>(points:T[], transform:(point:Vec2)=>Vec2):T[] {
+  return points.map(point=>({...point,...transform(point)}));
+}
+
+export function translateStroke<T extends DrawingPoint>(points:T[], delta:Vec2):T[] {
+  return transformStroke(points,point=>({x:point.x+delta.x,y:point.y+delta.y}));
+}
+
+export function rotateStroke<T extends DrawingPoint>(points:T[], radians:number, origin:Vec2):T[] {
+  const cosine=Math.cos(radians),sine=Math.sin(radians);
+  return transformStroke(points,point=>{const x=point.x-origin.x,y=point.y-origin.y;return{x:origin.x+x*cosine-y*sine,y:origin.y+x*sine+y*cosine};});
+}
+
+export function scaleStroke<T extends DrawingPoint>(points:T[], scaleX:number, scaleY:number, origin:Vec2):T[] {
+  if(!Number.isFinite(scaleX)||!Number.isFinite(scaleY)||scaleX===0||scaleY===0)throw new Error('Scale must be finite and non-zero');
+  return transformStroke(points,point=>({x:origin.x+(point.x-origin.x)*scaleX,y:origin.y+(point.y-origin.y)*scaleY}));
+}
+
+/** Return indices of strokes wholly or partly intersecting a lasso polygon. */
+export function lassoStrokeIndices(strokes:Vec2[][],polygon:Vec2[]):number[] {
+  if(polygon.length<3)return [];
+  return strokes.flatMap((points,index)=>points.some(point=>isPointInPolygon(point,polygon))||polygon.some(point=>hitTestStroke(point,points,1e-4))?[index]:[]);
+}
