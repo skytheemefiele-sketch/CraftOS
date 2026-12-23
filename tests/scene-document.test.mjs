@@ -145,3 +145,24 @@ test('document contract rejects malformed bone pivots and missing loop metadata'
   assert.ok(errors.includes('loop: expected an object'));
   assert.ok(errors.includes('bones[0].pivot: expected finite x/y coordinates'));
 });
+
+test('active legacy scene adapts to a valid artwork-first document', () => {
+  const scene = sceneModel.createSceneChunk(sceneModel.starterRig(), [
+    { points: [{ x: 0.1, y: 0.2 }, { x: 0.3, y: 0.4 }], color: '#ffffff', width: 4, layerId: 'layer-art' }
+  ], [
+    { frame: 0, target: { x: 0.6, y: 0.4 }, root: { x: 0.5, y: 0.5 }, boneAngles: { 'custom-arm': 0.25 }, easing: 'linear' }
+  ], undefined, false, undefined, undefined, false, 1, 0.32, 'adapter-scene', 'Adapter scene', [
+    { id: 'layer-art', name: 'Artwork', visible: true, opacity: 0.9, blendMode: 'normal', locked: false }
+  ], 'none', undefined, true, false);
+  scene.rig.bones.push({
+    id: 'custom-arm', name: 'Arm', parentId: null, length: 0.2, angle: 0,
+    start: { x: 0.2, y: 0.3 }, end: { x: 0.4, y: 0.3 }, pivot: { x: 0, y: 0 }
+  });
+  const document = animationModel.sceneToAnimationDocument(scene, 12);
+  assert.equal(document.id, 'adapter-scene');
+  assert.equal(document.activeFrame, 12);
+  assert.equal(document.layers[0].cels[0].strokes.length, 1);
+  assert.equal(document.bones[0].id, 'custom-arm');
+  assert.equal(document.poseKeyframes[0].poses[0].angle, 0.25);
+  assert.deepEqual(animationModel.validateAnimationDocument(document), []);
+});
