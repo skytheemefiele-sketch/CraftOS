@@ -989,24 +989,31 @@ export default function App() {
   const createTimelineCel=()=>{
     if(!animationDocument)return;
     const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer||layer.type==='group')return;
-    const nextLayer=createBlankCel(layer,currentFrame,1);
-    const next={...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:currentFrame};
-    setAnimationDocument(next);setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
+    if(layer.locked){setCloudError('Unlock this layer before creating a cel.');return;}
+    try{
+      const nextLayer=createBlankCel(layer,currentFrame,1);
+      const next={...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:currentFrame};
+      setAnimationDocument(next);setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
+    }catch(error){setCloudError(error instanceof Error?error.message:'Could not create cel');}
   };
   const duplicateTimelineCel=()=>{
     if(!animationDocument)return;
     const layer=animationDocument.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
     if(!layer||!exposure)return;
-    const nextLayer=duplicateCel(layer,exposure.sourceCelId,currentFrame+1);
-    const next={...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:currentFrame+1};
+    if(layer.locked){setCloudError('Unlock this layer before duplicating a cel.');return;}
+    const destinationFrame=currentFrame+1;
+    try{
+    const nextLayer=duplicateCel(layer,exposure.sourceCelId,destinationFrame);
+    const next={...animationDocument,durationFrames:Math.max(animationDocument.durationFrames,destinationFrame+1),loop:{...animationDocument.loop,end:Math.max(animationDocument.loop.end,destinationFrame)},layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:destinationFrame};
     const nextExposure=exposureAtFrame(nextLayer,currentFrame+1),nextCel=nextExposure?nextLayer.cels.find(item=>item.id===nextExposure.sourceCelId):null;
     setAnimationDocument(next);setCurrentFrame(currentFrame+1);setSelectedStrokeIndices([]);
     setStrokes(items=>[...items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id),...(nextCel?.strokes??[]).map(stroke=>({points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,layerId:layer.id,fillColor:stroke.fillColor}))]);
+    }catch(error){setCloudError(error instanceof Error?error.message:'Could not duplicate cel');}
   };
   const setCelHold=(hold:number)=>{
     if(!animationDocument)return;
     const layer=animationDocument.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
-    if(!layer||!exposure)return;
+    if(!layer||!exposure||layer.locked)return;
     const nextFrame=layer.exposures.filter(item=>item.frame>exposure.frame).reduce((next,item)=>Math.min(next,item.frame),animationDocument.durationFrames);
     const maximum=Math.max(1,nextFrame-exposure.frame);
     const nextLayer={...layer,exposures:layer.exposures.map(item=>item.id===exposure.id?{...item,hold:Math.min(maximum,Math.max(1,Math.floor(hold)))}:item)};
@@ -1014,7 +1021,7 @@ export default function App() {
   };
   const removeTimelineExposure=()=>{
     if(!animationDocument)return;
-    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer)return;
+    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer||layer.locked)return;
     const nextLayer=removeExposure(layer,currentFrame);
     setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item)});
     setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
