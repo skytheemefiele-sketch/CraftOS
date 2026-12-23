@@ -27,3 +27,8 @@ Requirement ID and source; implementation paths; integration path; automated tes
 
 ## Baseline
 Earlier CI run 51294560177 passed at 6a2e996ec1ddcd7cc1bd2fb71a1bbc883c721c80. Subsequent timeline graph, key editing and onion changes require fresh CI. Earlier results do not verify later commits. No final acceptance, merge or production deployment authorized by this ledger.
+
+## CI regression checkpoint
+- PR head 0715d63d2aef5b232d199f08385db8e249ef275c: CI run 51300344934 failed npm test (45/46 passed); channel easing lost on legacy scene restore. Typecheck/build not verified in this run.
+- Fix c924bfcfe5f3a133e9a47a5d3a431a88aa964916 restores channelEasing in animationDocumentToScene. Fresh CI required; do not mark verified until observed.
+- M6–15 remain open and M16 gated. Expand requirement-level evidence as implementation continues.
