@@ -170,3 +170,11 @@ Remaining work includes end-to-end validation of vector edits and selection, com
 - Mesh deformation now interpolates displacement barycentrically within triangles and preserves the bind pose outside the mesh as well.
 - Added regression tests for mirrored branches, mesh deformation, constraint persistence and pose sampling. These tests have been authored, not independently confirmed passing on the latest head.
 - M6–M10 remain open pending full integration and acceptance. In particular, complete end-to-end vector editing, asset/layer group workflows, rigging, mesh editing and exposure-sheet interactions still need confirmation against issue #1. No merge or deployment.
+
+
+### Vector geometry continuation — 23 Dec 2026
+- Corrected the Bézier path-direction regression expectation: reversing a path changes each node's incoming/outgoing handle role while preserving absolute handle positions. CI #526 passed.
+- Added ten additional tested geometry operations in `src/drawing.ts`: closest-point projection; duplicate-node cleanup; signed polygon area; aspect-preserving fit-to-rectangle with handle transforms; gamma pressure response; start/end taper; normal-based offset; stroke/rectangle intersection; stroke/stroke proximity; and split-at-existing-node.
+- CI #529 caught two issues in the new test batch: a mistaken expected fitted coordinate and taper semantics that did not reserve a defined taper fraction at each endpoint. Corrected the fixture and changed tapering to fade over the configured start/end fractions.
+- **CI #530 passed** on `017f7485ac291be406a122d1a2b57920ea3e5784`: server syntax, all 94 automated tests, TypeScript typecheck and production build.
+- The ten new helpers are tested model capabilities. They do not close M6 by themselves; live UI acceptance for node/handle editing, transform tools and cutter workflows remains outstanding. No merge, deployment or browser/device acceptance.
