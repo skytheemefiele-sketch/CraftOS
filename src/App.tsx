@@ -638,7 +638,7 @@ export default function App() {
       const elapsed=Math.floor((now-baseTime)*fps/1000);
       let next=baseFrame+elapsed;
       if(next>last){
-        if(!loop?.enabled){setPlaying(false);return;}
+        if(!loop?.enabled){if(previous!==last)seekFrame(last,false);setPlaying(false);return;}
         next=first+(next-first)%Math.max(1,last-first+1);
       }
       const audio=audioRef.current;
@@ -1346,7 +1346,7 @@ export default function App() {
   const seekFrame = (frame: number,stopPlayback=true,exportSource?:AnimationDocument) => {
     const duration=animationDocument?.durationFrames??73;
     const nextFrame=Math.max(0,Math.min(duration-1,Math.floor(frame)));
-    if(stopPlayback){setPlaying(false);if(audioRef.current){audioRef.current.pause();audioRef.current.currentTime=Math.max(0,(nextFrame-audioOffsetFrames)/(animationDocument?.fps??24));}}setCurrentFrame(nextFrame);
+    if(stopPlayback){setPlaying(false);const audio=audioRef.current;if(audio){audio.pause();audioStartedRef.current=false;const time=Math.max(0,(nextFrame-audioOffsetFrames)/(animationDocument?.fps??24));if(Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,time);}}setCurrentFrame(nextFrame);
     if(animationDocument){
       const template=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       const source=exportSource??(stopPlayback?snapshotCurrentDocument():animationDocument);
