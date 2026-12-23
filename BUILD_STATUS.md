@@ -162,3 +162,11 @@ Remaining work includes end-to-end validation of vector edits and selection, com
 - Mirroring now clones the selected bone's descendant branch, reflects bind geometry and pivot, reverses angular offsets and limits, and remaps internal parent IDs. The mirrored branch is independent of the original external parent.
 - Added a regression test for mirrored hierarchy, geometry, limits and library instantiation.
 - These changes do not close M6–M10. Remaining work includes comprehensive vector/rig/mesh editing, reliable pose keying and deformation, full timeline track/frame operations, and integrated acceptance. CI for the latest head has not yet been confirmed. M16 remains gated; no merge or deployment.
+
+### Pass 1 continuation — M6–M10
+- Custom rig pose dragging is distinct from setup; mirrored branches retain hierarchy, limits and pivots.
+- Persist and validate custom bone angular constraints through the v2 document adapter.
+- Interpolate pose channels with per-channel easing, stepped holds and joint limits.
+- Mesh deformation now interpolates displacement barycentrically within triangles and preserves the bind pose outside the mesh as well.
+- Added regression tests for mirrored branches, mesh deformation, constraint persistence and pose sampling. These tests have been authored, not independently confirmed passing on the latest head.
+- M6–M10 remain open pending full integration and acceptance. In particular, complete end-to-end vector editing, asset/layer group workflows, rigging, mesh editing and exposure-sheet interactions still need confirmation against issue #1. No merge or deployment.
