@@ -1,4 +1,4 @@
-import type { Vec2, MotionEasing, SceneChunk } from './rig';
+import { createSceneChunk, starterRig, type Vec2, type MotionEasing, type SceneChunk, type SceneLayer, type MotionKeyframe } from './rig';
 
 /**
  * Craft Motion's editable animation document.
@@ -445,8 +445,8 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
     schemaVersion: 2,
     id: scene.id,
     name: scene.name,
-    width: 1080,
-    height: 1920,
+    width: scene.width ?? 1080,
+    height: scene.height ?? 1920,
     fps: scene.fps || 24,
     durationFrames,
     layers,
@@ -455,4 +455,40 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
     activeFrame: Math.max(0, Math.min(durationFrames - 1, activeFrame)),
     loop: { start: 0, end: durationFrames - 1, enabled: true }
   };
+}
+
+/** Restore a v2 document without silently flattening multi-cel animation. */
+export function animationDocumentToScene(document: AnimationDocument): SceneChunk {
+  assertValidAnimationDocument(document);
+  for (const layer of document.layers) {
+    if (layer.cels.length > 1 || layer.exposures.length > 1 ||
+        layer.exposures.some(exposure => exposure.frame !== 0 || exposure.hold < document.durationFrames)) {
+      throw new Error('This document contains multi-cel animation and cannot yet be opened by the legacy studio renderer without loss.');
+    }
+  }
+  const layers: SceneLayer[] = document.layers.map(layer => ({
+    id: layer.id, name: layer.name, visible: layer.visible, locked: layer.locked,
+    opacity: layer.opacity, blendMode: layer.blendMode
+  }));
+  const drawings = document.layers.flatMap(layer => layer.cels.flatMap(cel => cel.strokes.map(stroke => ({
+    points: stroke.points.map(point => ({ ...point })),
+    color: stroke.color, width: stroke.width, layerId: layer.id
+  }))));
+  const base = starterRig();
+  const customBones = document.bones.map(bone => ({
+    id: bone.id, name: bone.name, parentId: bone.parentId, length: bone.length, angle: bone.angle,
+    pivot: { ...bone.pivot }, start: { ...bone.bindStart }, end: { ...bone.bindEnd }
+  }));
+  const rig = { ...base, bones: [...base.bones, ...customBones] };
+  const keyframes: MotionKeyframe[] = document.poseKeyframes.map(key => ({
+    frame: key.frame, target: { ...base.target }, root: { ...base.root },
+    boneAngles: Object.fromEntries(key.poses.map(pose => [pose.boneId, pose.angle])),
+    easing: key.easing
+  }));
+  return createSceneChunk(
+    rig, drawings, keyframes.length ? keyframes : [{ frame: 0, target: base.target, root: base.root, easing: 'linear' }],
+    undefined, false, undefined, undefined, false, 1, 0.32, document.id, document.name,
+    layers.length ? layers : [{ id: 'layer-ink', name: 'Ink', visible: true, opacity: 1 }],
+    'none', undefined, false, false, document.width, document.height
+  );
 }
