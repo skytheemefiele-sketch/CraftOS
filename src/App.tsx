@@ -21,13 +21,13 @@ function shapePoints(tool: 'line' | 'rectangle' | 'ellipse', start: Vec2, end: V
   return Array.from({length:49}, (_,index) => { const angle=index/48*Math.PI*2; return {x:cx+Math.cos(angle)*rx,y:cy+Math.sin(angle)*ry}; });
 }
 
-function smoothStroke(points: Vec2[], amount: number): Vec2[] {
+function smoothStroke(points: Array<Vec2 & {pressure?:number}>, amount: number): Array<Vec2 & {pressure?:number}> {
   if (amount <= 0 || points.length < 3) return points;
   const radius = Math.max(1, Math.round(amount / 25));
   return points.map((point,index) => {
     if (index===0 || index===points.length-1) return point;
     const slice=points.slice(Math.max(0,index-radius),Math.min(points.length,index+radius+1));
-    return {x:slice.reduce((sum,p)=>sum+p.x,0)/slice.length,y:slice.reduce((sum,p)=>sum+p.y,0)/slice.length};
+    return {x:slice.reduce((sum,p)=>sum+p.x,0)/slice.length,y:slice.reduce((sum,p)=>sum+p.y,0)/slice.length,pressure:slice.reduce((sum,p)=>sum+(p.pressure??0.5),0)/slice.length};
   });
 }
 
@@ -62,7 +62,7 @@ export default function App() {
   const [glowEnabled, setGlowEnabled] = useState(false);
   const [effectMode, setEffectMode] = useState<NonNullable<SceneChunk['effectMode']>>('none');
   const [meshPoints, setMeshPoints] = useState<Vec2[]>(()=>defaultMeshPoints());
-  const [strokes, setStrokes] = useState<{ points: Vec2[]; color: string; width: number; layerId?: string }[]>([]);
+  const [strokes, setStrokes] = useState<SceneChunk['drawings']>([]);
   const [layers, setLayers] = useState<SceneLayer[]>([{id:'layer-ink',name:'Ink',visible:true,opacity:1}]);
   const [activeLayerId, setActiveLayerId] = useState('layer-ink');
   const [strokeUndo,setStrokeUndo] = useState<{points:Vec2[];color:string;width:number}[][]>([]);
@@ -70,7 +70,7 @@ export default function App() {
   const [drawColor,setDrawColor] = useState('#ff5ca8');
   const [drawWidth,setDrawWidth] = useState(3);
   const [drawSmoothing,setDrawSmoothing] = useState(25);
-  const [activeStroke, setActiveStroke] = useState<Vec2[] | null>(null);
+  const [activeStroke, setActiveStroke] = useState<Array<Vec2 & {pressure?:number}> | null>(null);
   const drawingStartRef = useRef<Vec2 | null>(null);
   const [boneDraftStart, setBoneDraftStart] = useState<Vec2 | null>(null);
   const [boneDraftEnd, setBoneDraftEnd] = useState<Vec2 | null>(null);
@@ -246,11 +246,10 @@ export default function App() {
       const pose={start,end,angle:worldAngle};customPose.set(boneId,pose);customVisiting.delete(boneId);return pose;
     };
     // Freehand vector strokes are stored in normalized scene coordinates.
-    const paintStroke = (points: Vec2[], color: string, width: number) => {
+    const paintStroke = (points: Array<Vec2 & {pressure?:number}>, color: string, width: number) => {
       if (points.length < 2) return;
-      ctx.beginPath();
-      points.forEach((point, index) => {
-        let source=point;
+      const transformed=points.map(point=>{
+        let source:Vec2=point;
         if(customRigBinding&&customBones.length){
           const px=point.x*w,py=point.y*h;
           const influences=customBones.map(bone=>{
@@ -270,9 +269,16 @@ export default function App() {
           const total=influences.reduce((sum,item)=>sum+item.weight,0);
           if(total>0)source={x:influences.reduce((sum,item)=>sum+item.x*item.weight,0)/total/w,y:influences.reduce((sum,item)=>sum+item.y*item.weight,0)/total/h};
         }
-        const warped=warpPoint(source);const x=warped.x*w,y=warped.y*h;if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+        const warped=warpPoint(source);
+        return {...warped,pressure:point.pressure??0.5};
       });
-      ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke();
+      ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
+      for(let index=1;index<transformed.length;index++){
+        const previous=transformed[index-1],current=transformed[index];
+        ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);ctx.lineTo(current.x*w,current.y*h);
+        const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;
+        ctx.lineWidth=width*(0.35+0.65*clamp(pressure,0.05,1));ctx.stroke();
+      }
     };
     strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
     if(activeStroke) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } }
@@ -493,7 +499,7 @@ export default function App() {
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
-    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);const sample={...point,pressure};setActiveStroke(points=>points?[...points,sample]:[sample]);}return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
     // but empty-space clicks must never fall through to moving the preset IK rig.
     if (activeTool === 'select') return;
@@ -521,7 +527,7 @@ export default function App() {
     }
     if(activeTool==='eraser'){if(point)eraseAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){if(layers.find(layer=>layer.id===activeLayerId)?.locked||!point)return;drawingStartRef.current=point;setActiveStroke(shapePoints(activeTool,point,point));return;}
-    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point)setActiveStroke([point]);return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);setActiveStroke([{...point,pressure}]);}return;}
     if(activeTool==='select'&&point){
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);
