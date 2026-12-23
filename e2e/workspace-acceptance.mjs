@@ -512,7 +512,9 @@ try {
   await page.getByLabel('Eraser mode',{exact:true}).selectOption('segment');
   await page.getByLabel('Eraser preset',{exact:true}).selectOption('wide');
   await page.getByLabel('Eraser pressure',{exact:true}).check();
-  await page.mouse.click(...iv(.5,.3));
+  await inkStage.scrollIntoViewIfNeeded();
+  const eb=await inkStage.boundingBox();assert.ok(eb);
+  await page.mouse.click(eb.x+eb.width*.5,eb.y+eb.height*.3);
   const afterInk=page.waitForEvent('download');
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   await page.getByRole('button',{name:'Backup project',exact:true}).click();
