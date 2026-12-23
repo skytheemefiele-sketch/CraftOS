@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../src/studioLibrary.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {removeRigBone,duplicateRigBranch,mirrorRigBranch}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {removeRigBone,duplicateRigBranch,mirrorRigBranch,moveRigJoint}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const bone=(id,parentId=null)=>({id,name:id,parentId,start:{x:.2,y:.3},end:{x:.4,y:.5},length:.28,angle:0});
 const bones=[bone('root'),bone('child','root'),bone('tip','child'),bone('other')];
 test('safe deletion detaches, reparents or removes descendants',()=>{
@@ -22,4 +22,16 @@ test('duplicate and mirror preserve branch links without mutating source',()=>{
  n=0;const mirror=mirrorRigBranch(bones,'child',()=>String(++n));
  assert.equal(mirror[0].parentId,null);assert.equal(mirror[1].parentId,mirror[0].id);
  assert.equal(mirror[0].start.x,.8);
+});
+
+test('joint movement preserves attached branches and changes bone length',()=>{
+ const input=[bone('root'),bone('end','root'),{...bone('start','root'),parentJoint:'start'}];
+ const moved=moveRigJoint(input,'root','end',{x:.6,y:.7});
+ assert.deepEqual(moved[0].end,{x:.6,y:.7});
+ assert.deepEqual(moved[1].start,{x:.6,y:.7});
+ assert.deepEqual(moved[2].start,input[2].start);
+ assert.equal(input[0].end.x,.4);
+ const base=moveRigJoint(input,'root','start',{x:.1,y:.2});
+ assert.deepEqual(base[0].end,input[0].end);
+ assert.deepEqual(base[2].start,{x:.1,y:.2});
 });
