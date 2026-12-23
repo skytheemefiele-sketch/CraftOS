@@ -230,20 +230,40 @@ export default function App() {
     drawSkinnedChain('right-thigh','right-shin','#7f91a8');
     ctx.strokeStyle='#7f91a8';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(root.x+unit*.12,root.y-unit*.13);ctx.lineTo(root.x+unit*.29,root.y+unit*.03);ctx.stroke();
     drawSkinnedChain('upper','fore',effectMode==='neon'?'#ff4fd8':'#00e5ff');
-    // User-authored bones are overlaid on the creator's own artwork.
-    rig.bones.filter(bone => bone.start && bone.end).forEach(bone => {
-      const start = { x: bone.start!.x * w, y: bone.start!.y * h };
-      const bindEnd = { x: bone.end!.x * w, y: bone.end!.y * h };
-      const bindAngle = Math.atan2(bindEnd.y-start.y,bindEnd.x-start.x);
-      const bindLength = Math.hypot(bindEnd.x-start.x,bindEnd.y-start.y);
-      const baseNormalizedLength = Math.hypot(bone.end!.x-bone.start!.x,bone.end!.y-bone.start!.y);
-      const posedLength = bindLength * (baseNormalizedLength > 0 ? bone.length / baseNormalizedLength : 1);
-      const end = { x: start.x+Math.cos(bindAngle+bone.angle)*posedLength, y: start.y+Math.sin(bindAngle+bone.angle)*posedLength };
-      ctx.strokeStyle = bone.id === selectedBoneId ? '#ffb800' : '#00e5ff';
-      ctx.lineWidth = bone.id === selectedBoneId ? 6 : 4;
-      ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(start.x,start.y); ctx.lineTo(end.x,end.y); ctx.stroke();
-      for (const p of [start,end]) { ctx.beginPath(); ctx.arc(p.x,p.y,5,0,Math.PI*2); ctx.fillStyle='#f4f7fb'; ctx.fill(); }
-      ctx.fillStyle='#dce6f1'; ctx.font='10px ui-monospace, monospace'; ctx.fillText(bone.name,end.x+7,end.y-7);
+    // Custom skeletons are evaluated parent-first so posing a parent carries its child joints.
+    const customBones = rig.bones.filter(bone => bone.start && bone.end);
+    const customPose = new Map<string,{start:Vec2;end:Vec2;angle:number}>();
+    const customVisiting = new Set<string>();
+    const resolveCustomPose = (boneId:string):{start:Vec2;end:Vec2;angle:number}|null => {
+      const cached=customPose.get(boneId);if(cached)return cached;
+      const bone=customBones.find(item=>item.id===boneId);if(!bone||!bone.start||!bone.end)return null;
+      if(customVisiting.has(boneId))return null;
+      customVisiting.add(boneId);
+      const parent=bone.parentId?resolveCustomPose(bone.parentId):null;
+      const bindStart={x:bone.start.x*w,y:bone.start.y*h};
+      const bindEnd={x:bone.end.x*w,y:bone.end.y*h};
+      const bindAngle=Math.atan2(bindEnd.y-bindStart.y,bindEnd.x-bindStart.x);
+      let start=bindStart;
+      let worldAngle=bindAngle+bone.angle;
+      if(parent&&bone.parentId){
+        const parentBone=customBones.find(item=>item.id===bone.parentId);
+        const parentBindAngle=parentBone?.start&&parentBone.end?Math.atan2((parentBone.end.y-parentBone.start.y)*h,(parentBone.end.x-parentBone.start.x)*w):parent.angle;
+        start=parent.end;
+        worldAngle=parent.angle+(bindAngle-parentBindAngle)+bone.angle;
+      }
+      const baseLength=Math.hypot(bindEnd.x-bindStart.x,bindEnd.y-bindStart.y);
+      const normalizedLength=Math.hypot(bone.end.x-bone.start.x,bone.end.y-bone.start.y);
+      const length=baseLength*(normalizedLength>0?bone.length/normalizedLength:1);
+      const end={x:start.x+Math.cos(worldAngle)*length,y:start.y+Math.sin(worldAngle)*length};
+      const pose={start,end,angle:worldAngle};customPose.set(boneId,pose);customVisiting.delete(boneId);return pose;
+    };
+    customBones.forEach(bone=>{
+      const pose=resolveCustomPose(bone.id);if(!pose)return;
+      ctx.strokeStyle=bone.id===selectedBoneId?'#ffb800':'#00e5ff';
+      ctx.lineWidth=bone.id===selectedBoneId?6:4;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(pose.start.x,pose.start.y);ctx.lineTo(pose.end.x,pose.end.y);ctx.stroke();
+      for(const p of [pose.start,pose.end]){ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#f4f7fb';ctx.fill();}
+      ctx.fillStyle='#dce6f1';ctx.font='10px ui-monospace, monospace';ctx.fillText(bone.name,pose.end.x+7,pose.end.y-7);
     });
     if (activeTool === 'bone' && boneDraftStart && boneDraftEnd) {
       ctx.strokeStyle='#ffb800'; ctx.setLineDash([5,4]); ctx.lineWidth=3;
@@ -616,7 +636,7 @@ export default function App() {
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
           <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>{rig.bones.length} bones · full-body IK + FK</small></div></div></div>
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>{rig.bones.length} BONES</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>IK ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>IK CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left arm</span><small>FK CHAIN</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left / right legs</span><small>FK CHAINS</small></div>{rig.bones.filter(bone=>bone.start&&bone.end).map(bone=><div className="bone-row" key={bone.id}><button className="layer-select" onClick={()=>setSelectedBoneId(bone.id)}>{bone.name}</button><small>{bone.parentId?'CHILD':'ROOT'}</small><button className="small-action" onClick={()=>setRig(current=>({...current,bones:current.bones.filter(item=>item.id!==bone.id).map(item=>item.parentId===bone.id?{...item,parentId:null}:item)}))}>×</button></div>)}<button className="small-action" onClick={()=>{setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);}}>＋ Add custom bone</button></div>
-          {selectedCustomBone&&<div className="inspector-section custom-bone-editor"><div className="section-title">SELECTED BONE <span>EDIT</span></div><label className="pivot-control">Name <input aria-label="Custom bone name" value={selectedCustomBone.name} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,name:event.target.value}:bone)}))}/></label><label className="pivot-control">Rotation · {Math.round(selectedCustomBone.angle*180/Math.PI)}° <input className="bone-slider" aria-label="Custom bone rotation" type="range" min="-3.14159" max="3.14159" step="0.02" value={selectedCustomBone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,angle:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Length <input className="bone-slider" aria-label="Custom bone length" type="range" min="0.02" max="0.8" step="0.005" value={selectedCustomBone.length} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,length:Number(event.target.value)}:bone)}))}/></label></div>}
+          {selectedCustomBone&&<div className="inspector-section custom-bone-editor"><div className="section-title">SELECTED BONE <span>EDIT</span></div><label className="pivot-control">Name <input aria-label="Custom bone name" value={selectedCustomBone.name} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,name:event.target.value}:bone)}))}/></label><label className="pivot-control">Rotation · {Math.round(selectedCustomBone.angle*180/Math.PI)}° <input className="bone-slider" aria-label="Custom bone rotation" type="range" min="-3.14159" max="3.14159" step="0.02" value={selectedCustomBone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,angle:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Length <input className="bone-slider" aria-label="Custom bone length" type="range" min="0.02" max="0.8" step="0.005" value={selectedCustomBone.length} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,length:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Parent <select aria-label="Custom bone parent" value={selectedCustomBone.parentId??''} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,parentId:event.target.value||null}:bone)}))}><option value="">Root bone</option>{rig.bones.filter(bone=>bone.start&&bone.end&&bone.id!==selectedCustomBone.id).map(bone=><option key={bone.id} value={bone.id}>{bone.name}</option>)}</select></label></div>}
           <div className="inspector-section layer-stack"><div className="section-title">LAYER STACK <button className="small-action" onClick={addLayer}>＋ Add</button></div>
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
               <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
