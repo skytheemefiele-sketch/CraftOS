@@ -874,7 +874,8 @@ test('eraser settings are independent and erasing protects other layers',()=>{
   assert.match(appSource,/craftos\.eraser-size/);
   assert.match(appSource,/aria-label="Eraser preset"/);
   assert.match(appSource,/aria-label="Eraser size"/);
-  assert.match(appSource,/radius=Math\.max\(1,eraserSize\/2\)/);
+  assert.match(appSource,/eraseVectorStroke\(stroke,point/);
+  for(const label of ['Eraser shape','Eraser hardness','Eraser opacity','Eraser pressure']) assert.ok(appSource.includes(label));
   assert.match(appSource,/layer\.id!==activeLayerId/);
 });
 
