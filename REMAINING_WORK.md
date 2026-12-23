@@ -22,3 +22,11 @@ Inspect issue #1, PR #2, current branch head and CI. Update the ledger with exac
 
 ## Implementation status at 8d1c5ff
 Added studio help and keyboard controls (V select, B brush, H pan, K playback, arrows frame step, undo/redo), dynamic FPS display, and full-scene clear across cels. These changes are unverified. The original M6–15 acceptance criteria still require a full feature-by-feature implementation audit; do not mark them complete solely on the basis of these changes. M16 remains gated.
+
+## Export and effects implementation — 23 December 2026
+- Scene look presets now apply to raster layers and vector strokes as well as the starter character, through the shared canvas renderer.
+- PNG still export now renders at document resolution without workspace overlays, respecting the transparent PNG setting.
+- Added sprite-sheet PNG export from a frozen timeline snapshot, with frame-count, dimension and pixel-area limits. Large sheets require smaller dimensions or duration.
+- WebM export now uses a frozen timeline snapshot, document-sized canvas and full timeline rather than the work-area loop, and restores the original loop settings afterwards.
+- Curved vector fills on blank documents now follow Bézier handles.
+- These changes require fresh CI and browser acceptance. They do not establish full M13 or M15 completion. SVG/GIF output, import scope, compositing fidelity and remaining acceptance requirements still need evaluation.
