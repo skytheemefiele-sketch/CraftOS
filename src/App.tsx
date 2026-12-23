@@ -46,12 +46,25 @@ export default function App() {
   const [vectorThreshold,setVectorThreshold] = useState(128);
   const [audioDataUrl, setAudioDataUrl] = useState<string | undefined>(undefined);
   const [audioName, setAudioName] = useState<string | undefined>(undefined);
+  const [cameraKeys,setCameraKeys]=useState<Array<{frame:number;x:number;y:number;zoom:number;rotation:number}>>([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]);
+  const [cameraPreview,setCameraPreview]=useState(false);
+  const [safeZones,setSafeZones]=useState(true);
+  const cameraAt=(frame:number)=>{
+    const keys=[...cameraKeys].sort((a,b)=>a.frame-b.frame);
+    const a=[...keys].reverse().find(k=>k.frame<=frame)??keys[0],z=keys.find(k=>k.frame>=frame)??keys[keys.length-1];
+    const t=Math.max(0,Math.min(1,(frame-a.frame)/Math.max(1,z.frame-a.frame)));
+    return {frame,x:a.x+(z.x-a.x)*t,y:a.y+(z.y-a.y)*t,zoom:a.zoom+(z.zoom-a.zoom)*t,rotation:a.rotation+(z.rotation-a.rotation)*t};
+  };
+  const editCamera=(patch:Partial<{x:number;y:number;zoom:number;rotation:number}>)=>{
+    const key={...cameraAt(currentFrame),...patch,frame:currentFrame};
+    setCameraKeys(items=>[...items.filter(k=>k.frame!==currentFrame),key].sort((a,b)=>a.frame-b.frame));
+  };
   const [audioOffsetFrames,setAudioOffsetFrames]=useState(0);
   const [audioMarkers,setAudioMarkers]=useState<Array<{frame:number;label:string}>>([]);
   const [waveform,setWaveform]=useState<number[]>([]);
   const [audioDuration,setAudioDuration]=useState(0);
   const audioStartedRef=useRef(false);
-  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...makeScene(...args),audioOffsetFrames,audioMarkers});
+  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...makeScene(...args),audioOffsetFrames,audioMarkers,cameraKeys});
 
   const [glowEnabled, setGlowEnabled] = useState(false);
   const [effectMode, setEffectMode] = useState<NonNullable<SceneChunk['effectMode']>>('none');
@@ -168,6 +181,10 @@ export default function App() {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#10141d';
     ctx.fillRect(0, 0, w, h);
+    if(cameraPreview||exporting){
+      const camera=cameraAt(currentFrame);
+      ctx.translate(w/2,h/2);ctx.rotate(camera.rotation*Math.PI/180);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x*w,-camera.y*h);
+    }
     // Pan and zoom are viewport-only transforms; document coordinates remain stable.
     const viewScale=zoom/100;
     ctx.translate(viewportPan.x+w/2*(1-viewScale),viewportPan.y+h/2*(1-viewScale));
@@ -514,7 +531,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -596,7 +613,7 @@ export default function App() {
         setOnionRange(scene.onionRange ?? 1);
         setOnionOpacity(scene.onionOpacity ?? 0.32);
         setAudioDataUrl(scene.audioDataUrl);
-        setAudioName(scene.audioName);setAudioOffsetFrames(scene.audioOffsetFrames??0);setAudioMarkers(scene.audioMarkers??[]);
+        setAudioName(scene.audioName);setAudioOffsetFrames(scene.audioOffsetFrames??0);setAudioMarkers(scene.audioMarkers??[]);setCameraKeys(scene.cameraKeys?.length?scene.cameraKeys:[{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]);
         setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]);
       } else {
         setAnimationDocument(null);setCurrentFrame(0);
@@ -618,7 +635,7 @@ export default function App() {
         setOnionRange(1);
         setOnionOpacity(0.32);
         setAudioDataUrl(undefined);
-        setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);
+        setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]);
         const initialScene=makeScene(presetRig,[],[{frame:0,target:presetRig.target,root:presetRig.root,easing:'linear'}],undefined,false,undefined,undefined,false,1,0.32,sceneId,preset==='blank'?'Blank animation':presetRig.name,[{id:'layer-ink',name:'Ink',visible:true,opacity:1}], 'none',defaultMeshPoints(),false,preset!=='blank',1080,1920);
         setAnimationDocument(sceneToAnimationDocument(initialScene,0));
       }
@@ -636,7 +653,7 @@ export default function App() {
       saveProject(scene,v2).then(()=>setSaved('saved')).catch(()=>setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, animationDocument, audioOffsetFrames, audioMarkers]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current;if(!canvas)return null;return screenToDocument(event.clientX,event.clientY,canvas.getBoundingClientRect(),zoom,viewportPan); };
 
@@ -920,7 +937,7 @@ export default function App() {
   const undoDrawing = () => { if(!strokeUndo.length)return; setStrokes(strokeUndo[strokeUndo.length-1]); setStrokeUndo(items=>items.slice(0,-1)); setStrokeRedo(items=>[...items,strokes]); };
   const redoDrawing = () => { if(!strokeRedo.length)return; setStrokes(strokeRedo[strokeRedo.length-1]); setStrokeRedo(items=>items.slice(0,-1)); setStrokeUndo(items=>[...items,strokes]); };
   const clearDrawings = () => { if(!strokes.length)return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); };
-  const clearSceneArtwork = () => { if(!window.confirm('Clear all artwork, reference images and audio from this project?'))return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); setBackgroundImage(undefined); setScanCleanup(false); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]); setCustomRigBinding(false); setShowCharacter(false); setSelectedBoneId(null); setRig(createRigPreset('hero')); setKeyframes([{frame:0,target:createRigPreset('hero').target,root:createRigPreset('hero').root,easing:'linear'}]); setCurrentFrame(0); setActiveTool('draw'); };
+  const clearSceneArtwork = () => { if(!window.confirm('Clear all artwork, reference images and audio from this project?'))return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); setBackgroundImage(undefined); setScanCleanup(false); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setCustomRigBinding(false); setShowCharacter(false); setSelectedBoneId(null); setRig(createRigPreset('hero')); setKeyframes([{frame:0,target:createRigPreset('hero').target,root:createRigPreset('hero').root,easing:'linear'}]); setCurrentFrame(0); setActiveTool('draw'); };
   const vectorizeScan = () => {
     const image=imageRef.current,canvas=canvasRef.current;
     if(!image||!canvas){setCloudError('Import a paper scan before vectorizing.');return;}
@@ -963,7 +980,7 @@ export default function App() {
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
   const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
   const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await Promise.all([deleteScene(id),deleteAnimationDocument(id)]); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
-  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]); setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
+  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
 
     const duplicateLocalProject = async (id:string) => {
     try {
@@ -1199,7 +1216,7 @@ export default function App() {
 
         <section className="studio">
           <div className="studio-toolbar">
-            <div className="phase-tabs"><button className={rigMode==='setup'?'phase active':'phase'} onClick={()=>{setRigMode('setup');setPlaying(false);setActiveTool('bone');}}>01 Setup</button><button className={rigMode==='pose'?'phase active':'phase'} onClick={()=>{setRigMode('pose');setPlaying(false);setActiveTool('select');}}>02 Pose</button><button className="phase" onClick={()=>{setPlaying(false);setLocalPanel(false);setCloudPanel(false);}}>03 Render</button></div>
+            <div className="phase-tabs"><button className={rigMode==='setup'?'phase active':'phase'} onClick={()=>{setRigMode('setup');setPlaying(false);setActiveTool('bone');}}>01 Setup</button><button className={rigMode==='pose'?'phase active':'phase'} onClick={()=>{setRigMode('pose');setPlaying(false);setActiveTool('select');}}>02 Pose</button><button className={cameraPreview?"phase active":"phase"} onClick={()=>{setPlaying(false);setCameraPreview(value=>!value);}}>Camera preview</button></div>
             <div className="toolbar-right">
               <span className="fps-pill">24 FPS</span>
               <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button>
@@ -1229,9 +1246,9 @@ export default function App() {
             </div>
           </div>
           <div className="canvas-wrap">
-            <div className="canvas-label"><span>VIEWPORT {activeTool==='mesh'?'· MESH WARP':activeTool==='weight'?'· WEIGHT PAINT':activeTool==='bone'?'· CUSTOM BONE AUTHORING':''}</span><span>{documentWidth} × {documentHeight}</span></div>
+            <div className="canvas-label"><span>{cameraPreview?"CAMERA PREVIEW · ":""}VIEWPORT {activeTool==='mesh'?'· MESH WARP':activeTool==='weight'?'· WEIGHT PAINT':activeTool==='bone'?'· CUSTOM BONE AUTHORING':''}</span><span>{documentWidth} × {documentHeight}</span></div>
             <canvas ref={canvasRef} className={activeTool==='select'?'rig-canvas':'rig-canvas pan-mode'}
-              onPointerDown={handleCanvasPointerDown}
+              onPointerDown={event=>{if(!cameraPreview)handleCanvasPointerDown(event);}}
               onPointerMove={updateTarget}
               onPointerUp={event=>{
                 pointersRef.current.delete(event.pointerId);if(pointersRef.current.size<2)pinchRef.current=null;
@@ -1265,6 +1282,7 @@ export default function App() {
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
             <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'BRUSH':activeTool==='pencil'?'PENCIL':activeTool==='sketch'?'SKETCH':activeTool==='line'?'LINE':activeTool==='rectangle'?'RECTANGLE':activeTool==='ellipse'?'ELLIPSE':activeTool==='fill'?'FILL':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':activeTool==='eraser'?'ERASER':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?'Draw directly on the canvas':(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse')?'Drag to define the shape':activeTool==='eraser'?'Drag across a stroke to erase the touched vector stroke':activeTool==='fill'?'Tap inside a closed shape on the active layer to fill it':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · empty space does not move the rig':'Drag root pivot to move character · target to pose arm'}</div>
+            {cameraPreview&&safeZones&&!exporting&&<div aria-hidden="true" style={{position:'absolute',inset:'10%',border:'1px dashed rgba(255,255,255,.55)',pointerEvents:'none'}}/>}
             <div className="zoom-control"><button onClick={()=>setZoom(v=>clamp(v-10,25,400))}>−</button><span>{zoom}%</span><button onClick={()=>setZoom(v=>clamp(v+10,25,400))}>+</button></div>
           </div>
 
@@ -1283,6 +1301,7 @@ export default function App() {
             </div>
             <div className="ruler">{Array.from({length:Math.ceil((animationDocument?.durationFrames??72)/12)},(_,index)=>index*12).map(frame=><button key={frame} onClick={()=>seekFrame(frame)}>{frame}</button>)}</div>
             <div className="track"><span className="track-name">Rig · Pose</span><div className="track-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument?.durationFrames??72)-1)));}}>{keyframes.map(key=><i key={key.frame} title={"Pose key "+key.frame} style={{position:"absolute",left:(key.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/></div></div>
+            <div className="track"><span className="track-name">Camera</span><div className="track-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument?.durationFrames??72)-1)));}}>{cameraKeys.map(key=><i key={key.frame} title={'Camera '+key.frame} style={{position:'absolute',left:key.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100+'%'}}/>)}</div></div>
             {animationDocument?.layers.filter(layer=>layer.type!=='group').map(layer=><div className="track" key={layer.id}><button className="track-name exposure-layer-name" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><div className="track-lane exposure-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument.durationFrames)-1)));}}>{layer.exposures.map(exposure=><button key={exposure.id} className={'exposure-block '+(exposureAtFrame(layer,currentFrame)?.id===exposure.id?'active':'')} title={`Frame ${exposure.frame} · hold ${exposure.hold}`} style={{left:(exposure.frame/Math.max(1,animationDocument.durationFrames-1)*100)+'%',width:(Math.max(1,exposure.hold)/Math.max(1,animationDocument.durationFrames)*100)+'%'}} onClick={event=>{event.stopPropagation();setActiveLayerId(layer.id);seekFrame(exposure.frame);}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,animationDocument.durationFrames-1)*100)+'%'}}/></div></div>)}
             {audioDataUrl&&<div className="audio-track"><div className="selection-actions"><strong>Audio · {audioName}</strong><label>Offset (frames) <input aria-label="Audio offset frames" type="number" value={audioOffsetFrames} onChange={event=>setAudioOffsetFrames(Math.max(-9999,Math.min(9999,Math.round(Number(event.target.value)||0))))}/></label><button className="small-action" onClick={()=>setAudioMarkers(items=>[...items.filter(m=>m.frame!==currentFrame),{frame:currentFrame,label:'Sync '+currentFrame}].sort((a,b)=>a.frame-b.frame))}>+ Sync marker</button><button className="small-action" onClick={()=>{setAudioDataUrl(undefined);setAudioName(undefined);setAudioMarkers([]);setAudioOffsetFrames(0);}}>Remove audio</button></div>
               <div role="group" aria-label="Audio waveform and sync markers" style={{position:'relative',height:48,background:'#18202c',cursor:'crosshair'}} onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.floor(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument?.durationFrames??72)-1)));}}>
@@ -1295,6 +1314,11 @@ export default function App() {
 
         <aside className="inspector">
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
+          <div className="inspector-section"><div className="section-title">SCENE CAMERA</div>
+            <p className="panel-note">Camera keys frame the scene independently of viewport zoom. Preview to see the camera move.</p>
+            {([['x','Centre X',0,1,0.01],['y','Centre Y',0,1,0.01],['zoom','Zoom',0.25,4,0.05],['rotation','Rotation °',-180,180,1]] as const).map(([field,label,min,max,step])=><label className="pivot-control" key={field}>{label} <input aria-label={'Camera '+label} type="range" min={min} max={max} step={step} value={cameraAt(currentFrame)[field]} onChange={event=>editCamera({[field]:Number(event.target.value)})}/></label>)}
+            <div className="selection-actions"><button className="small-action" onClick={()=>editCamera({})}>Key camera</button><button className="small-action" disabled={cameraKeys.length<2||!cameraKeys.some(k=>k.frame===currentFrame)} onClick={()=>setCameraKeys(keys=>keys.filter(k=>k.frame!==currentFrame))}>Delete key</button><button className="small-action" onClick={()=>setSafeZones(v=>!v)}>{safeZones?'Hide':'Show'} guides</button></div>
+            <small>{cameraKeys.length} camera keys</small></div>
           <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>{rig.bones.length} bones · full-body IK + FK</small></div></div></div>
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>{rig.bones.length} BONES</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>IK ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>IK CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left arm</span><small>FK CHAIN</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left / right legs</span><small>FK CHAINS</small></div>{rig.bones.filter(bone=>bone.start&&bone.end).map(bone=><div className="bone-row" key={bone.id}><button className="layer-select" onClick={()=>setSelectedBoneId(bone.id)}>{bone.name}</button><small>{bone.parentId?'CHILD':'ROOT'}</small><button className="small-action" onClick={()=>setRig(current=>({...current,bones:current.bones.filter(item=>item.id!==bone.id).map(item=>item.parentId===bone.id?{...item,parentId:null}:item)}))}>×</button></div>)}<button className="small-action" onClick={()=>{setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);}}>＋ Add custom bone</button></div>
           <div className="inspector-section"><div className="section-title">ARTWORK BINDING <span>{customRigBinding?'BOUND':'UNBOUND'}</span></div><p className="panel-note">Automatically weight drawing strokes to the nearest four custom bones. You can pose the skeleton to deform your artwork.</p><button className="small-action" disabled={!rig.bones.some(bone=>bone.start&&bone.end)} onClick={()=>setCustomRigBinding(true)}>Bind drawings to custom rig</button>{customRigBinding&&<button className="small-action" onClick={()=>setCustomRigBinding(false)}>Unbind drawings</button>}</div>
