@@ -38,6 +38,7 @@ export default function App() {
   const [drawWidth,setDrawWidth] = useState(3);
   const [activeStroke, setActiveStroke] = useState<Vec2[] | null>(null);
   const [boneDraftStart, setBoneDraftStart] = useState<Vec2 | null>(null);
+  const [boneDraftEnd, setBoneDraftEnd] = useState<Vec2 | null>(null);
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(100);
   const [currentFrame, setCurrentFrame] = useState(0);
@@ -231,16 +232,19 @@ export default function App() {
     // User-authored bones are overlaid on the creator's own artwork.
     rig.bones.filter(bone => bone.start && bone.end).forEach(bone => {
       const start = { x: bone.start!.x * w, y: bone.start!.y * h };
-      const end = { x: bone.end!.x * w, y: bone.end!.y * h };
+      const bindEnd = { x: bone.end!.x * w, y: bone.end!.y * h };
+      const bindAngle = Math.atan2(bindEnd.y-start.y,bindEnd.x-start.x);
+      const bindLength = Math.hypot(bindEnd.x-start.x,bindEnd.y-start.y);
+      const end = { x: start.x+Math.cos(bindAngle+bone.angle)*bindLength, y: start.y+Math.sin(bindAngle+bone.angle)*bindLength };
       ctx.strokeStyle = bone.id === selectedBoneId ? '#ffb800' : '#00e5ff';
       ctx.lineWidth = bone.id === selectedBoneId ? 6 : 4;
       ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(start.x,start.y); ctx.lineTo(end.x,end.y); ctx.stroke();
       for (const p of [start,end]) { ctx.beginPath(); ctx.arc(p.x,p.y,5,0,Math.PI*2); ctx.fillStyle='#f4f7fb'; ctx.fill(); }
       ctx.fillStyle='#dce6f1'; ctx.font='10px ui-monospace, monospace'; ctx.fillText(bone.name,end.x+7,end.y-7);
     });
-    if (activeTool === 'bone' && boneDraftStart) {
+    if (activeTool === 'bone' && boneDraftStart && boneDraftEnd) {
       ctx.strokeStyle='#ffb800'; ctx.setLineDash([5,4]); ctx.lineWidth=3;
-      ctx.beginPath(); ctx.moveTo(boneDraftStart.x*w,boneDraftStart.y*h); ctx.lineTo(target.x,target.y); ctx.stroke(); ctx.setLineDash([]);
+      ctx.beginPath(); ctx.moveTo(boneDraftStart.x*w,boneDraftStart.y*h); ctx.lineTo(boneDraftEnd.x*w,boneDraftEnd.y*h); ctx.stroke(); ctx.setLineDash([]);
     }
 
 
@@ -260,7 +264,7 @@ export default function App() {
     ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
     ctx.shadowBlur = 0;
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, selectedBoneId]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -349,6 +353,7 @@ export default function App() {
   const warpPoint = (point:Vec2):Vec2 => { const gx=clamp(point.x*2,0,2), gy=clamp(point.y*2,0,2); const col=Math.min(1,Math.floor(gx)), row=Math.min(1,Math.floor(gy)); const u=gx-col, v=gy-row; const a=meshPoints[row*3+col], b=meshPoints[row*3+col+1], c=meshPoints[(row+1)*3+col], d=meshPoints[(row+1)*3+col+1]; return {x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+(1-u)*v*c.x+u*v*d.x,y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+(1-u)*v*c.y+u*v*d.y}; };
 
   const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
+    if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     const canvas = canvasRef.current;
@@ -571,7 +576,7 @@ export default function App() {
           <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><ZoomIn size={19}/><small>View</small></button>
           <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Freehand drawing tool"><Pencil size={19}/><small>Draw</small></button>
           <button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
-          <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('bone');setBoneDraftStart(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
+          <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
           <div className="rail-spacer"/>
           <button className="rail-button" onClick={reset} aria-label="Reset rig"><RotateCcw size={18}/><small>Reset</small></button>
         </aside>
@@ -587,13 +592,13 @@ export default function App() {
             <canvas
               ref={canvasRef}
               className={activeTool === 'select' ? 'rig-canvas' : 'rig-canvas pan-mode'}
-              onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);if(activeTool==='bone'){const point=canvasPoint(event);if(point){if(!boneDraftStart){setBoneDraftStart(point);}else{const dx=point.x-boneDraftStart.x,dy=point.y-boneDraftStart.y;const length=Math.hypot(dx,dy);if(length>0.012){const parent=rig.bones.filter(b=>b.end).map(b=>({bone:b,distance:Math.hypot(b.end!.x-boneDraftStart.x,b.end!.y-boneDraftStart.y)})).sort((a,b)=>a.distance-b.distance)[0];const parentId=parent&&parent.distance<0.055?parent.bone.id:null;const id='custom-'+crypto.randomUUID();setRig(current=>({...current,bones:[...current.bones,{id,name:'Bone '+(current.bones.filter(b=>b.start&&b.end).length+1),parentId,length,angle:Math.atan2(dy,dx),start:boneDraftStart,end:point}]}));setSelectedBoneId(id);setBoneDraftStart(null);}}}}else if(activeTool==='mesh'){const point=canvasPoint(event);if(point){const nearest=meshPoints.reduce((best,p,index)=>Math.hypot((p.x-point.x)*event.currentTarget.clientWidth,(p.y-point.y)*event.currentTarget.clientHeight)<Math.hypot((meshPoints[best].x-point.x)*event.currentTarget.clientWidth,(meshPoints[best].y-point.y)*event.currentTarget.clientHeight)?index:best,0);const distance=Math.hypot((meshPoints[nearest].x-point.x)*event.currentTarget.clientWidth,(meshPoints[nearest].y-point.y)*event.currentTarget.clientHeight);meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);}}else if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke([point]);}else{const point=canvasPoint(event);const root=rig.root;const target=rig.target;const distance=(p:Vec2)=>Math.hypot((p.x-(point?.x??0))*event.currentTarget.clientWidth,(p.y-(point?.y??0))*event.currentTarget.clientHeight);dragModeRef.current=point&&distance(root)<distance(target)&&distance(root)<28?'root':'target';dragRef.current=true;updateTarget(event);}}}
+              onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);if(activeTool==='bone'){const point=canvasPoint(event);if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}}else if(activeTool==='mesh'){const point=canvasPoint(event);if(point){const nearest=meshPoints.reduce((best,p,index)=>Math.hypot((p.x-point.x)*event.currentTarget.clientWidth,(p.y-point.y)*event.currentTarget.clientHeight)<Math.hypot((meshPoints[best].x-point.x)*event.currentTarget.clientWidth,(meshPoints[best].y-point.y)*event.currentTarget.clientHeight)?index:best,0);const distance=Math.hypot((meshPoints[nearest].x-point.x)*event.currentTarget.clientWidth,(meshPoints[nearest].y-point.y)*event.currentTarget.clientHeight);meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);}}else if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke([point]);}else{const point=canvasPoint(event);const root=rig.root;const target=rig.target;const distance=(p:Vec2)=>Math.hypot((p.x-(point?.x??0))*event.currentTarget.clientWidth,(p.y-(point?.y??0))*event.currentTarget.clientHeight);dragModeRef.current=point&&distance(root)<distance(target)&&distance(root)<28?'root':'target';dragRef.current=true;updateTarget(event);}}}
               onPointerMove={updateTarget}
-              onPointerUp={() => {dragRef.current=false;meshDragRef.current=null;if(activeTool==='bone'){return;}const completed=activeStroke;if(completed&&completed.length>1){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:completed,color:drawColor,width:drawWidth,layerId:activeLayerId}]);}setActiveStroke(null);}}
+              onPointerUp={() => {dragRef.current=false;meshDragRef.current=null;if(activeTool==='bone'){if(boneDraftStart&&boneDraftEnd){const dx=(boneDraftEnd.x-boneDraftStart.x)*canvasRef.current!.clientWidth,dy=(boneDraftEnd.y-boneDraftStart.y)*canvasRef.current!.clientHeight;const pixelLength=Math.hypot(dx,dy);if(pixelLength>8){const parent=rig.bones.filter(b=>b.end).map(b=>({bone:b,distance:Math.hypot((b.end!.x-boneDraftStart.x)*canvasRef.current!.clientWidth,(b.end!.y-boneDraftStart.y)*canvasRef.current!.clientHeight)})).sort((a,b)=>a.distance-b.distance)[0];const parentId=parent&&parent.distance<22?parent.bone.id:null;const start=parent?.distance!==undefined&&parent.distance<22?parent.bone.end!:boneDraftStart;const id='custom-'+crypto.randomUUID();setRig(current=>({...current,bones:[...current.bones,{id,name:'Bone '+(current.bones.filter(b=>b.start&&b.end).length+1),parentId,length:Math.hypot(boneDraftEnd.x-start.x,boneDraftEnd.y-start.y),angle:0,start,end:boneDraftEnd}]}));setSelectedBoneId(id);}}setBoneDraftStart(null);setBoneDraftEnd(null);return;}const completed=activeStroke;if(completed&&completed.length>1){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:completed,color:drawColor,width:drawWidth,layerId:activeLayerId}]);}setActiveStroke(null);}}
               onPointerCancel={() => {dragRef.current=false;meshDragRef.current=null;setActiveStroke(null);}}
               aria-label="Interactive rig canvas. Drag the root pivot or target crosshair to move and pose the character."
             />
-            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':activeTool==='bone'?(boneDraftStart?'Tap or drag to set the bone end joint':'Tap a start joint, then tap an end joint'):'Drag root pivot to move character · target to pose arm'}</div>
+            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):'Drag root pivot to move character · target to pose arm'}</div>
             <div className="zoom-control"><button onClick={() => setZoom(v => clamp(v - 10, 70, 130))}>−</button><span>{zoom}%</span><button onClick={() => setZoom(v => clamp(v + 10, 70, 130))}>+</button></div>
           </div>
 
@@ -607,7 +612,7 @@ export default function App() {
         <aside className="inspector">
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
           <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>{rig.bones.length} bones · full-body IK + FK</small></div></div></div>
-          <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>{rig.bones.length} BONES</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>IK ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>IK CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left arm</span><small>FK CHAIN</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left / right legs</span><small>FK CHAINS</small></div>{rig.bones.filter(bone=>bone.start&&bone.end).map(bone=><div className="bone-row" key={bone.id}><button className="layer-select" onClick={()=>setSelectedBoneId(bone.id)}>{bone.name}</button><small>{bone.parentId?'CHILD':'ROOT'}</small><button className="small-action" onClick={()=>setRig(current=>({...current,bones:current.bones.filter(item=>item.id!==bone.id).map(item=>item.parentId===bone.id?{...item,parentId:null}:item)}))}>×</button></div>)}<button className="small-action" onClick={()=>{setActiveTool('bone');setBoneDraftStart(null);}}>＋ Add custom bone</button></div>
+          <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>{rig.bones.length} BONES</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>IK ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>IK CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left arm</span><small>FK CHAIN</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left / right legs</span><small>FK CHAINS</small></div>{rig.bones.filter(bone=>bone.start&&bone.end).map(bone=><div className="bone-row" key={bone.id}><button className="layer-select" onClick={()=>setSelectedBoneId(bone.id)}>{bone.name}</button><small>{bone.parentId?'CHILD':'ROOT'}</small><button className="small-action" onClick={()=>setRig(current=>({...current,bones:current.bones.filter(item=>item.id!==bone.id).map(item=>item.parentId===bone.id?{...item,parentId:null}:item)}))}>×</button></div>)}<button className="small-action" onClick={()=>{setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);}}>＋ Add custom bone</button></div>
           <div className="inspector-section layer-stack"><div className="section-title">LAYER STACK <button className="small-action" onClick={addLayer}>＋ Add</button></div>
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
               <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
