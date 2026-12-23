@@ -156,3 +156,9 @@ Remaining work includes end-to-end validation of vector edits and selection, com
 - Added a sampled pose-channel curve preview, per-channel outgoing easing controls and pose-key retiming to an unoccupied frame. Root and IK target axes share easing; bone angles have individual easing. This is not yet a full tangent-handle graph editor.
 - Preserved channel easing in v2 scene conversion and restore; added a regression test. Duration changes now bound exposure holds and remove out-of-range pose, camera and audio markers.
 - These changes are not yet CI-verified. M6–M15 remain open; full graph editing, rig/mesh workflows, export fidelity and mobile hardening still need completion. M16 remains gated; no merge or deployment.
+
+### Pass 1 — M6–M10 continuation
+- Added separate custom-bone pose dragging: in Pose mode, dragging a rendered joint rotates the selected bone around its posed start, respecting configured angular limits. Setup remains for joint editing and bone creation.
+- Mirroring now clones the selected bone's descendant branch, reflects bind geometry and pivot, reverses angular offsets and limits, and remaps internal parent IDs. The mirrored branch is independent of the original external parent.
+- Added a regression test for mirrored hierarchy, geometry, limits and library instantiation.
+- These changes do not close M6–M10. Remaining work includes comprehensive vector/rig/mesh editing, reliable pose keying and deformation, full timeline track/frame operations, and integrated acceptance. CI for the latest head has not yet been confirmed. M16 remains gated; no merge or deployment.
