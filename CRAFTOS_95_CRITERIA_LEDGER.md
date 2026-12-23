@@ -23,6 +23,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ## Latest integrated CI evidence
 
+- Commit `f498fd816ec1c8e8b4b6412a5f908bdd585dcdf4`: [CI run 51363754587](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51363754587) passed 117/117 tests, typecheck, build and Chromium acceptance, including saved-scene direct routes and restored dimensions/transparency. P0-09 promoted to VERIFIED. Recount: 11 verified, 18 implemented/unverified, 66 partial, 0 not implemented (95 total).
+
 - Commit `6c55276921134ed29f00cc5747e30d68cb993b47`: [CraftOS CI run 51361423133](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51361423133) succeeded: 117/117 Node tests, TypeScript, build and Chromium workspace acceptance. Browser coverage includes blank creation, inspector tabs, pan/zoom, local recovery, direct routes, selection and tool contexts. This is not full acceptance of all 95 criteria; retain criterion-specific status until all required behaviors are verified.
 
 ## Criterion register
