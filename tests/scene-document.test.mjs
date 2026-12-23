@@ -88,3 +88,32 @@ test('exposure validation catches overlaps and references outside the owning lay
   assert.ok(errors.some(error => error.includes('overlaps previous exposure')));
   assert.ok(errors.some(error => error.includes('missing cel not-in-layer')));
 });
+
+test('document validation returns paths for malformed nested containers instead of throwing', () => {
+  const malformedLayer = animationModel.createAnimationDocument();
+  malformedLayer.layers[0] = null;
+  assert.ok(animationModel.validateAnimationDocument(malformedLayer).some(error => error === 'layers[0]: expected an object'));
+
+  const malformedMesh = animationModel.createAnimationDocument();
+  malformedMesh.layers[0].cels[0].meshes.push({
+    id: 'mesh-bad', layerId: malformedMesh.layers[0].id, vertices: null, triangles: []
+  });
+  const meshErrors = animationModel.validateAnimationDocument(malformedMesh);
+  assert.ok(meshErrors.some(error => error === 'layers[0].cels[0].meshes[0].vertices: expected an array'));
+
+  const malformedPose = animationModel.createAnimationDocument();
+  malformedPose.poseKeyframes.push({ id: 'key-bad', frame: 0, poses: null, easing: 'linear' });
+  assert.ok(animationModel.validateAnimationDocument(malformedPose).some(error => error === 'poseKeyframes[0].poses: expected an array'));
+});
+
+test('document validation rejects malformed vertex influences and non-object bones safely', () => {
+  const malformed = animationModel.createAnimationDocument();
+  malformed.bones.push(null);
+  malformed.layers[0].cels[0].meshes.push({
+    id: 'mesh-influences', layerId: malformed.layers[0].id,
+    vertices: [{ position: { x: 0, y: 0 }, influences: [null] }], triangles: []
+  });
+  const errors = animationModel.validateAnimationDocument(malformed);
+  assert.ok(errors.some(error => error === 'bones[0]: expected an object'));
+  assert.ok(errors.some(error => error === 'layers[0].cels[0].meshes[0].vertices[0].influences[0]: expected an object'));
+});
