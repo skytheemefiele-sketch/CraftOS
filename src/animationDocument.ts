@@ -599,9 +599,9 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
   });
   const customBones:CraftRig['bones']=document.bones.map(bone=>({
     id:bone.id,name:bone.name,parentId:bone.parentId,length:bone.length,angle:bone.angle,
-    pivot:{...bone.pivot},constraint:bone.constraint?{...bone.constraint}:undefined,start:{...bone.bindStart},end:{...bone.bindEnd}
+    pivot:{...bone.pivot},visible:bone.visible,locked:bone.locked,color:bone.color,constraint:bone.constraint?{...bone.constraint}:undefined,start:{...bone.bindStart},end:{...bone.bindEnd}
   }));
-  const rig={...template.rig,bones:[...template.rig.bones.filter(bone=>!customBones.some(item=>item.id===bone.id)),...customBones]};
+  const rig={...template.rig,bones:[...template.rig.bones.filter(bone=>!bone.start&&!bone.end&&!customBones.some(item=>item.id===bone.id)),...customBones]};
   const orderedKeys=[...document.poseKeyframes].sort((a,b)=>a.frame-b.frame);
   rig.bones=rig.bones.map(bone=>{
     const keys=orderedKeys.filter(key=>key.poses.some(pose=>pose.boneId===bone.id));
