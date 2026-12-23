@@ -16,7 +16,7 @@ export default function App() {
   const [sceneName, setSceneName] = useState('Untitled scene');
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw' | 'mesh'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw' | 'mesh' | 'bone'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
   const [onionRange, setOnionRange] = useState(1);
@@ -37,6 +37,8 @@ export default function App() {
   const [drawColor,setDrawColor] = useState('#ff5ca8');
   const [drawWidth,setDrawWidth] = useState(3);
   const [activeStroke, setActiveStroke] = useState<Vec2[] | null>(null);
+  const [boneDraftStart, setBoneDraftStart] = useState<Vec2 | null>(null);
+  const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
   const [zoom, setZoom] = useState(100);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -179,6 +181,21 @@ export default function App() {
     if(activeStroke) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); paintStroke(activeStroke,drawColor,drawWidth); ctx.globalAlpha=1; } }
     if(activeTool==='mesh'){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
+    // User-authored bones are overlaid on the creator's own artwork.
+    rig.bones.filter(bone => bone.start && bone.end).forEach(bone => {
+      const start = { x: bone.start!.x * w, y: bone.start!.y * h };
+      const end = { x: bone.end!.x * w, y: bone.end!.y * h };
+      ctx.strokeStyle = bone.id === selectedBoneId ? '#ffb800' : '#00e5ff';
+      ctx.lineWidth = bone.id === selectedBoneId ? 6 : 4;
+      ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(start.x,start.y); ctx.lineTo(end.x,end.y); ctx.stroke();
+      for (const p of [start,end]) { ctx.beginPath(); ctx.arc(p.x,p.y,5,0,Math.PI*2); ctx.fillStyle='#f4f7fb'; ctx.fill(); }
+      ctx.fillStyle='#dce6f1'; ctx.font='10px ui-monospace, monospace'; ctx.fillText(bone.name,end.x+7,end.y-7);
+    });
+    if (activeTool === 'bone' && boneDraftStart) {
+      ctx.strokeStyle='#ffb800'; ctx.setLineDash([5,4]); ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(boneDraftStart.x*w,boneDraftStart.y*h); ctx.lineTo(target.x,target.y); ctx.stroke(); ctx.setLineDash([]);
+    }
+
     // Simple full-body character blockout around the editable IK arm.
     const unit = scale;
     const neck = { x: root.x, y: root.y - unit * 0.15 };
@@ -242,7 +259,7 @@ export default function App() {
     ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
     ctx.shadowBlur = 0;
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, selectedBoneId]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -553,6 +570,7 @@ export default function App() {
           <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><ZoomIn size={19}/><small>View</small></button>
           <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Freehand drawing tool"><Pencil size={19}/><small>Draw</small></button>
           <button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
+          <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('bone');setBoneDraftStart(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
           <div className="rail-spacer"/>
           <button className="rail-button" onClick={reset} aria-label="Reset rig"><RotateCcw size={18}/><small>Reset</small></button>
         </aside>
@@ -564,17 +582,17 @@ export default function App() {
           </div>
 
           <div className="canvas-wrap">
-            <div className="canvas-label"><span>VIEWPORT {activeTool==='mesh'?'· MESH WARP':''}</span><span>PORTRAIT · 9:16 {activeTool==='mesh'&&<button className="small-action" onClick={()=>setMeshPoints(defaultMeshPoints())}>Reset mesh</button>}</span></div>
+            <div className="canvas-label"><span>VIEWPORT {activeTool==='mesh'?'· MESH WARP':activeTool==='bone'?'· CUSTOM BONE AUTHORING':''}</span><span>PORTRAIT · 9:16 {activeTool==='mesh'&&<button className="small-action" onClick={()=>setMeshPoints(defaultMeshPoints())}>Reset mesh</button>}</span></div>
             <canvas
               ref={canvasRef}
               className={activeTool === 'select' ? 'rig-canvas' : 'rig-canvas pan-mode'}
-              onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);if(activeTool==='mesh'){const point=canvasPoint(event);if(point){const nearest=meshPoints.reduce((best,p,index)=>Math.hypot((p.x-point.x)*event.currentTarget.clientWidth,(p.y-point.y)*event.currentTarget.clientHeight)<Math.hypot((meshPoints[best].x-point.x)*event.currentTarget.clientWidth,(meshPoints[best].y-point.y)*event.currentTarget.clientHeight)?index:best,0);const distance=Math.hypot((meshPoints[nearest].x-point.x)*event.currentTarget.clientWidth,(meshPoints[nearest].y-point.y)*event.currentTarget.clientHeight);meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);}}else if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke([point]);}else{const point=canvasPoint(event);const root=rig.root;const target=rig.target;const distance=(p:Vec2)=>Math.hypot((p.x-(point?.x??0))*event.currentTarget.clientWidth,(p.y-(point?.y??0))*event.currentTarget.clientHeight);dragModeRef.current=point&&distance(root)<distance(target)&&distance(root)<28?'root':'target';dragRef.current=true;updateTarget(event);}}}
+              onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);if(activeTool==='bone'){const point=canvasPoint(event);if(point){if(!boneDraftStart){setBoneDraftStart(point);}else{const dx=point.x-boneDraftStart.x,dy=point.y-boneDraftStart.y;const length=Math.hypot(dx,dy);if(length>0.012){const parent=rig.bones.filter(b=>b.end).map(b=>({bone:b,distance:Math.hypot(b.end!.x-boneDraftStart.x,b.end!.y-boneDraftStart.y)})).sort((a,b)=>a.distance-b.distance)[0];const parentId=parent&&parent.distance<0.055?parent.bone.id:null;const id='custom-'+crypto.randomUUID();setRig(current=>({...current,bones:[...current.bones,{id,name:'Bone '+(current.bones.filter(b=>b.start&&b.end).length+1),parentId,length,angle:Math.atan2(dy,dx),start:boneDraftStart,end:point}]}));setSelectedBoneId(id);setBoneDraftStart(null);}}}}else if(activeTool==='mesh'){const point=canvasPoint(event);if(point){const nearest=meshPoints.reduce((best,p,index)=>Math.hypot((p.x-point.x)*event.currentTarget.clientWidth,(p.y-point.y)*event.currentTarget.clientHeight)<Math.hypot((meshPoints[best].x-point.x)*event.currentTarget.clientWidth,(meshPoints[best].y-point.y)*event.currentTarget.clientHeight)?index:best,0);const distance=Math.hypot((meshPoints[nearest].x-point.x)*event.currentTarget.clientWidth,(meshPoints[nearest].y-point.y)*event.currentTarget.clientHeight);meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);}}else if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke([point]);}else{const point=canvasPoint(event);const root=rig.root;const target=rig.target;const distance=(p:Vec2)=>Math.hypot((p.x-(point?.x??0))*event.currentTarget.clientWidth,(p.y-(point?.y??0))*event.currentTarget.clientHeight);dragModeRef.current=point&&distance(root)<distance(target)&&distance(root)<28?'root':'target';dragRef.current=true;updateTarget(event);}}}
               onPointerMove={updateTarget}
-              onPointerUp={() => {dragRef.current=false;meshDragRef.current=null;const completed=activeStroke;if(completed&&completed.length>1){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:completed,color:drawColor,width:drawWidth,layerId:activeLayerId}]);}setActiveStroke(null);}}
+              onPointerUp={() => {dragRef.current=false;meshDragRef.current=null;if(activeTool==='bone'){return;}const completed=activeStroke;if(completed&&completed.length>1){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:completed,color:drawColor,width:drawWidth,layerId:activeLayerId}]);}setActiveStroke(null);}}
               onPointerCancel={() => {dragRef.current=false;meshDragRef.current=null;setActiveStroke(null);}}
               aria-label="Interactive rig canvas. Drag the root pivot or target crosshair to move and pose the character."
             />
-            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':'Drag root pivot to move character · target to pose arm'}</div>
+            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':activeTool==='bone'?(boneDraftStart?'Tap or drag to set the bone end joint':'Tap a start joint, then tap an end joint'):'Drag root pivot to move character · target to pose arm'}</div>
             <div className="zoom-control"><button onClick={() => setZoom(v => clamp(v - 10, 70, 130))}>−</button><span>{zoom}%</span><button onClick={() => setZoom(v => clamp(v + 10, 70, 130))}>+</button></div>
           </div>
 
