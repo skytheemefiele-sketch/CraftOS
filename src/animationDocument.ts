@@ -251,7 +251,11 @@ export function validateAnimationDocument(value: unknown): string[] {
     inspect?.(owner[key], `${path}.${key}`);
   };
 
-  if (Array.isArray(doc.bones)) inspectRecords(doc.bones, 'bones');
+  if (Array.isArray(doc.bones)) inspectRecords(doc.bones, 'bones', (bone, path) => {
+    if (!isRecord(bone.pivot) || !finite(bone.pivot.x) || !finite(bone.pivot.y)) {
+      shapeErrors.push(`${path}.pivot: expected finite x/y coordinates`);
+    }
+  });
   if (Array.isArray(doc.poseKeyframes)) inspectRecords(doc.poseKeyframes, 'poseKeyframes', (key, path) => {
     inspectArray(key, 'poses', path, (poses, posesPath) => inspectRecords(poses, posesPath), true);
   });
