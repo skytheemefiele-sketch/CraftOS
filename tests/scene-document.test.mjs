@@ -363,3 +363,15 @@ test('bound artwork mesh creates normalized nearest-bone weights and supports pa
   assert.ok(painted.cels[0].meshes[0].vertices[1].influences.some(item=>item.boneId==='left'));
   assert.throws(()=>animationModel.createBoundArtworkMesh(doc.layers[0],0,'bad',[],[],bones),/topology/);
 });
+
+
+test('FABRIK solves multi-joint chains while preserving segment lengths and root anchor',()=>{
+  const points=[{x:0,y:0},{x:1,y:0},{x:2,y:0},{x:3,y:0}];
+  const solved=animationModel.solveFabrikChain(points,{x:1.5,y:1.2},32,1e-4);
+  assert.deepEqual(solved[0],points[0]);
+  for(let index=1;index<solved.length;index++)assert.ok(Math.abs(Math.hypot(solved[index].x-solved[index-1].x,solved[index].y-solved[index-1].y)-1)<1e-8);
+  const unreachable=animationModel.solveFabrikChain(points,{x:9,y:0});
+  assert.ok(Math.abs(unreachable[3].x-3)<1e-8);
+  assert.equal(animationModel.clampBoneAngle(2,{min:-1,max:1}),1);
+  assert.throws(()=>animationModel.clampBoneAngle(0,{min:2,max:-2}),/constraint/);
+});
