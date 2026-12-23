@@ -24,33 +24,33 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ## Criterion register
 ### P0-01 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add Blank Animation as the first and default Create option.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Create hub presents Blank canvas first and routes to preset=blank in src/Hub.tsx. Browser flow still needs acceptance.
-- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
+- Regression/acceptance evidence: Existing scene-model regression tests plus Chromium workspace acceptance in e2e/workspace-acceptance.mjs passed on code/test head f8ad8c34e82ad5549a9ffbeced6c05e41affc5a9; CI run 51336171390. Browser checks cover Create ordering, blank document/no hierarchy, editable Drawing 1, blank state after tab navigation and optional templates as applicable.
 
 ### P0-02 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Blank document starts with an empty stage, no starter character, no IK arm, no custom bones, no background reference and no binding.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: src/rig.ts createBlankRig() creates zero bones; src/App.tsx uses it for blank preset and new local projects, with no character, background or custom binding. Tests cover empty rig normalization. Browser acceptance pending.
-- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
+- Regression/acceptance evidence: Existing scene-model regression tests plus Chromium workspace acceptance in e2e/workspace-acceptance.mjs passed on code/test head f8ad8c34e82ad5549a9ffbeced6c05e41affc5a9; CI run 51336171390. Browser checks cover Create ordering, blank document/no hierarchy, editable Drawing 1, blank state after tab navigation and optional templates as applicable.
 
 ### P0-03 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Create a default editable drawing layer named Drawing 1 so drawing can begin immediately.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Blank preset and newLocalProject initialize the editable layer as Drawing 1 in src/App.tsx. Browser/persistence acceptance pending.
-- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
+- Regression/acceptance evidence: Existing scene-model regression tests plus Chromium workspace acceptance in e2e/workspace-acceptance.mjs passed on code/test head f8ad8c34e82ad5549a9ffbeced6c05e41affc5a9; CI run 51336171390. Browser checks cover Create ordering, blank document/no hierarchy, editable Drawing 1, blank state after tab navigation and optional templates as applicable.
 
 ### P0-04 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Initialize an empty rig collection; do not call starterRig() as a visual default for blank files.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: createBlankRig() and normalizeRig() now preserve an empty bone collection; only canonical legacy starterRig receives legacy defaults. Regression tests added in tests/scene-document.test.mjs.
-- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
+- Regression/acceptance evidence: Existing scene-model regression tests plus Chromium workspace acceptance in e2e/workspace-acceptance.mjs passed on code/test head f8ad8c34e82ad5549a9ffbeced6c05e41affc5a9; CI run 51336171390. Browser checks cover Create ordering, blank document/no hierarchy, editable Drawing 1, blank state after tab navigation and optional templates as applicable.
 
 ### P0-05 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Keep Hero, Chibi and Tall as optional starter templates, never mandatory.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: src/Hub.tsx exposes Hero, Chibi and Tall as optional separate templates after Blank canvas. Browser acceptance pending.
-- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
+- Regression/acceptance evidence: Existing scene-model regression tests plus Chromium workspace acceptance in e2e/workspace-acceptance.mjs passed on code/test head f8ad8c34e82ad5549a9ffbeced6c05e41affc5a9; CI run 51336171390. Browser checks cover Create ordering, blank document/no hierarchy, editable Drawing 1, blank state after tab navigation and optional templates as applicable.
 
 ### P0-06 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add document setup: width, height, aspect ratio, frame rate, duration/frame range, background colour/transparency and units.
@@ -687,3 +687,7 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Targets P0-01 through P0-05: first Create option, blank stage/no rig hierarchy, editable Drawing 1, no rig after inspector navigation, optional Hero/Chibi/Tall templates.
 - Previous code CI run 51334739360 passed. Browser acceptance run on the new head has not yet been confirmed; do not mark these five VERIFIED until it passes and the checks cover the complete requirements.
 - Recount: 95 total, 67 partial, 28 implemented/unverified, 0 verified, 0 not implemented.
+
+## Five workspace criteria verified
+- P0-01–P0-05: VERIFIED. Browser acceptance plus existing automated scene-model tests passed in [CI](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51336171390) on f8ad8c34e82ad5549a9ffbeced6c05e41affc5a9. Browser checks cover first Create option, blank document/no hierarchy, editing Drawing 1, no rig after inspector navigation and optional templates. This is Chromium acceptance, not a claim of device-wide testing.
+- Recount: 95 total; 5 verified, 28 implemented/unverified, 62 partial, 0 not implemented; 90 open.
