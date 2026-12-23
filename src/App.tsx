@@ -43,7 +43,7 @@ export default function App() {
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'lasso' | 'node' | 'cut' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'weight' | 'bone'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'rig-select' | 'pose' | 'lasso' | 'node' | 'cut' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'weight' | 'bone'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
   const [onionRange, setOnionRange] = useState(1);
@@ -803,7 +803,7 @@ export default function App() {
     if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);const sample={...point,pressure};setActiveStroke(points=>points?[...points,sample]:[sample]);}return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
     // but empty-space clicks must never fall through to moving the preset IK rig.
-    if (activeTool === 'select') return;
+    if (activeTool === 'select' || activeTool === 'rig-select' || activeTool === 'pose') return;
     const canvas = canvasRef.current;
     if (!canvas || !dragRef.current) return;
     const rect = canvas.getBoundingClientRect();
@@ -968,7 +968,7 @@ export default function App() {
     if(activeTool==='fill'){if(point)fillAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){if(isLayerLocked(activeLayerId)||!point)return;drawingStartRef.current=point;setActiveStroke(shapePoints(activeTool,point,point));return;}
     if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);setActiveStroke([{...point,pressure}]);}return;}
-    if(activeTool==='select'&&point){
+    if((activeTool==='rig-select'||activeTool==='pose')&&point){
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);
       const candidates=rig.bones.filter(b=>b.start&&b.end).map(b=>{
@@ -979,7 +979,7 @@ export default function App() {
       const hit=candidates[0];
       if(hit&&Math.min(hit.start,hit.end)<26){
         setSelectedBoneId(hit.bone.id);
-        if(rigMode==='pose'){
+        if(activeTool==='pose'){
           const pivot=posedBonesRef.current.get(hit.bone.id)?.start??hit.bone.start!;
           if(distance(point,pivot)>1)poseDragRef.current={id:hit.bone.id,pivot,initialPointerAngle:Math.atan2((point.y-pivot.y)*h,(point.x-pivot.x)*w),initialBoneAngle:hit.bone.angle};
           return;
@@ -989,6 +989,7 @@ export default function App() {
         return;
       }
       if(hit&&hit.shaft<12){setSelectedBoneId(hit.bone.id);return;}
+      setSelectedBoneId(null);return;
     }
     if(point){
       if(isLayerLocked(activeLayerId))return;
@@ -1541,10 +1542,11 @@ export default function App() {
         <div className="top-actions"><button className="mobile-inspector-toggle small-action" aria-controls="studio-inspector" aria-expanded={mobileInspector} onClick={()=>setMobileInspector(value=>!value)}>Inspector</button><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
       </header>
 
-      {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Select strokes with Select or Lasso; use Nodes to edit paths. Setup creates bones, Pose moves them. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · K play/pause · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
+      {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Object Select moves artwork; Rig Select selects bones; Nodes edit vector points; Pose manipulates the selected rig. Setup creates bones. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · K play/pause · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
       <section className="workspace">
         <aside className="left-rail">
-          <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
+          <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Object</small></button>
+          <button className={activeTool === 'rig-select' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('rig-select');setPlaying(false);}} aria-label="Rig select tool"><Activity size={19}/><small>Rig select</small></button>
           <button className={activeTool === 'lasso' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('lasso');setPlaying(false);}} aria-label="Lasso selection tool"><Activity size={19}/><small>Lasso</small></button>
           <button className={activeTool === 'node' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('node');setPlaying(false);}} aria-label="Edit vector points"><Settings2 size={19}/><small>Nodes</small></button>
           <button className={activeTool === 'cut' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('cut');setPlaying(false);}} aria-label="Cut vector stroke"><Scissors size={19}/><small>Cut</small></button>
@@ -1566,7 +1568,7 @@ export default function App() {
 
         <section className="studio">
           <div className="studio-toolbar">
-            <div className="phase-tabs"><button className={rigMode==='setup'?'phase active':'phase'} onClick={()=>{setRigMode('setup');setPlaying(false);setActiveTool('bone');}}>01 Setup</button><button className={rigMode==='pose'?'phase active':'phase'} onClick={()=>{setRigMode('pose');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);setActiveTool('select');}}>02 Pose</button><button className={cameraPreview?"phase active":"phase"} onClick={()=>{setPlaying(false);setCameraPreview(value=>!value);}}>Camera preview</button></div>
+            <div className="phase-tabs"><button className={rigMode==='setup'?'phase active':'phase'} onClick={()=>{setRigMode('setup');setPlaying(false);setActiveTool('bone');}}>01 Setup</button><button className={rigMode==='pose'?'phase active':'phase'} onClick={()=>{setRigMode('pose');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);setActiveTool('pose');}}>02 Pose</button><button className={cameraPreview?"phase active":"phase"} onClick={()=>{setPlaying(false);setCameraPreview(value=>!value);}}>Camera preview</button></div>
             <div className="toolbar-right">
               <span className="fps-pill">{animationDocument?.fps??24} FPS</span>
               <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button>
