@@ -411,7 +411,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
       locked: layer.locked ?? false,
       opacity: layer.opacity,
       blendMode: layer.blendMode ?? 'normal',
-      type: 'vector',
+      type: 'vector' as const,
       parentId: null,
       cels: [{
         id: celId,
