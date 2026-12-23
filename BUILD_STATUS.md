@@ -135,3 +135,10 @@ Work has started on the next five milestones. This is a staged implementation up
 - **M10 — Timeline/exposure sheet:** the v2 model now has tested independent blank/duplicate cel creation, exposure insertion/removal, held exposure lookup and frame-specific bone pose-key updates. The current studio timeline is still on the compatibility v1 runtime; v2 multi-cel editing/playback has not yet been connected to the canvas, so M10 remains open.
 
 Regression tests were added for vector hit testing/transforms/lasso, layer reparent/reorder/deep duplication, cel exposure operations, influence painting, and pose-key updates. GitHub Actions run #369 is queued for code head `d002c04d0567b4cbdb715c2da2c77db21ead3f4c`; no pass is claimed until its result is observed. PR #2 remains unmerged and no production deployment or browser/device acceptance has occurred.
+
+
+### M6–M10 continuation — 23 Dec 2026
+
+Subsequent work integrated a dedicated lasso, node insertion and editing, Bézier handles and curved rendering, vector cutting, group controls, cel creation/duplication/hold/removal and frame-based canvas rendering, mesh weight painting and deformation, and a FABRIK chain solver. These are partial implementations, not full milestone acceptance. The latest verified CI run on commit `6a2e996ec1ddcd7cc1bd2fb71a1bbc883c721c80` passed server syntax, tests, typecheck and production build (run #51294560177). Browser/device acceptance has not been performed.
+
+Remaining work includes end-to-end validation of vector edits and selection, complete reusable artwork/rig libraries, explicit rig setup/pose modes and constraints/mirroring, mesh topology refinement and deformation acceptance, and full timeline track/frame operations and playback acceptance. M6–M10 remain open until their requirements are met; M16 remains gated. No production deployment or merge has been performed.
