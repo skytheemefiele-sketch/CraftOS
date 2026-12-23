@@ -19,6 +19,27 @@ function openDb(): Promise<IDBDatabase> {
   });
 }
 
+/** Commit the legacy scene and its animation document together, so reopening
+ * cannot pair a new scene with an older set of cels after an interrupted save. */
+export async function saveProject(scene: SceneChunk, document: AnimationDocument): Promise<void> {
+  assertValidAnimationDocument(document);
+  if (scene.id !== document.id) throw new Error('Project identifiers do not match');
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE, ANIMATION_STORE], 'readwrite');
+      const updatedAt = Date.now();
+      tx.objectStore(STORE).put({ ...scene, updatedAt });
+      tx.objectStore(ANIMATION_STORE).put({ ...document, updatedAt });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('Project save failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('Project save was interrupted'));
+    });
+  } finally {
+    db.close();
+  }
+}
+
 export async function saveScene(scene: SceneChunk): Promise<void> {
   const db = await openDb();
   await new Promise<void>((resolve, reject) => {
