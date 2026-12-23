@@ -69,3 +69,20 @@ export function duplicateRigBranch(bones:Bone[], rootId:string, id:()=>string):B
   const ids=new Map(branch.map(b=>[b.id,id()]));
   return branch.map(b=>({...b,id:ids.get(b.id)!,name:b.name+' copy',parentId:b.id===rootId?root.parentId:(b.parentId?ids.get(b.parentId)??null:null),start:b.start?{...b.start}:undefined,end:b.end?{...b.end}:undefined,constraint:b.constraint?{...b.constraint}:undefined}));
 }
+
+/** Move a bind joint and keep attached child joints coincident. */
+export function moveRigJoint(bones:Bone[],id:string,joint:'start'|'end',point:{x:number;y:number}):Bone[]{
+ const root=bones.find(b=>b.id===id);
+ if(!root?.start||!root.end||root.locked)return bones;
+ const next=bones.map(b=>{
+  if(b.id!==id||!b.start||!b.end)return b;
+  const start=joint==='start'?{...point}:b.start,end=joint==='end'?{...point}:b.end;
+  return {...b,start,end,length:Math.max(.001,Math.hypot(end.x-start.x,end.y-start.y))};
+ });
+ const old=root[joint]!;
+ const dx=point.x-old.x,dy=point.y-old.y;
+ return next.map(b=>{
+  if(b.parentId!==id||(b.parentJoint??'end')!==joint||!b.start||!b.end)return b;
+  return {...b,start:{...point},end:{x:b.end.x+dx,y:b.end.y+dy}};
+ });
+}
