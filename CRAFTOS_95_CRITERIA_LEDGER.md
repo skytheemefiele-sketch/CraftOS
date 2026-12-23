@@ -237,9 +237,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-05 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Line, polyline, rectangle, ellipse, polygon and freeform shape tools.
-- Status: **PARTIAL**
-- Implementation evidence: Line, rectangle and ellipse tools are exposed. Polyline, polygon and freeform shape-specific workflows not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Line, rectangle, ellipse, polyline, polygon and freeform tools are exposed. Multi-vertex shapes support finish/cancel; polygon and freeform paths close.
+- Regression/acceptance evidence: [CI run 51393203432](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51393203432) passed typecheck, build, unit and browser acceptance including polyline, polygon and freeform persistence.
 
 ### P1-06 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Fill/bucket, colour picker/eyedropper, stroke/outline controls.
