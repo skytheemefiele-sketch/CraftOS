@@ -1201,6 +1201,17 @@ export default function App() {
     }
     setRig(current => ({...current,target:sampleTarget(nextFrame),root:sampleRoot(nextFrame),bones:current.bones.map(bone=>({...bone,angle:animationDocument?.poseKeyframes.find(key=>key.frame===nextFrame)?.poses.find(pose=>pose.boneId===bone.id)?.angle??sampleBoneAngle(nextFrame,bone.id)}))}));
   };
+  const [poseClipboard,setPoseClipboard]=useState<MotionKeyframe|null>(null);
+  const copyPoseKey=()=>{
+    const key=keyframes.find(item=>item.frame===currentFrame);
+    if(key)setPoseClipboard({...key,target:{...key.target},root:key.root?{...key.root}:undefined,boneAngles:key.boneAngles?{...key.boneAngles}:undefined,channelEasing:key.channelEasing?{...key.channelEasing}:undefined});
+  };
+  const pastePoseKey=()=>{
+    if(!poseClipboard)return;
+    const key={...poseClipboard,frame:currentFrame,target:{...poseClipboard.target},root:poseClipboard.root?{...poseClipboard.root}:undefined,boneAngles:poseClipboard.boneAngles?{...poseClipboard.boneAngles}:undefined,channelEasing:poseClipboard.channelEasing?{...poseClipboard.channelEasing}:undefined};
+    setKeyframes(items=>[...items.filter(item=>item.frame!==currentFrame),key].sort((a,b)=>a.frame-b.frame));
+    setRig(current=>({...current,target:{...key.target},root:{...(key.root??current.root)},bones:current.bones.map(bone=>({...bone,angle:key.boneAngles?.[bone.id]??bone.angle}))}));
+  };
   const [graphChannel,setGraphChannel]=useState('root-x');
   const graphKey=keyframes.find(key=>key.frame===currentFrame);
   const graphValue=(frame:number)=>graphChannel==='root-x'?sampleRoot(frame).x:graphChannel==='root-y'?sampleRoot(frame).y:graphChannel==='target-x'?sampleTarget(frame).x:graphChannel==='target-y'?sampleTarget(frame).y:sampleBoneAngle(frame,graphChannel);
@@ -1450,7 +1461,7 @@ export default function App() {
                 <button className="small-action" onClick={duplicateTimelineCel} disabled={!animationDocument||!animationDocument.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Duplicate cel</button>
                 <button className="small-action" onClick={removeTimelineExposure} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Clear exposure</button>
                 <button className="small-action" onClick={()=>shiftTimelineExposure(-1)} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Cel −1f</button><button className="small-action" onClick={()=>shiftTimelineExposure(1)} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Cel +1f</button><label className="mini-range-label">Hold <input className="mini-range" aria-label="Cel exposure hold frames" type="number" min="1" max="999" value={animationDocument?.layers.find(layer=>layer.id===activeLayerId)?exposureAtFrame(animationDocument.layers.find(layer=>layer.id===activeLayerId)!,currentFrame)?.hold??1:1} onChange={event=>setCelHold(Number(event.target.value)||1)}/></label>
-                <button className="small-action" onClick={addKeyframe}>+ Pose key</button><button className="small-action" onClick={deleteKeyframe} disabled={!keyframes.some(key=>key.frame===currentFrame)||keyframes.length<=1}>Delete key</button>
+                <button className="small-action" onClick={addKeyframe}>+ Pose key</button><button className="small-action" disabled={!keyframes.some(key=>key.frame===currentFrame)} onClick={copyPoseKey}>Copy key</button><button className="small-action" disabled={!poseClipboard} onClick={pastePoseKey}>Paste key here</button><button className="small-action" onClick={deleteKeyframe} disabled={!keyframes.some(key=>key.frame===currentFrame)||keyframes.length<=1}>Delete key</button>
               </div>
             </div>
             <div className="ruler">{Array.from({length:Math.ceil((animationDocument?.durationFrames??72)/12)},(_,index)=>index*12).map(frame=><button key={frame} onClick={()=>seekFrame(frame)}>{frame}</button>)}</div>
