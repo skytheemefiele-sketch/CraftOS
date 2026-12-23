@@ -736,7 +736,7 @@ export default function App() {
         setAnimationDocument(null);setCurrentFrame(0);
         setDocumentWidth(1080); setDocumentHeight(1920); setBackgroundColor('#10141d'); setBackgroundTransparent(false);
         const presetParam=new URLSearchParams(location.search).get('preset');
-        const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:(presetParam==='blank'||sceneId.startsWith('scene-'))?'blank':'hero';
+        const preset=presetParam==='hero'||presetParam==='chibi'||presetParam==='tall'?presetParam:'blank';
         const presetRig=preset==='blank'?createBlankRig(sceneId):createRigPreset(preset);
         setShowCharacter(preset!=='blank');
         setActiveTool(preset==='blank'?'draw':'select');
