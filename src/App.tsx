@@ -36,6 +36,7 @@ export default function App() {
   const [documentWidth, setDocumentWidth] = useState(1080);
   const [documentHeight, setDocumentHeight] = useState(1920);
   const [showHelp, setShowHelp] = useState(false);
+  const [mobileInspector,setMobileInspector]=useState(false);
   const [showProjectSettings, setShowProjectSettings] = useState(false);
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
@@ -1355,7 +1356,7 @@ export default function App() {
   };
   useEffect(()=>{
     const onKey=(event:KeyboardEvent)=>{
-      if(event.key==='Escape'){setShowHelp(false);return;}
+      if(event.key==='Escape'){setShowHelp(false);setMobileInspector(false);return;}
       if(event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT','BUTTON'].includes(event.target.tagName)))return;
       if(event.ctrlKey||event.metaKey){
         if(event.key.toLowerCase()==='z'){event.preventDefault();if(event.shiftKey)redoDrawing();else undoDrawing();}
@@ -1529,7 +1530,7 @@ export default function App() {
       <header className="topbar">
         <div className="brand"><div className="brand-mark">C</div><div><strong>CRAFT<span>OS</span></strong><small>CREATIVE OPERATING SYSTEM</small></div></div>
         <div className="project-name"><span className="live-dot" /> Craft Motion <span className="muted">/</span> <input className="scene-name-input" aria-label="Scene name" maxLength={80} value={sceneName} onChange={event=>setSceneName(event.target.value)} /> <span className="chevron">⌄</span></div>
-        <div className="top-actions"><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
+        <div className="top-actions"><button className="mobile-inspector-toggle small-action" aria-controls="studio-inspector" aria-expanded={mobileInspector} onClick={()=>setMobileInspector(value=>!value)}>Inspector</button><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
       </header>
 
       {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Select strokes with Select or Lasso; use Nodes to edit paths. Setup creates bones, Pose moves them. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · K play/pause · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
@@ -1676,8 +1677,8 @@ export default function App() {
           </div>
         </section>
 
-        <aside className="inspector">
-          <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
+        <aside id="studio-inspector" className={mobileInspector?"inspector mobile-open":"inspector"}>
+          <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><button className="mobile-inspector-close small-action" onClick={()=>setMobileInspector(false)} aria-label="Close inspector">Close</button><Activity size={18}/></div>
           <div className="inspector-section"><div className="section-title">SCENE CAMERA</div>
             <p className="panel-note">Camera keys frame the scene independently of viewport zoom. Preview to see the camera move.</p>
             {([['x','Centre X',0,1,0.01],['y','Centre Y',0,1,0.01],['zoom','Zoom',0.25,4,0.05],['rotation','Rotation °',-180,180,1]] as const).map(([field,label,min,max,step])=><label className="pivot-control" key={field}>{label} <input aria-label={'Camera '+label} type="range" min={min} max={max} step={step} value={cameraAt(currentFrame)[field]} onChange={event=>editCamera({[field]:Number(event.target.value)})}/></label>)}
