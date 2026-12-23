@@ -242,14 +242,14 @@ export default function App() {
       ctx.shadowColor=effectMode==='shadow'?'rgba(0,0,0,.75)':effectMode==='neon'?'#ff4fd8':'#00e5ff';
     };
 
-    // Raster source layers retain their original data independently of vector strokes.
-    for(const layer of layers){
-      if(!layer.visible||!layer.imageDataUrl)continue;
-      const image=imageLayerCache.current.get(layer.imageDataUrl);if(!image)continue;
+    // Render each layer in stack order, keeping raster and vector content together.
+    const drawRasterLayer=(layer:SceneLayer)=>{
+      if(!layer.visible||!layer.imageDataUrl)return;
+      const image=imageLayerCache.current.get(layer.imageDataUrl);if(!image)return;
       let opacity=layer.opacity,visible=true,parentId=animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??null;
       const visited=new Set<string>();
       while(parentId&&!visited.has(parentId)){visited.add(parentId);const parent=animationDocument?.layers.find(item=>item.id===parentId);if(!parent)break;visible=visible&&parent.visible;opacity*=parent.opacity;parentId=parent.parentId;}
-      if(!visible)continue;
+      if(!visible)return;
       const transform=layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0};
       const fit=Math.min(w/image.naturalWidth,h/image.naturalHeight)*transform.scale;
       const iw=image.naturalWidth*fit,ih=image.naturalHeight*fit;
@@ -258,7 +258,8 @@ export default function App() {
       const camera=cameraAt(currentFrame),parallax=layer.parallax??1;
       const shiftX=(cameraPreview||exporting)?(camera.x-0.5)*(1-parallax):0,shiftY=(cameraPreview||exporting)?(camera.y-0.5)*(1-parallax):0;
       ctx.translate((transform.x+shiftX)*w,(transform.y+shiftY)*h);ctx.rotate(transform.rotation*Math.PI/180);ctx.drawImage(image,-iw/2,-ih/2,iw,ih);ctx.restore();
-    }
+    };
+
     if (showGrid && !exporting && !cameraPreview) {
       ctx.strokeStyle = 'rgba(151, 169, 194, .075)';
       ctx.lineWidth = 1;
@@ -452,7 +453,9 @@ export default function App() {
         }
       }
     }
-    strokes.forEach(stroke => {
+    layers.forEach(stackLayer=>{
+      drawRasterLayer(stackLayer);
+      strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
       const layerId=stroke.layerId??layers[0]?.id;
       const layer=layers.find(item=>item.id===layerId);
       let visible=layer?.visible!==false,opacity=clamp(layer?.opacity??1,0,1);
@@ -469,6 +472,7 @@ export default function App() {
         parentId=parent.parentId;
       }
       if(visible){ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layerId,currentFrame));ctx.restore();}
+    });
     });
     if(selectedNode&&!exporting&&!cameraPreview){
       const stroke=strokes[selectedNode.strokeIndex];
@@ -570,13 +574,16 @@ export default function App() {
         ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
         for(let index=1;index<points.length;index++){const previous=points[index-1],current=points[index];ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);if(previous.handleOut||current.handleIn){const a=previous.handleOut??previous,b=current.handleIn??current;ctx.bezierCurveTo(a.x*w,a.y*h,b.x*w,b.y*h,current.x*w,current.y*h);}else ctx.lineTo(current.x*w,current.y*h);const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();}
       };
-      strokes.forEach(stroke => {
+      layers.forEach(stackLayer=>{
+        drawRasterLayer(stackLayer);
+        strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
         const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));
         if(layer?.visible===false)return;
         ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
         ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
         drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor);
         ctx.restore();
+      });
       });
       if(activeStroke&&!exporting&&!cameraPreview){
         const layer=layers.find(item=>item.id===activeLayerId);
