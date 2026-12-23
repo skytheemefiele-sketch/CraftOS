@@ -49,6 +49,16 @@ try {
   console.log('P0-13: pan, wheel zoom and fit controls');
   await page.getByRole('button',{name:'Local projects',exact:true}).first().click();
   await page.getByRole('button',{name:'Save local project',exact:true}).click();
+  const savedUrl=page.url();
+  await page.goto(savedUrl);
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByRole('button',{name:'Project settings'}).click();
+  assert.equal(await page.getByRole('spinbutton',{name:'Document width'}).inputValue(),'1280');
+  assert.equal(await page.getByRole('checkbox',{name:'Transparent document background'}).isChecked(),true);
+  await page.getByRole('button',{name:'Project settings'}).click();
+  await page.getByRole('button',{name:'Local projects',exact:true}).first().click();
+  console.log('P0-06/09: saved document route restores dimensions and transparency');
   await page.getByRole('button',{name:'Recovery history'}).click();
   const recover=page.getByRole('button',{name:/^Recover /}).first();
   await recover.waitFor({timeout:15000});
