@@ -168,6 +168,9 @@ try {
   await page.getByRole('button',{name:'Load project brushes',exact:true}).click();
   assert.equal(await spacing.inputValue(),'0.65');
   assert.equal(await page.getByLabel('Brush tip',{exact:true}).inputValue(),'square');
+  await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
+  assert.notEqual(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.65');
+  await page.getByLabel('Brush spacing',{exact:true}).fill('0.15');
   await page.reload();
   await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
   assert.equal(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.15');
