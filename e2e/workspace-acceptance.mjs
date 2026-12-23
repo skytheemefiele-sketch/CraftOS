@@ -326,7 +326,7 @@ try {
   const pngPromise=page.waitForEvent('download');
   await page.getByRole('button',{name:'PNG',exact:true}).click();
   const png=await pngPromise;
-  assert.match(png.suggestedFilename(),/\\.png$/i);
+  assert.ok(png.suggestedFilename().toLowerCase().endsWith('.png'));
   assert.ok(await png.path());
   console.log('P4-06: transparent PNG download');
 
