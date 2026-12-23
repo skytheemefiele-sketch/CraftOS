@@ -83,3 +83,10 @@ The authorised 16-stage build has started on branch `craftos/build-2026-12-23` (
 - Blank documents now enter the drawing tool immediately, and the blank-stage render path draws both saved and in-progress strokes while the starter character remains hidden.
 - Added a vector stroke eraser tool. It removes any complete stroke touched by the eraser path and records the removal in the drawing undo history; it does not yet split a stroke into retained fragments.
 - The green CI run #327 (typecheck and production build) validated head `5c8323d7e7ea4617d8029096e499c27cdef6d0b4`. Later blank-render and eraser commits are newer than that validated head and still require their own CI run. Do not treat run #327 as validation of the latest code.
+
+
+### Verification update — CI run #334
+- GitHub Actions run #334 passed on commit `5bdeb4cde87bac5dacc57c0ac2c38c176ab56fe1`: `node --check server/index.js`, `npm test` (3 tests), `npm run typecheck`, and `npm run build` all succeeded.
+- Layer locking is now represented in the scene model and layer inspector. Locked layers are protected from drawing and erasing; new layers start unlocked.
+- This CI result validates the source at commit `5bdeb4cde87bac5dacc57c0ac2c38c176ab56fe1`. It does not validate later commits if the branch advances, and it is not browser/device acceptance.
+- PR #2 remains unmerged and the production service remains unchanged.
