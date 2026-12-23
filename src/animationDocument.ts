@@ -191,6 +191,120 @@ export function duplicateExposure(layer: AnimationLayer, frame: number, destinat
   return insertExposure(layer, destinationFrame, source.sourceCelId, source.hold);
 }
 
+
+/**
+ * Validate the artwork-first document at persistence/import boundaries.
+ * Returns actionable paths instead of silently accepting broken references.
+ */
+export function validateAnimationDocument(value: unknown): string[] {
+  const errors: string[] = [];
+  const doc = value as Partial<AnimationDocument> | null;
+  if (!doc || typeof doc !== 'object' || Array.isArray(doc)) return ['document: expected an object'];
+  const finitePositive = (n: unknown) => typeof n === 'number' && Number.isFinite(n) && n > 0;
+  const finite = (n: unknown) => typeof n === 'number' && Number.isFinite(n);
+  const uniqueIds = (items: Array<{ id?: unknown }> | undefined, path: string) => {
+    const seen = new Set<string>();
+    (items ?? []).forEach((item, index) => {
+      if (typeof item?.id !== 'string' || !item.id.trim()) errors.push(`${path}[${index}].id: required`);
+      else if (seen.has(item.id)) errors.push(`${path}[${index}].id: duplicate ${item.id}`);
+      else seen.add(item.id);
+    });
+  };
+
+  if (doc.schemaVersion !== 2) errors.push('schemaVersion: expected 2');
+  if (typeof doc.id !== 'string' || !doc.id.trim()) errors.push('id: required');
+  if (typeof doc.name !== 'string' || !doc.name.trim()) errors.push('name: required');
+  if (!finitePositive(doc.width)) errors.push('width: expected a positive finite number');
+  if (!finitePositive(doc.height)) errors.push('height: expected a positive finite number');
+  if (!finitePositive(doc.fps)) errors.push('fps: expected a positive finite number');
+  if (!Number.isInteger(doc.durationFrames) || (doc.durationFrames ?? 0) < 1) errors.push('durationFrames: expected a positive integer');
+  const duration = Number.isInteger(doc.durationFrames) ? doc.durationFrames as number : 0;
+
+  if (!Array.isArray(doc.layers)) errors.push('layers: expected an array');
+  if (!Array.isArray(doc.bones)) errors.push('bones: expected an array');
+  if (!Array.isArray(doc.poseKeyframes)) errors.push('poseKeyframes: expected an array');
+  const layers = Array.isArray(doc.layers) ? doc.layers : [];
+  const bones = Array.isArray(doc.bones) ? doc.bones : [];
+  const keys = Array.isArray(doc.poseKeyframes) ? doc.poseKeyframes : [];
+  uniqueIds(layers, 'layers');
+  uniqueIds(bones, 'bones');
+  uniqueIds(keys, 'poseKeyframes');
+
+  const boneIds = new Set(bones.map(b => b.id));
+  const boneById = new Map(bones.map(b => [b.id, b]));
+  for (const [index, bone] of bones.entries()) {
+    if (bone.parentId !== null && !boneIds.has(bone.parentId)) errors.push(`bones[${index}].parentId: missing bone ${bone.parentId}`);
+    if (!finite(bone.bindStart?.x) || !finite(bone.bindStart?.y) || !finite(bone.bindEnd?.x) || !finite(bone.bindEnd?.y)) errors.push(`bones[${index}]: bind endpoints must be finite`);
+    if (!finite(bone.angle) || !finitePositive(bone.length)) errors.push(`bones[${index}]: angle and positive length must be finite`);
+    if (bone.parentId && boneIds.has(bone.parentId)) {
+      const visited = new Set<string>([bone.id]);
+      let parent: Bone2 | undefined = boneById.get(bone.parentId);
+      while (parent) {
+        if (visited.has(parent.id)) { errors.push(`bones[${index}].parentId: hierarchy contains a cycle`); break; }
+        visited.add(parent.id);
+        parent = parent.parentId ? boneById.get(parent.parentId) : undefined;
+      }
+    }
+  }
+
+  const layerIds = new Set(layers.map(layer => layer.id));
+  const layerById = new Map(layers.map(layer => [layer.id, layer]));
+  for (const [index, layer] of layers.entries()) {
+    if (layer.parentId !== null && !layerIds.has(layer.parentId)) errors.push(`layers[${index}].parentId: missing layer ${layer.parentId}`);
+    if (layer.parentId && layerIds.has(layer.parentId) && layerById.get(layer.parentId)?.type !== 'group') errors.push(`layers[${index}].parentId: parent must be a group`);
+    if (!finite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1) errors.push(`layers[${index}].opacity: expected 0..1`);
+    if (!['normal', 'multiply', 'screen', 'add', 'overlay'].includes(layer.blendMode)) errors.push(`layers[${index}].blendMode: unsupported mode`);
+    const celIds = new Set<string>();
+    for (const [celIndex, cel] of (Array.isArray(layer.cels) ? layer.cels : []).entries()) {
+      if (celIds.has(cel.id)) errors.push(`layers[${index}].cels[${celIndex}].id: duplicate ${cel.id}`);
+      celIds.add(cel.id);
+      if (cel.layerId !== layer.id) errors.push(`layers[${index}].cels[${celIndex}].layerId: does not match owning layer`);
+      for (const [meshIndex, mesh] of (cel.meshes ?? []).entries()) {
+        if (mesh.layerId !== layer.id) errors.push(`layers[${index}].cels[${celIndex}].meshes[${meshIndex}].layerId: does not match owning layer`);
+        for (const [vertexIndex, vertex] of mesh.vertices.entries()) {
+          if (!finite(vertex.position?.x) || !finite(vertex.position?.y)) errors.push(`layers[${index}].cels[${celIndex}].meshes[${meshIndex}].vertices[${vertexIndex}]: invalid position`);
+          const influences = vertex.influences ?? [];
+          const total = influences.reduce((sum, item) => sum + item.weight, 0);
+          if (influences.some(item => !boneIds.has(item.boneId) || !finite(item.weight) || item.weight < 0) || (influences.length > 0 && Math.abs(total - 1) > 0.001)) errors.push(`layers[${index}].cels[${celIndex}].meshes[${meshIndex}].vertices[${vertexIndex}].influences: invalid bone references or weights`);
+        }
+      }
+    }
+    const exposures = Array.isArray(layer.exposures) ? [...layer.exposures].sort((a, b) => a.frame - b.frame) : [];
+    for (const [exposureIndex, exposure] of exposures.entries()) {
+      if (!Number.isInteger(exposure.frame) || exposure.frame < 0 || !Number.isInteger(exposure.hold) || exposure.hold < 1 || exposure.frame + exposure.hold > duration) errors.push(`layers[${index}].exposures[${exposureIndex}]: invalid frame/hold range`);
+      if (!celIds.has(exposure.sourceCelId)) errors.push(`layers[${index}].exposures[${exposureIndex}].sourceCelId: missing cel ${exposure.sourceCelId}`);
+      const previous = exposures[exposureIndex - 1];
+      if (previous && previous.frame + previous.hold > exposure.frame) errors.push(`layers[${index}].exposures[${exposureIndex}]: overlaps previous exposure`);
+    }
+    const visited = new Set<string>([layer.id]);
+    let parent = layer.parentId ? layerById.get(layer.parentId) : undefined;
+    while (parent) {
+      if (visited.has(parent.id)) { errors.push(`layers[${index}].parentId: hierarchy contains a cycle`); break; }
+      visited.add(parent.id);
+      parent = parent.parentId ? layerById.get(parent.parentId) : undefined;
+    }
+  }
+
+  if (!Number.isInteger(doc.activeFrame) || (doc.activeFrame ?? -1) < 0 || (doc.activeFrame ?? duration) >= duration) errors.push('activeFrame: outside document duration');
+  if (!doc.loop || !Number.isInteger(doc.loop.start) || !Number.isInteger(doc.loop.end) || doc.loop.start < 0 || doc.loop.end < doc.loop.start || doc.loop.end >= duration) errors.push('loop: invalid playback range');
+  for (const [index, key] of keys.entries()) {
+    if (!Number.isInteger(key.frame) || key.frame < 0 || key.frame >= duration) errors.push(`poseKeyframes[${index}].frame: outside document duration`);
+    const seen = new Set<string>();
+    for (const pose of key.poses ?? []) {
+      if (!boneIds.has(pose.boneId)) errors.push(`poseKeyframes[${index}].poses: missing bone ${pose.boneId}`);
+      if (seen.has(pose.boneId)) errors.push(`poseKeyframes[${index}].poses: duplicate bone ${pose.boneId}`);
+      seen.add(pose.boneId);
+      if (!finite(pose.angle)) errors.push(`poseKeyframes[${index}].poses: non-finite angle for ${pose.boneId}`);
+    }
+  }
+  return errors;
+}
+
+export function assertValidAnimationDocument(value: unknown): asserts value is AnimationDocument {
+  const errors = validateAnimationDocument(value);
+  if (errors.length) throw new Error(`Invalid animation document:\\n- ${errors.join('\\n- ')}`);
+}
+
 function cryptoSafeId(): string {
   return `cel-mxzfbw2f-${Math.random().toString(36).slice(2, 10)}`;
 }
