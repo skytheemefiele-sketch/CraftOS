@@ -139,7 +139,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P0-20 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Draw/Brush is active: brush preset, size, opacity, colour, smoothing/stabilisation, pressure response, spacing, tip/shape, texture, taper and preview.
 - Status: **PARTIAL**
-- Implementation evidence: Brush controls expose preset, size, colour, smoothing, opacity, pressure curve, taper and preview; independent brush/pencil/sketch settings persist locally. Spacing, tip/shape and texture remain outstanding.
+- Implementation evidence: Brush spacing, tip shape and dashed texture controls now feed stroke creation and rendering; document conversion preserves tip and texture. Browser and device acceptance pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-21 — P0 — Fix the product's basic workspace model before adding more features
@@ -151,13 +151,13 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P0-22 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Select Object is active: selection mode, transform values, bounds, rotate, scale, skew, alignment and snapping.
 - Status: **PARTIAL**
-- Implementation evidence: Selection tools expose rotate, scale and delete actions. Full numeric bounds, skew, alignment and snapping controls not established.
+- Implementation evidence: Selection now includes skew, align-left and join endpoints actions in addition to rotate and scale. Numeric bounds, snapping and full acceptance remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-23 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Point Edit is active: selected point coordinates, Bezier handle mode, add/remove point, weld, smooth and curve controls.
 - Status: **PARTIAL**
-- Implementation evidence: Point Edit exposes node and handle dragging plus smooth/clear handles. Full coordinate, weld and node operation UI not established.
+- Implementation evidence: Point Edit supports numeric node coordinates and node deletion in addition to insertion and handle editing; selected strokes can be joined at nearby endpoints. Full weld acceptance pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-24 — P0 — Fix the product's basic workspace model before adding more features
@@ -193,13 +193,13 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P1-01 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush tool with pressure-sensitive variable width, pressure curve and fixed-width fallback.
 - Status: **PARTIAL**
-- Implementation evidence: Pointer pressure is recorded and pressureWidth is used for stroke rendering, with a mouse fallback of 0.5. Configurable pressure curve and stylus acceptance remain to be checked.
+- Implementation evidence: Configurable pressure curve and mouse fallback are integrated with brush strokes; stylus acceptance remains pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P1-02 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Pencil tool with editable centreline and thickness.
 - Status: **PARTIAL**
-- Implementation evidence: Pencil tool creates editable stroke points and uses a narrower width. Dedicated centreline/thickness editing acceptance pending.
+- Implementation evidence: Pencil uses independent brush settings and editable vector nodes; numeric node editing and deletion added. Browser acceptance pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-03 — P1 — Bring drawing up to a credible animation-studio baseline
@@ -211,7 +211,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P1-04 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Eraser with stroke/segment erasing, brush presets and pressure.
 - Status: **PARTIAL**
-- Implementation evidence: Stroke eraser is exposed; segment erasing, pressure and preset coverage not established.
+- Implementation evidence: Whole-stroke and segment eraser modes now available, with resampled pixel-space segment cuts. Pressure eraser and device acceptance remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-05 — P1 — Bring drawing up to a credible animation-studio baseline
@@ -223,25 +223,25 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P1-06 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Fill/bucket, colour picker/eyedropper, stroke/outline controls.
 - Status: **PARTIAL**
-- Implementation evidence: Fill closed shape tool and colour control exist. Eyedropper and complete outline controls not established.
+- Implementation evidence: Vector eyedropper samples stroke/fill colour into the active brush; fill and outline controls exist. Full acceptance pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-07 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Lasso and marquee selection.
 - Status: **PARTIAL**
-- Implementation evidence: Lasso tool and lassoStrokeIndices exist; marquee selection not established.
+- Implementation evidence: Marquee selection added alongside lasso, selecting active-layer strokes intersecting a dragged rectangle. Browser acceptance pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-08 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Transform handles for selected objects: move, rotate, scale, skew.
 - Status: **PARTIAL**
-- Implementation evidence: Selection inspector exposes rotate and scale actions; full interactive transform handles and skew not established.
+- Implementation evidence: Selection now supports skew and alignment actions as well as rotation and scale; interactive transform handles remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-09 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Point/subselection editor with Bezier handles, node add/delete, weld and curve smoothing.
 - Status: **PARTIAL**
-- Implementation evidence: Point editing, Bezier handles, smooth and clear controls exist. Full node add/delete/weld UI acceptance not established.
+- Implementation evidence: Numeric node coordinates, node deletion and endpoint joining added alongside Bézier handles and smoothing. Full weld acceptance pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-10 — P1 — Bring drawing up to a credible animation-studio baseline
@@ -577,7 +577,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P4-09 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Export current frame, work area or full scene; include/exclude audio and transparent background.
 - Status: **PARTIAL**
-- Implementation evidence: PNG transparency, video audio handling and timeline work area exist; full export-range and audio inclusion controls need review.
+- Implementation evidence: Export range selector supports full scene or work area for frame sequence, animated image, sprite sheet and video exports; video audio inclusion toggle added. Browser acceptance pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-10 — P4 — Scene, camera, compositing, export and polish
@@ -676,3 +676,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 - P0-28, P1-03, P1-11, P1-12, P1-13: implementation added; browser and device acceptance outstanding. Commits 5d1c450, d2d80da, ad10435.
 - CI #645 failed because the new WebP test imported TypeScript directly. Fixed test loading in e49652f; CI #646 passed. Latest brush CI #648 queued.
 - Recount: 95 total, 67 partial, 28 implemented/unverified, 0 not implemented, 0 verified. These five are implementation candidates, not verified closures.
+
+## Drawing and export follow-up
+- Added marquee selection, segment erasing, numeric node editing/deletion, endpoint joining, skew and alignment, vector eyedropper, brush spacing/tip/texture, and work-area export/audio controls.
+- Commits c639eaf, 3a79ef7, b7a15f1, 61a63c2, 222a435, 1dbbedc. CI #647 and #649 failed on unused imports; removed in 1cc8f59. CI #650 pending at time of writing. Browser acceptance and latest-head CI remain outstanding.
+- No status promotion for this batch: these are implementation advances, not 20 verified closures. Recount: 67 partial, 28 implemented/unverified, 0 verified, 0 not implemented; 95 total.
