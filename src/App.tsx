@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2 } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { animationDocumentToScene, sceneToAnimationDocument } from './animationDocument';
-import { isPointInPolygon, pressureWidth, shapePoints, smoothStroke } from './drawing';
+import { hitTestStroke, isPointInPolygon, pressureWidth, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -62,6 +62,7 @@ export default function App() {
   const [boneDraftStart, setBoneDraftStart] = useState<Vec2 | null>(null);
   const [boneDraftEnd, setBoneDraftEnd] = useState<Vec2 | null>(null);
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
+  const [selectedStrokeIndices,setSelectedStrokeIndices]=useState<number[]>([]);
   const [customRigBinding, setCustomRigBinding] = useState(false);
   const [zoom, setZoom] = useState(100);
   const [showCharacter, setShowCharacter] = useState(true);
@@ -96,6 +97,7 @@ export default function App() {
   const pinchRef = useRef<{distance:number;zoom:number;center:Vec2;pan:Vec2}|null>(null);
   const meshDragRef = useRef<number | null>(null);
   const customBoneDragRef = useRef<{id:string;part:'start'|'end';offset:Vec2}|null>(null);
+  const strokeDragRef=useRef<{start:Vec2;indices:number[];original:SceneChunk['drawings']}|null>(null);
   const selectedCustomBone = rig.bones.find(bone => bone.id === selectedBoneId && bone.start && bone.end);
 
   const applyEasing = (value:number, easing:MotionKeyframe['easing']) => easing==='ease-in'?value*value:easing==='ease-out'?1-(1-value)*(1-value):easing==='ease-in-out'?(value<0.5?4*value*value*value:1-Math.pow(-2*value+2,3)/2):value;
@@ -508,6 +510,7 @@ export default function App() {
     if((activeTool==='hand' || spacePanRef.current) && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
     if(customBoneDragRef.current){const point=canvasPoint(event);const drag=customBoneDragRef.current;if(point)setRig(current=>({...current,bones:current.bones.map(bone=>{if(bone.id!==drag.id||!bone.start||!bone.end)return bone;const next={x:clamp(point.x-drag.offset.x,0.01,0.99),y:clamp(point.y-drag.offset.y,0.01,0.99)};if(drag.part==='start'){const dx=next.x-bone.start.x,dy=next.y-bone.start.y;return {...bone,start:next,end:{x:clamp(bone.end.x+dx,0.01,0.99),y:clamp(bone.end.y+dy,0.01,0.99)}};}const length=Math.hypot(next.x-bone.start.x,next.y-bone.start.y);return {...bone,end:next,length:Math.max(0.02,Math.min(0.8,length))};})}));return;}
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
+    if(strokeDragRef.current){const point=canvasPoint(event);const drag=strokeDragRef.current;if(point){const delta={x:point.x-drag.start.x,y:point.y-drag.start.y};setStrokes(drag.original.map((stroke,index)=>drag.indices.includes(index)?{...stroke,points:translateStroke(stroke.points,delta)}:stroke));}return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
@@ -556,10 +559,17 @@ export default function App() {
       }
     }
     if(point){
-      const root=rig.root,target=rig.target,w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
-      const distance=(p:Vec2)=>Math.hypot((p.x-point.x)*w,(p.y-point.y)*h);
-      dragModeRef.current=distance(root)<distance(target)&&distance(root)<28?'root':'target';
-      dragRef.current=true;updateTarget(event);
+      const canvas=event.currentTarget,w=canvas.clientWidth,h=canvas.clientHeight;
+      const tolerance=10/Math.max(1,Math.min(w,h)*(zoom/100));
+      const hitIndex=[...strokes.keys()].reverse().find(index=>strokes[index].layerId===activeLayerId&&hitTestStroke(point,strokes[index].points,tolerance));
+      if(hitIndex!==undefined){
+        const nextSelection=event.shiftKey?(selectedStrokeIndices.includes(hitIndex)?selectedStrokeIndices.filter(index=>index!==hitIndex):[...selectedStrokeIndices,hitIndex]):selectedStrokeIndices.includes(hitIndex)?selectedStrokeIndices:[hitIndex];
+        setSelectedStrokeIndices(nextSelection);
+        if(nextSelection.includes(hitIndex))strokeDragRef.current={start:point,indices:nextSelection,original:strokes.map(stroke=>({...stroke,points:stroke.points.map(p=>({...p}))}))};
+        return;
+      }
+      if(!event.shiftKey)setSelectedStrokeIndices([]);
+      return;
     }
   };
 
@@ -593,7 +603,9 @@ export default function App() {
 
   const addLayer = () => { const id='layer-'+crypto.randomUUID(); setLayers(items=>[...items,{id,name:'Layer '+(items.length+1),visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId(id); };
   const updateLayer = (id:string, patch:Partial<SceneLayer>) => setLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer));
-  const removeLayer = (id:string) => { if(layers.length<2)return; const fallback=layers.find(layer=>layer.id!==id)!; setLayers(items=>items.filter(layer=>layer.id!==id)); setStrokes(items=>items.filter(stroke=>stroke.layerId!==id)); if(activeLayerId===id)setActiveLayerId(fallback.id); };
+  const removeLayer = (id:string) => { if(layers.length<2)return; const fallback=layers.find(layer=>layer.id!==id)!; setLayers(items=>items.filter(layer=>layer.id!==id)); setStrokes(items=>items.filter(stroke=>stroke.layerId!==id)); if(activeLayerId===id)setActiveLayerId(fallback.id); setSelectedStrokeIndices([]); };
+  const duplicateActiveLayer=()=>{const source=layers.find(layer=>layer.id===activeLayerId);if(!source)return;const id='layer-'+crypto.randomUUID();setLayers(items=>{const index=items.findIndex(layer=>layer.id===activeLayerId);const copy={...source,id,name:source.name+' copy',locked:false};const next=[...items];next.splice(index+1,0,copy);return next;});setStrokes(items=>[...items.filter(stroke=>stroke.layerId===activeLayerId).map(stroke=>({...stroke,layerId:id,points:stroke.points.map(point=>({...point}))})),...items]);setActiveLayerId(id);};
+  const moveLayer=(id:string,direction:-1|1)=>setLayers(items=>{const index=items.findIndex(layer=>layer.id===id),next=index+direction;if(index<0||next<0||next>=items.length)return items;const copy=[...items];[copy[index],copy[next]]=[copy[next],copy[index]];return copy;});
   const setSwapOption = (group:string, option:string) => { setLayers(items=>items.map(layer=>layer.swapGroup===group?{...layer,visible:layer.swapOption===option}:layer)); };
   const undoDrawing = () => { if(!strokeUndo.length)return; setStrokes(strokeUndo[strokeUndo.length-1]); setStrokeUndo(items=>items.slice(0,-1)); setStrokeRedo(items=>[...items,strokes]); };
   const redoDrawing = () => { if(!strokeRedo.length)return; setStrokes(strokeRedo[strokeRedo.length-1]); setStrokeRedo(items=>items.slice(0,-1)); setStrokeUndo(items=>[...items,strokes]); };
@@ -836,7 +848,7 @@ export default function App() {
               onPointerMove={updateTarget}
               onPointerUp={event=>{
                 pointersRef.current.delete(event.pointerId);if(pointersRef.current.size<2)pinchRef.current=null;
-                dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;
+                dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;strokeDragRef.current=null;
                 if(customBoneDragRef.current){customBoneDragRef.current=null;return;}
                 if(activeTool==='bone'){
                   if(boneDraftStart&&boneDraftEnd){
@@ -881,9 +893,9 @@ export default function App() {
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>{rig.bones.length} BONES</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>IK ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>IK CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left arm</span><small>FK CHAIN</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left / right legs</span><small>FK CHAINS</small></div>{rig.bones.filter(bone=>bone.start&&bone.end).map(bone=><div className="bone-row" key={bone.id}><button className="layer-select" onClick={()=>setSelectedBoneId(bone.id)}>{bone.name}</button><small>{bone.parentId?'CHILD':'ROOT'}</small><button className="small-action" onClick={()=>setRig(current=>({...current,bones:current.bones.filter(item=>item.id!==bone.id).map(item=>item.parentId===bone.id?{...item,parentId:null}:item)}))}>×</button></div>)}<button className="small-action" onClick={()=>{setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);}}>＋ Add custom bone</button></div>
           <div className="inspector-section"><div className="section-title">ARTWORK BINDING <span>{customRigBinding?'BOUND':'UNBOUND'}</span></div><p className="panel-note">Automatically weight drawing strokes to the nearest four custom bones. You can pose the skeleton to deform your artwork.</p><button className="small-action" disabled={!rig.bones.some(bone=>bone.start&&bone.end)} onClick={()=>setCustomRigBinding(true)}>Bind drawings to custom rig</button>{customRigBinding&&<button className="small-action" onClick={()=>setCustomRigBinding(false)}>Unbind drawings</button>}</div>
           {selectedCustomBone&&<div className="inspector-section custom-bone-editor"><div className="section-title">SELECTED BONE <span>EDIT</span></div><label className="pivot-control">Name <input aria-label="Custom bone name" value={selectedCustomBone.name} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,name:event.target.value}:bone)}))}/></label><label className="pivot-control">Rotation · {Math.round(selectedCustomBone.angle*180/Math.PI)}° <input className="bone-slider" aria-label="Custom bone rotation" type="range" min="-3.14159" max="3.14159" step="0.02" value={selectedCustomBone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,angle:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Length <input className="bone-slider" aria-label="Custom bone length" type="range" min="0.02" max="0.8" step="0.005" value={selectedCustomBone.length} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,length:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Parent <select aria-label="Custom bone parent" value={selectedCustomBone.parentId??''} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,parentId:event.target.value||null}:bone)}))}><option value="">Root bone</option>{rig.bones.filter(bone=>bone.start&&bone.end&&bone.id!==selectedCustomBone.id&&!isCustomDescendant(rig.bones,bone.id,selectedCustomBone.id)).map(bone=><option key={bone.id} value={bone.id}>{bone.name}</option>)}</select></label></div>}
-          <div className="inspector-section layer-stack"><div className="section-title">LAYER STACK <button className="small-action" onClick={addLayer}>＋ Add</button></div>
+          <div className="inspector-section layer-stack"><div className="section-title">LAYER STACK <span><button className="small-action" onClick={addLayer}>＋ Add</button><button className="small-action" onClick={duplicateActiveLayer} title="Duplicate active layer">Copy</button></span></div>
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
-              <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" aria-label={layer.locked?'Unlock layer':'Lock layer'} title={layer.locked?'Unlock layer':'Lock layer'} onClick={()=>updateLayer(layer.id,{locked:!layer.locked})}>{layer.locked?<Lock size={13}/>:<Unlock size={13}/>}</button><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
+              <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" title="Move layer up" aria-label="Move layer up" onClick={()=>moveLayer(layer.id,1)}>↑</button><button className="small-action" title="Move layer down" aria-label="Move layer down" onClick={()=>moveLayer(layer.id,-1)}>↓</button><button className="small-action" aria-label={layer.locked?'Unlock layer':'Lock layer'} title={layer.locked?'Unlock layer':'Lock layer'} onClick={()=>updateLayer(layer.id,{locked:!layer.locked})}>{layer.locked?<Lock size={13}/>:<Unlock size={13}/>}</button><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
               <div className="layer-edit"><input aria-label="Layer name" value={layer.name} onChange={event=>updateLayer(layer.id,{name:event.target.value})}/><label>Opacity <input aria-label={layer.name+' opacity'} type="range" min="0" max="1" step="0.05" value={layer.opacity} onChange={event=>updateLayer(layer.id,{opacity:Number(event.target.value)})}/></label><label>Blend <select aria-label={layer.name+' blend mode'} value={layer.blendMode??'normal'} onChange={event=>updateLayer(layer.id,{blendMode:event.target.value as NonNullable<SceneLayer['blendMode']>})}><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="add">Add</option><option value="overlay">Overlay</option></select></label></div>
               <div className="layer-edit swap-edit"><input aria-label={layer.name+' swap group'} placeholder="Swap group (optional)" value={layer.swapGroup??''} onChange={event=>updateLayer(layer.id,{swapGroup:event.target.value||undefined})}/><input aria-label={layer.name+' swap option'} placeholder="Option name" value={layer.swapOption??''} onChange={event=>updateLayer(layer.id,{swapOption:event.target.value||undefined})}/></div>
             </div>)}
