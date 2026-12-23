@@ -369,7 +369,6 @@ try {
   await cameraStage.scrollIntoViewIfNeeded();
   await page.waitForTimeout(500);
   const cb=await cameraStage.boundingBox();assert.ok(cb);
-  console.log('Camera stage bounds',cb,await cameraStage.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width*.4,r.y+r.height*.4)?.outerHTML.slice(0,150);}));
   await page.mouse.move(cb.x+cb.width*.4,cb.y+cb.height*.4);
   await page.mouse.down();await page.mouse.move(cb.x+cb.width*.6,cb.y+cb.height*.6,{steps:8});await page.mouse.up();
   await page.getByRole('tab',{name:'Document',exact:true}).click();
@@ -389,17 +388,19 @@ try {
     }
     return {left,right,top,bottom,width:c.width,height:c.height};
   },base64);
-  console.log('Camera defaults',await page.getByLabel('Camera Centre X',{exact:true}).inputValue(),await page.getByLabel('Camera Centre Y',{exact:true}).inputValue(),await page.getByLabel('Camera Zoom',{exact:true}).inputValue());
-  const backupPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Backup project',exact:true}).click();
-  const backup=JSON.parse(await readFile(await (await backupPromise).path(),'utf8'));console.log('Camera backup',JSON.stringify({drawings:backup.scene?.drawings,meshPoints:backup.scene?.meshPoints,cameraKeys:backup.scene?.cameraKeys,document:backup.document?.layers?.map(l=>({exposures:l.exposures,cels:l.cels}))}).slice(0,1800));
   const before=await artworkBounds(await downloadFrame());assert.ok(before.right>before.left);
   await page.getByLabel('Camera Zoom',{exact:true}).fill('1.5');
   const after=await artworkBounds(await downloadFrame());
-  console.log('Camera export bounds',before,after,'zoom',await page.getByLabel('Camera Zoom',{exact:true}).inputValue());
+  assert.ok(Math.abs((before.left+before.right)/2-before.width/2)<before.width*.03,'default camera must centre artwork');
   assert.ok(after.right-after.left>(before.right-before.left)*1.3,'camera zoom must affect exported art');
   await page.getByLabel('Camera Centre X',{exact:true}).fill('0.55');
   const shifted=await artworkBounds(await downloadFrame());
   assert.ok(shifted.left<after.left,'camera pan must affect exported art');
-  console.log('P4-01: camera zoom and pan affect actual PNG output');
+  await page.getByLabel('Camera Centre X',{exact:true}).fill('0.5');
+  await page.getByLabel('Camera Zoom',{exact:true}).fill('1');
+  await page.getByLabel('Camera Rotation °',{exact:true}).fill('90');
+  const rotated=await artworkBounds(await downloadFrame());
+  assert.ok(Math.abs((rotated.right-rotated.left)-(before.bottom-before.top))<15,'camera rotation must rotate exported artwork');
+  console.log('P4-01/P0-14: centred artwork and camera zoom, pan and rotation in actual PNG output');
 
 } finally { await browser.close(); }
