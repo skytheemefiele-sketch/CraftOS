@@ -73,8 +73,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P0-09 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Test direct /motion/... links with no preset, with each named preset, and with an existing saved scene. A no-preset route must produce blank.
 - Status: **IMPLEMENTED / UNVERIFIED**
-- Implementation evidence: src/App.tsx loads an existing saved scene before applying preset fallback; no-preset scene-* IDs default to blank, and hero/chibi/tall/blank query presets are handled. Source-level route regression tests added; direct browser URL acceptance pending.
-- Regression/acceptance evidence: source integration tests added; CI #579 passed. Browser interaction/route acceptance remains pending.
+- Implementation evidence: src/App.tsx loads an existing saved scene before applying preset fallback; all unsaved routes default to blank regardless of ID; hero/chibi/tall must be explicitly requested. Source-level route regression tests added; direct browser URL acceptance pending.
+- Regression/acceptance evidence: source integration tests added; CI #579 passed. Direct-route browser tests for blank and named presets added; new CI and saved-scene route acceptance remain pending.
 
 ### P0-10 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Replace the ambiguous Select tool with explicit Object Select, Point Edit, Rig Select and Pose/Manipulate tools.
@@ -127,7 +127,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P0-18 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Inspector must follow active tool and selection. It must not display rig settings by default when Draw or another tool is active.
 - Status: **PARTIAL**
-- Implementation evidence: Blank rigs hide rig-only panels and show document properties. Full contextual switching for every active tool and selection is not established.
+- Implementation evidence: Blank rigs hide rig-only panels and show document properties. Rig hierarchy and rig editing panels now appear only for rig-related tools; full contextual switching for every active tool and selection remains unverified.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-19 — P0 — Fix the product's basic workspace model before adding more features
