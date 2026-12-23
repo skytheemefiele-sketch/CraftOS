@@ -878,3 +878,13 @@ test('eraser settings are independent and erasing protects other layers',()=>{
   assert.match(appSource,/radius=Math\.max\(1,eraserSize\/2\)/);
   assert.match(appSource,/layer\.id!==activeLayerId/);
 });
+
+test('mesh pin and corrective authoring are wired to the inspector',()=>{
+  assert.match(appSource,/editMeshVertex/);
+  assert.match(appSource,/Pin vertex/);
+  assert.match(appSource,/Corrective X/);
+  assert.match(appSource,/Layer and rig connection graph/);
+});
+test('GIF export is exposed',()=>{
+  assert.match(appSource,/onClick=\{exportGif\}/);
+});
