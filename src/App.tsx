@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
-import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
+import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveProject, saveScene } from './storage';
@@ -242,7 +242,9 @@ export default function App() {
       const iw=image.naturalWidth*fit,ih=image.naturalHeight*fit;
       ctx.save();ctx.globalAlpha=clamp(opacity,0,1);
       ctx.globalCompositeOperation=layer.blendMode==='multiply'?'multiply':layer.blendMode==='screen'?'screen':layer.blendMode==='add'?'lighter':layer.blendMode==='overlay'?'overlay':'source-over';
-      ctx.translate(transform.x*w,transform.y*h);ctx.rotate(transform.rotation*Math.PI/180);ctx.drawImage(image,-iw/2,-ih/2,iw,ih);ctx.restore();
+      const camera=cameraAt(currentFrame),parallax=layer.parallax??1;
+      const shiftX=(cameraPreview||exporting)?(camera.x-0.5)*(1-parallax):0,shiftY=(cameraPreview||exporting)?(camera.y-0.5)*(1-parallax):0;
+      ctx.translate((transform.x+shiftX)*w,(transform.y+shiftY)*h);ctx.rotate(transform.rotation*Math.PI/180);ctx.drawImage(image,-iw/2,-ih/2,iw,ih);ctx.restore();
     }
     if (showGrid && !exporting && !cameraPreview) {
       ctx.strokeStyle = 'rgba(151, 169, 194, .075)';
@@ -1197,6 +1199,28 @@ export default function App() {
     }
     setRig(current => ({...current,target:sampleTarget(nextFrame),root:sampleRoot(nextFrame),bones:current.bones.map(bone=>({...bone,angle:animationDocument?.poseKeyframes.find(key=>key.frame===nextFrame)?.poses.find(pose=>pose.boneId===bone.id)?.angle??sampleBoneAngle(nextFrame,bone.id)}))}));
   };
+  const rippleTimeline=(insert:boolean)=>{
+    const doc=animationDocument;if(!doc)return;
+    const layer=doc.layers.find(item=>item.id===activeLayerId);
+    if(!layer||layer.locked||layer.type==='group')return;
+    try{
+      let next=layer;
+      if(insert){
+        next=shiftExposures(layer,currentFrame,1);
+        next={...next,exposures:next.exposures.map(e=>e.frame<currentFrame&&e.frame+e.hold>currentFrame?{...e,hold:e.hold+1}:e)};
+      }else{
+        next={...layer,exposures:layer.exposures.filter(e=>e.frame!==currentFrame).map(e=>e.frame<currentFrame&&e.frame+e.hold>currentFrame?{...e,hold:Math.max(1,e.hold-1)}:e)};
+        next=shiftExposures(next,currentFrame+1,-1);
+      }
+      const duration=Math.max(1,doc.durationFrames+(insert?1:-1));
+      next={...next,exposures:next.exposures.filter(e=>e.frame<duration).map(e=>({...e,hold:Math.min(e.hold,duration-e.frame)}))};
+      const updated={...doc,durationFrames:duration,layers:doc.layers.map(item=>item.id===layer.id?next:item),loop:{...doc.loop,start:Math.min(doc.loop.start,duration-1),end:Math.min(duration-1,Math.max(0,doc.loop.end+(insert?1:-1)))}};
+      setAnimationDocument(updated);
+      const exposure=exposureAtFrame(next,Math.min(currentFrame,duration-1)),cel=next.cels.find(c=>c.id===exposure?.sourceCelId);
+      setStrokes(items=>[...items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id),...(cel?.strokes??[]).map(stroke=>({points:stroke.points,color:stroke.color,width:stroke.width,fillColor:stroke.fillColor,layerId:layer.id}))]);
+      if(currentFrame>=duration)setCurrentFrame(duration-1);
+    }catch(error){setCloudError(error instanceof Error?error.message:'Frame edit failed');}
+  };
   const createTimelineCel=()=>{
     if(!animationDocument)return;
     const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer||layer.type==='group')return;
@@ -1361,6 +1385,7 @@ export default function App() {
               <div className="timeline-actions">
                 <button className="play-button" onClick={togglePlayback} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button>
                 <span>F{String(currentFrame).padStart(3,"0")}</span>
+                <button className="small-action" onClick={()=>rippleTimeline(true)} disabled={!animationDocument}>Insert frame</button><button className="small-action" onClick={()=>rippleTimeline(false)} disabled={!animationDocument||animationDocument.durationFrames<=1}>Delete frame</button>
                 <button className="small-action" onClick={createTimelineCel} disabled={!animationDocument}>+ Blank cel</button>
                 <button className="small-action" onClick={duplicateTimelineCel} disabled={!animationDocument||!animationDocument.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Duplicate cel</button>
                 <button className="small-action" onClick={removeTimelineExposure} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Clear exposure</button>
@@ -1400,6 +1425,7 @@ export default function App() {
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
               <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" title="Move layer up" aria-label="Move layer up" onClick={()=>moveLayer(layer.id,-1)}>↑</button><button className="small-action" title="Move layer down" aria-label="Move layer down" onClick={()=>moveLayer(layer.id,1)}>↓</button><button className="small-action" aria-label={layer.locked?'Unlock layer':'Lock layer'} title={layer.locked?'Unlock layer':'Lock layer'} onClick={()=>updateLayer(layer.id,{locked:!layer.locked})}>{layer.locked?<Lock size={13}/>:<Unlock size={13}/>}</button><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
               <div className="layer-edit"><input aria-label="Layer name" value={layer.name} onChange={event=>updateLayer(layer.id,{name:event.target.value})}/><label>Opacity <input aria-label={layer.name+' opacity'} type="range" min="0" max="1" step="0.05" value={layer.opacity} onChange={event=>updateLayer(layer.id,{opacity:Number(event.target.value)})}/></label><label>Blend <select aria-label={layer.name+' blend mode'} value={layer.blendMode??'normal'} onChange={event=>updateLayer(layer.id,{blendMode:event.target.value as NonNullable<SceneLayer['blendMode']>})}><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="add">Add</option><option value="overlay">Overlay</option></select></label></div>
+              {layer.imageDataUrl&&<div className="layer-edit"><label>Parallax <input aria-label={layer.name+' parallax'} type="number" min="0" max="2" step="0.1" value={layer.parallax??1} onChange={event=>updateLayer(layer.id,{parallax:Math.max(0,Math.min(2,Number(event.target.value)))})}/></label></div>}
               {layer.imageDataUrl&&<div className="layer-edit">{(['x','y','scale','rotation'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' image '+field} type="number" step={field==='rotation'?1:0.05} value={(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0})[field]} onChange={event=>updateLayer(layer.id,{imageTransform:{...(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0}),[field]:Number(event.target.value)}})}/></label>)}</div>}
               <div className="layer-edit swap-edit"><input aria-label={layer.name+' swap group'} placeholder="Swap group (optional)" value={layer.swapGroup??''} onChange={event=>updateLayer(layer.id,{swapGroup:event.target.value||undefined})}/><input aria-label={layer.name+' swap option'} placeholder="Option name" value={layer.swapOption??''} onChange={event=>updateLayer(layer.id,{swapOption:event.target.value||undefined})}/><select aria-label={layer.name+' parent group'} value={animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??''} onChange={event=>setLayerGroup(layer.id,event.target.value||null)}><option value="">Root</option>{animationDocument?.layers.filter(item=>item.type==='group').map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></div>
             </div>)}
