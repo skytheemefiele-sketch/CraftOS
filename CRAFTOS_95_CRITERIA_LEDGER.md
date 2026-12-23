@@ -360,9 +360,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-01 — P2 — Artwork binding and deformation
 - Requirement: Bind selected drawing layers to selected skeleton; never require preset character data.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: bindActiveLayerMesh selects the active layer and uses document bones or custom rig bones, not just a preset character. Multi-layer binding and browser acceptance are not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-02 — P2 — Artwork binding and deformation
 - Requirement: Explicit bind-pose capture and reset/rebind workflow.
@@ -378,45 +378,45 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-04 — P2 — Artwork binding and deformation
 - Requirement: Generate mesh from artwork bounds/contours, not a fixed 3×3 grid only.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: bindActiveLayerMesh currently constructs a fixed 3×3 mesh with six triangles; artwork-contour generation is not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-05 — P2 — Artwork binding and deformation
 - Requirement: Vertex, edge and triangle editing; subdivision; topology validation.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: refineActiveMesh invokes refineArtworkMesh and the UI exposes Refine mesh; full edge/face editing and topology validation acceptance remain outstanding.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-06 — P2 — Artwork binding and deformation
 - Requirement: Automatic weights as a starting point, not a final opaque result.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: createBoundArtworkMesh and bindVertexToNearestBones provide automatic initial weights; the UI exposes binding and subsequent painting. Browser workflow acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-07 — P2 — Artwork binding and deformation
 - Requirement: Weight painting: add, subtract, smooth, normalize, mirror, lock and inspect.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Weight painting supports add/subtract and normalization via paintArtworkMeshVertex and paintVertexInfluence; mirrorVertexInfluences exists. Smooth, lock and complete interactive workflow not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-08 — P2 — Artwork binding and deformation
 - Requirement: Show selected vertex's influence list and per-bone percentages.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Selected mesh vertex is tracked and displayed, and bone selection/weight amount are exposed. Per-influence percentage list not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-09 — P2 — Artwork binding and deformation
 - Requirement: Configurable influence count; normalized weights must sum to 1.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: normalizeInfluences accepts a maxInfluences parameter, default four; user-facing configurable influence count and full normalization acceptance not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-10 — P2 — Artwork binding and deformation
 - Requirement: Linear blend skinning baseline; investigate dual-quaternion/corrective shapes for volume preservation.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Linear blend skinning exists in skinning.ts and animationDocument.ts; corrective/dual-quaternion volume-preservation investigation not recorded here.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-11 — P2 — Artwork binding and deformation
 - Requirement: Pins/handles, joint falloff and local mesh constraints.
@@ -439,8 +439,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P2-14 — P2 — Artwork binding and deformation
 - Requirement: Raster/image-layer binding and deformation.
 - Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Implementation evidence: Image layers and mesh binding code exist, but raster deformation end-to-end has not been established by this source review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-15 — P2 — Artwork binding and deformation
 - Requirement: Unbind without losing original art; validate references and topology before save/export.
@@ -635,3 +635,6 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Reconciled P0-11–15, P0-17–18, P0-27, P1-01, P1-16 and P1-28 against the current App.tsx, viewport.ts and rig.ts. These are provisional classifications, not verified closures.
 - Corrected P0-26: the blank-document inspector is not evidence of timeline-specific properties.
 - CI #589 failed typecheck on the image-transform inspector; corrected nested object closure in commit 3d583bb39d331556395f49426de1364c9caca768. CI #591 was queued/in progress at time of review; no pass claimed.
+
+## Binding source review
+- P2-01, P2-04–10 and P2-14 reviewed against App.tsx, animationDocument.ts and skinning.ts. These classifications do not close acceptance.
