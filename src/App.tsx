@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, paintArtworkMeshVertex, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
-import { hitTestStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
+import { hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -705,7 +705,11 @@ export default function App() {
       if(!point)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const candidates=strokes.flatMap((stroke,strokeIndex)=>(stroke.layerId??layers[0]?.id)!==activeLayerId?[]:stroke.points.map((item,pointIndex)=>({strokeIndex,pointIndex,distance:Math.hypot((item.x-point.x)*w,(item.y-point.y)*h)})));
       candidates.sort((left,right)=>left.distance-right.distance);const nearest=candidates[0];
-      if(nearest&&nearest.distance<18){setSelectedNode({strokeIndex:nearest.strokeIndex,pointIndex:nearest.pointIndex});setSelectedStrokeIndices([nearest.strokeIndex]);nodeDragRef.current={strokeIndex:nearest.strokeIndex,pointIndex:nearest.pointIndex};}else setSelectedNode(null);return;
+      if(nearest&&nearest.distance<18){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setSelectedNode({strokeIndex:nearest.strokeIndex,pointIndex:nearest.pointIndex});setSelectedStrokeIndices([nearest.strokeIndex]);nodeDragRef.current={strokeIndex:nearest.strokeIndex,pointIndex:nearest.pointIndex};}
+      else{
+        const segments=strokes.map((stroke,strokeIndex)=>({stroke,strokeIndex,result:(stroke.layerId??layers[0]?.id)===activeLayerId?insertPointOnStroke(stroke.points,point,12/Math.max(1,Math.min(w,h)*(zoom/100))):null})).filter(item=>item.result).sort((left,right)=>Math.hypot(left.result!.points[left.result!.index].x-point.x,left.result!.points[left.result!.index].y-point.y)-Math.hypot(right.result!.points[right.result!.index].x-point.x,right.result!.points[right.result!.index].y-point.y));
+        const inserted=segments[0];if(inserted?.result){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>items.map((stroke,index)=>index===inserted.strokeIndex?{...stroke,points:inserted.result!.points}:stroke));setSelectedNode({strokeIndex:inserted.strokeIndex,pointIndex:inserted.result.index});setSelectedStrokeIndices([inserted.strokeIndex]);nodeDragRef.current={strokeIndex:inserted.strokeIndex,pointIndex:inserted.result.index};}else setSelectedNode(null);
+      }return;
     }
     if(activeTool==='cut'){
       if(!point)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight,tolerance=12/Math.max(1,Math.min(w,h)*(zoom/100));
