@@ -74,16 +74,20 @@ export function duplicateRigBranch(bones:Bone[], rootId:string, id:()=>string):B
 export function moveRigJoint(bones:Bone[],id:string,joint:'start'|'end',point:{x:number;y:number}):Bone[]{
  const root=bones.find(b=>b.id===id);
  if(!root?.start||!root.end||root.locked)return bones;
- const next=bones.map(b=>{
-  if(b.id!==id||!b.start||!b.end)return b;
-  const start=joint==='start'?{...point}:b.start,end=joint==='end'?{...point}:b.end;
-  return {...b,start,end,length:Math.max(.001,Math.hypot(end.x-start.x,end.y-start.y))};
- });
  const old=root[joint]!;
  const dx=point.x-old.x,dy=point.y-old.y;
- return next.map(b=>{
-  if(b.parentId!==id||(b.parentJoint??'end')!==joint||!b.start||!b.end)return b;
-  return {...b,start:{...point},end:{x:b.end.x+dx,y:b.end.y+dy}};
+ // Translate attached subtrees, including grandchildren, exactly once.
+ const moving=new Set<string>();
+ for(const b of bones)if(b.parentId===id&&(b.parentJoint??'end')===joint&&b.start&&b.end)moving.add(b.id);
+ let changed=true;
+ while(changed){changed=false;for(const b of bones)if(b.parentId&&moving.has(b.parentId)&&!moving.has(b.id)){moving.add(b.id);changed=true;}}
+ return bones.map(b=>{
+  if(b.id===id&&b.start&&b.end){
+   const start=joint==='start'?{...point}:b.start,end=joint==='end'?{...point}:b.end;
+   return {...b,start,end,length:Math.max(.001,Math.hypot(end.x-start.x,end.y-start.y))};
+  }
+  if(moving.has(b.id)&&b.start&&b.end)return {...b,start:{x:b.start.x+dx,y:b.start.y+dy},end:{x:b.end.x+dx,y:b.end.y+dy}};
+  return b;
  });
 }
 
