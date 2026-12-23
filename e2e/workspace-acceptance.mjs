@@ -284,13 +284,14 @@ try {
   await page.mouse.click(boneBox.x+boneBox.width*.35,boneBox.y+boneBox.height*.4);
   await page.getByLabel('Custom bone name',{exact:true}).waitFor();
   console.log('P0-11: shaft and joint selection on a custom bone');
+  const originalBoneName=await page.getByLabel('Custom bone name',{exact:true}).inputValue();
   await page.getByLabel('Bone colour',{exact:true}).fill('#33aa77');
   await page.getByRole('button',{name:'Duplicate branch',exact:true}).click();
   await page.getByLabel('Custom bone name',{exact:true}).waitFor();
   assert.match(await page.getByLabel('Custom bone name',{exact:true}).inputValue(),/copy/);
   await page.getByLabel('Bone delete policy',{exact:true}).selectOption('detach');
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
-  await page.getByRole('button',{name:/^Bone 1$/,exact:true}).first().click();
+  await page.getByRole('button',{name:originalBoneName,exact:true}).first().click();
   assert.equal(await page.getByLabel('Bone colour',{exact:true}).inputValue(),'#33aa77');
   console.log('P1-23/24: bone colour, branch duplication and safe deletion');
   await page.getByLabel('Library asset name',{exact:true}).fill('Acceptance rig');
