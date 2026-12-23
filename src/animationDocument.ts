@@ -510,7 +510,7 @@ export function reparentLayer(layers:AnimationLayer[],layerId:string,parentId:st
 }
 export function reorderLayer(layers:AnimationLayer[],layerId:string,direction:'up'|'down'):AnimationLayer[] {
   const index=layers.findIndex(item=>item.id===layerId);if(index<0)return layers;
-  const next=index+(direction==='up'?1:-1);if(next<0||next>=layers.length)return layers;
+  const next=index+(direction==='up'?-1:1);if(next<0||next>=layers.length)return layers;
   const result=[...layers];[result[index],result[next]]=[result[next],result[index]];return result;
 }
 export function duplicateLayer(layers:AnimationLayer[],layerId:string,newId:string):AnimationLayer[] {
