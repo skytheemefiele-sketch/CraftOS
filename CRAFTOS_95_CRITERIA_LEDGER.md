@@ -243,9 +243,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-06 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Fill/bucket, colour picker/eyedropper, stroke/outline controls.
-- Status: **PARTIAL**
-- Implementation evidence: Vector eyedropper samples stroke/fill colour into the active brush; fill and outline controls exist. Full acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Vector eyedropper samples stroke/fill colour into the active brush; fill and outline controls exist. Fill and sampling integrated with brush controls.
+- Regression/acceptance evidence: [CI run 51390526662](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51390526662) passed browser fill and project-backup persistence on a closed rectangle, plus eyedropper interaction. Stroke controls covered by existing brush tests.
 
 ### P1-07 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Lasso and marquee selection.
@@ -766,3 +766,6 @@ No criterion is marked complete by this file's creation. Record each status tran
 
 ## Selection transform acceptance
 - P0-22 verified against [CI run 51388447246](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51388447246) at 2a56942f55d85022d179dc736a32d91aae9a8730: numeric bounds and 5% snapped movement, plus existing transform controls.
+
+## Fill acceptance
+- P1-06 verified against [CI run 51390526662](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51390526662), including persisted fill on actual closed artwork. Browser test now recalculates canvas bounds after inspector changes.
