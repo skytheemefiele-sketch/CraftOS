@@ -754,7 +754,7 @@ test('polygon signed area identifies winding and degenerate paths',()=>{
 test('fit-to-rectangle scales and centres stroke while transforming handles',()=>{
   const fitted=advancedDrawing.fitStrokeToRect([{x:0,y:0,handleOut:{x:1,y:0}},{x:2,y:1}],{x:10,y:20,width:20,height:20});
   assert.deepEqual(fitted[0],{x:10,y:25,handleOut:{x:20,y:25}});
-  assert.deepEqual(fitted[1],{x:20,y:30});
+  assert.deepEqual(fitted[1],{x:30,y:35});
 });
 
 test('pressure curve validates gamma and applies a deterministic response',()=>{
