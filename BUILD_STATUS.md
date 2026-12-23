@@ -77,3 +77,9 @@ The authorised 16-stage build has started on branch `craftos/build-2026-12-23` (
 - No browser interaction, local/cloud save round-trip, export, or device acceptance has been performed for these changes.
 - The original uploaded research DOCX files were not retrievable through the Project Files lookup in this run. Their contents remain an outstanding source-review item; do not treat the repository summaries as a substitute.
 - The build's remaining milestones are still open. The gated final acceptance stage has not started.
+
+
+### Follow-on implementation — 23 Dec 2026
+- Blank documents now enter the drawing tool immediately, and the blank-stage render path draws both saved and in-progress strokes while the starter character remains hidden.
+- Added a vector stroke eraser tool. It removes any complete stroke touched by the eraser path and records the removal in the drawing undo history; it does not yet split a stroke into retained fragments.
+- The green CI run #327 (typecheck and production build) validated head `5c8323d7e7ea4617d8029096e499c27cdef6d0b4`. Later blank-render and eraser commits are newer than that validated head and still require their own CI run. Do not treat run #327 as validation of the latest code.
