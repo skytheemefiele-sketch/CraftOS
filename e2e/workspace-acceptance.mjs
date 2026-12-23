@@ -18,7 +18,11 @@ try {
   console.log('P0-02: blank stage has no rig hierarchy');
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'Drawing 1',exact:true}).first().waitFor();
-  console.log('P0-03: default editable drawing layer visible');
+  const layerName=page.getByRole('textbox',{name:'Layer name'}).first();
+  await layerName.fill('Drawing acceptance');
+  assert.equal(await layerName.inputValue(),'Drawing acceptance');
+  await layerName.fill('Drawing 1');
+  console.log('P0-03: default drawing layer is editable');
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   await page.getByRole('button',{name:'＋ Add a rig when needed'}).waitFor();
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
