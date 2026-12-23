@@ -64,6 +64,21 @@ try {
   await page.getByRole('button',{name:'Edit vector points',exact:true}).click();
   await page.getByRole('button',{name:'02 Pose',exact:true}).click();
   console.log('P0-10: distinct object, point, rig and pose tools');
+  // Direct links must never silently create a starter character.
+  for (const preset of [null,'blank','hero','chibi','tall']) {
+    const id='route-acceptance-'+(preset??'none');
+    await page.goto(base+'/motion/'+id+(preset?'?preset='+preset:''));
+    await page.locator('canvas.rig-canvas').waitFor();
+    await page.getByRole('tab',{name:'Document',exact:true}).click();
+    if (!preset || preset==='blank') {
+      await page.getByText('This is a blank artwork-first document.',{exact:false}).waitFor();
+      assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
+    } else {
+      await page.getByRole('tab',{name:'Object',exact:true}).click();
+      await page.getByRole('button',{name:'Drawing 1',exact:true}).waitFor({state:'hidden'});
+    }
+  }
+  console.log('P0-09: direct no-preset and named-preset routes');
   await page.goto(base+'/create');
   for (const name of ['Hero rig','Chibi rig','Tall rig']) {
     await page.getByRole('heading',{name,exact:true}).waitFor();
