@@ -1,4 +1,4 @@
-import type { Vec2, MotionEasing } from './rig';
+import type { Vec2, MotionEasing, SceneChunk } from './rig';
 
 /**
  * Craft Motion's editable animation document.
@@ -385,5 +385,70 @@ export function createAnimationDocument(name = 'Untitled animation', width = 192
       exposures: [{ id: 'exposure-1', frame: 0, sourceCelId: celId, hold: fps * 3 }]
     }],
     bones: [], poseKeyframes: [], activeFrame: 0, loop: { start: 0, end: fps * 3 - 1, enabled: true }
+  };
+}
+
+
+/**
+ * Convert the active legacy studio scene into the artwork-first v2 contract.
+ * This is deliberately a lossless-enough parallel representation: the v1
+ * scene remains authoritative for legacy-only channels while v2 stores the
+ * drawing cels, layer metadata, custom skeleton and pose channels.
+ */
+export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): AnimationDocument {
+  const durationFrames = Math.max(1, scene.durationFrames || 72);
+  const sourceLayers = scene.layers?.length ? scene.layers : [{ id: 'layer-ink', name: 'Ink', visible: true, opacity: 1 }];
+  const layers: AnimationLayer[] = sourceLayers.map(layer => {
+    const celId = `cel-${scene.id}-${layer.id}`;
+    return {
+      id: layer.id,
+      name: layer.name,
+      visible: layer.visible,
+      locked: layer.locked ?? false,
+      opacity: layer.opacity,
+      blendMode: layer.blendMode ?? 'normal',
+      type: 'vector',
+      parentId: null,
+      cels: [{
+        id: celId,
+        layerId: layer.id,
+        strokes: scene.drawings.filter(stroke => (stroke.layerId ?? sourceLayers[0].id) === layer.id).map((stroke, index) => ({
+          id: `stroke-${scene.id}-${layer.id}-${index}`,
+          points: stroke.points.map(point => ({ ...point })),
+          color: stroke.color,
+          width: stroke.width,
+          tool: 'brush' as const
+        })),
+        meshes: []
+      }],
+      exposures: [{ id: `exposure-${scene.id}-${layer.id}`, frame: 0, sourceCelId: celId, hold: durationFrames }]
+    };
+  });
+  const customBones = scene.rig.bones.filter(bone => bone.start && bone.end);
+  const bones: Bone2[] = customBones.map(bone => ({
+    id: bone.id, name: bone.name, parentId: bone.parentId,
+    bindStart: { ...bone.start! }, bindEnd: { ...bone.end! },
+    angle: bone.angle, pivot: { ...(bone.pivot ?? { x: 0, y: 0 }) },
+    visible: true, locked: false, length: bone.length
+  }));
+  const poseKeyframes: PoseKeyframe[] = scene.keyframes.map(key => ({
+    id: `pose-${scene.id}-${key.frame}`,
+    frame: Math.max(0, Math.min(durationFrames - 1, key.frame)),
+    poses: bones.map(bone => ({ boneId: bone.id, angle: key.boneAngles?.[bone.id] ?? bone.angle })),
+    easing: key.easing
+  }));
+  return {
+    schemaVersion: 2,
+    id: scene.id,
+    name: scene.name,
+    width: 1080,
+    height: 1920,
+    fps: scene.fps || 24,
+    durationFrames,
+    layers,
+    bones,
+    poseKeyframes,
+    activeFrame: Math.max(0, Math.min(durationFrames - 1, activeFrame)),
+    loop: { start: 0, end: durationFrames - 1, enabled: true }
   };
 }
