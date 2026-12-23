@@ -464,18 +464,7 @@ test('removing an exposure from inside its held range removes that exposure',()=
 test('smooth Bézier handles are symmetric and can be cleared',()=>{
   const points=[{x:0,y:0},{x:.5,y:.5},{x:1,y:0}];
   const smooth=advancedDrawing.setSmoothNodeHandles(points,1);
-  assert.deepEqual(smooth[1].handleIn,{x:1/3,y:.5});
-  assert.deepEqual(smooth[1].handleOut,{x:2/3,y:.5});
-  const cleared=advancedDrawing.clearNodeHandles(smooth,1);
-  assert.equal(cleared[1].handleIn,undefined);
-  assert.equal(cleared[1].handleOut,undefined);
-});
-
-
-test('smooth Bézier handles are symmetric and can be cleared',()=>{
-  const points=[{x:0,y:0},{x:.5,y:.5},{x:1,y:0}];
-  const smooth=advancedDrawing.setSmoothNodeHandles(points,1);
-  assert.deepEqual(smooth[1].handleIn,{x:1/3,y:.5});
+  assert.ok(Math.abs(smooth[1].handleIn.x-1/3)<1e-10); assert.equal(smooth[1].handleIn.y,.5);
   assert.deepEqual(smooth[1].handleOut,{x:2/3,y:.5});
   const cleared=advancedDrawing.clearNodeHandles(smooth,1);
   assert.equal(cleared[1].handleIn,undefined);
