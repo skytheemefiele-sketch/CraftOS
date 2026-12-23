@@ -568,3 +568,59 @@ export function setBonePoseAtFrame(document:AnimationDocument,boneId:string,fram
   const poseKeyframes=existing?document.poseKeyframes.map(key=>key.id!==existing.id?key:{...key,poses:[...key.poses.filter(pose=>pose.boneId!==boneId),{boneId,angle}]}):[...document.poseKeyframes,{id:cryptoSafeId(),frame,poses:[{boneId,angle}],easing:'linear' as MotionEasing}];
   return {...document,poseKeyframes:poseKeyframes.sort((a,b)=>a.frame-b.frame),activeFrame:frame};
 }
+
+
+/** Build a compatibility scene for one frame without flattening the document. */
+export function animationDocumentFrameToScene(document:AnimationDocument,template:SceneChunk,frame:number):SceneChunk {
+  assertValidAnimationDocument(document);
+  const safeFrame=Math.max(0,Math.min(document.durationFrames-1,Math.floor(frame)));
+  const layers:SceneLayer[]=document.layers.filter(layer=>layer.type!=='group').map(layer=>({
+    id:layer.id,name:layer.name,visible:layer.visible,locked:layer.locked,opacity:layer.opacity,blendMode:layer.blendMode
+  }));
+  const drawings=document.layers.flatMap(layer=>{
+    const exposure=exposureAtFrame(layer,safeFrame);
+    const cel=exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):undefined;
+    return (cel?.strokes??[]).map(stroke=>({
+      points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,
+      layerId:layer.id,fillColor:stroke.fillColor
+    }));
+  });
+  const customBones:CraftRig['bones']=document.bones.map(bone=>({
+    id:bone.id,name:bone.name,parentId:bone.parentId,length:bone.length,angle:bone.angle,
+    pivot:{...bone.pivot},start:{...bone.bindStart},end:{...bone.bindEnd}
+  }));
+  const frameKey=[...document.poseKeyframes].filter(key=>key.frame<=safeFrame).sort((a,b)=>b.frame-a.frame)[0];
+  const rig={...template.rig,bones:[...template.rig.bones.filter(bone=>!customBones.some(item=>item.id===bone.id)),...customBones]};
+  if(frameKey)rig.bones=rig.bones.map(bone=>({...bone,angle:frameKey.poses.find(pose=>pose.boneId===bone.id)?.angle??bone.angle}));
+  return {...template,id:document.id,name:document.name,width:document.width,height:document.height,fps:document.fps,durationFrames:document.durationFrames,rig,drawings,layers,keyframes:document.poseKeyframes.map(key=>({frame:key.frame,target:{...template.rig.target},root:{...template.rig.root},boneAngles:Object.fromEntries(key.poses.map(pose=>[pose.boneId,pose.angle])),easing:key.easing}))};
+}
+
+/** Merge the legacy studio's current-frame edits into v2 while preserving every other cel/exposure. */
+export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:AnimationDocument|undefined,activeFrame:number):AnimationDocument {
+  const base=sceneToAnimationDocument(scene,activeFrame);
+  const source=existing&&existing.id===scene.id?existing:base;
+  const durationFrames=Math.max(1,scene.durationFrames||source.durationFrames);
+  const layers:AnimationLayer[]=base.layers.map(baseLayer=>{
+    const previous=source.layers.find(layer=>layer.id===baseLayer.id);
+    if(!previous)return baseLayer;
+    let next=previous;
+    let exposure=exposureAtFrame(next,activeFrame);
+    if(!exposure){
+      const celId=cryptoSafeId();
+      const cel:DrawingCel={id:celId,layerId:next.id,strokes:[],meshes:[]};
+      next={...next,cels:[...next.cels,cel],exposures:[...next.exposures,{id:cryptoSafeId(),frame:activeFrame,sourceCelId:celId,hold:1}].sort((a,b)=>a.frame-b.frame)};
+      exposure=exposureAtFrame(next,activeFrame);
+    }
+    const celId=exposure!.sourceCelId;
+    const strokes=scene.drawings.filter(stroke=>(stroke.layerId??scene.layers?.[0]?.id)===baseLayer.id).map((stroke,index)=>({
+      id:'stroke-'+scene.id+'-'+baseLayer.id+'-'+activeFrame+'-'+index,
+      points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,
+      tool:'brush' as const,fillColor:stroke.fillColor
+    }));
+    return {...next,cels:next.cels.map(cel=>cel.id===celId?{...cel,strokes}:cel)};
+  });
+  const bones=base.bones.length?base.bones:source.bones;
+  const poseByFrame=new Map(source.poseKeyframes.map(key=>[key.frame,key]));
+  for(const key of base.poseKeyframes)poseByFrame.set(key.frame,{...poseByFrame.get(key.frame),...key,poses:[...key.poses]});
+  return {...source,id:scene.id,name:scene.name,width:scene.width??source.width,height:scene.height??source.height,fps:scene.fps||source.fps,durationFrames,layers,bones,poseKeyframes:[...poseByFrame.values()].filter(key=>key.frame<durationFrames).sort((a,b)=>a.frame-b.frame),activeFrame:Math.max(0,Math.min(durationFrames-1,activeFrame)),loop:{...source.loop,end:Math.min(source.loop.end,durationFrames-1)}};
+}
