@@ -707,6 +707,17 @@ export default function App() {
     return ()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);spacePanRef.current=false;};
   }, []);
 
+  // Keep local project navigation and reload/deep-link identity in sync.
+  useEffect(() => {
+    const parts=location.pathname.split('/').filter(Boolean);
+    if(parts[0]==='motion' && parts[1]!==sceneId){
+      const url=new URL(location.href);
+      url.pathname='/motion/'+encodeURIComponent(sceneId);
+      url.searchParams.delete('preset');
+      history.replaceState(history.state,'',url);
+    }
+  },[sceneId]);
+
   useEffect(() => {
     if (cloudHydrationIdRef.current === sceneId) { cloudHydrationIdRef.current = null; return; }
     let active = true;
