@@ -429,6 +429,14 @@ try {
   await page.mouse.click(...v(.5,.5));
   await page.getByRole('button',{name:'Eyedropper tool',exact:true}).click();
   await page.mouse.click(...v(.35,.35));
+  const ink=page.getByLabel('Ink',{exact:true});
+  const sampled=await ink.inputValue();
+  assert.match(sampled,/^#[0-9a-f]{6}$/i);
+  const vectorBackup=page.waitForEvent('download');
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByRole('button',{name:'Backup project',exact:true}).click();
+  const vectorDoc=JSON.parse(await readFile(await (await vectorBackup).path(),'utf8'));
+  assert.ok(vectorDoc.scene.drawings.some(d=>d.fillColor===sampled),'fill colour persisted on artwork');
   await page.getByRole('button',{name:'Cut vector stroke',exact:true}).click();
   // Cut a separate straight line so the hit location is deterministic.
   await page.getByRole('button',{name:'Line tool',exact:true}).click();
