@@ -729,3 +729,68 @@ test('trimming a stroke clips exact arc-length boundaries',()=>{
   assert.deepEqual(advancedDrawing.trimStroke([{x:0,y:0},{x:1,y:0}],2,3),[]);
   assert.throws(()=>advancedDrawing.trimStroke([],3,1),/trim interval/);
 });
+
+
+test('closest-point projection reports nearest segment and clamped parameter',()=>{
+  const hit=advancedDrawing.closestPointOnStroke([{x:0,y:0},{x:1,y:0},{x:1,y:1}],{x:.4,y:.2});
+  assert.equal(hit.segmentIndex,0);
+  assert.equal(hit.t,.4);
+  assert.ok(Math.abs(hit.distance-.2)<1e-9);
+  assert.equal(advancedDrawing.closestPointOnStroke([],{x:0,y:0}),null);
+});
+
+test('duplicate-node cleanup preserves distinct points and validates epsilon',()=>{
+  const clean=advancedDrawing.removeDuplicateStrokePoints([{x:0,y:0},{x:0,y:0},{x:1,y:0}]);
+  assert.deepEqual(clean,[{x:0,y:0},{x:1,y:0}]);
+  assert.throws(()=>advancedDrawing.removeDuplicateStrokePoints([], -1),/Epsilon/);
+});
+
+test('polygon signed area identifies winding and degenerate paths',()=>{
+  assert.equal(advancedDrawing.polygonSignedArea([{x:0,y:0},{x:2,y:0},{x:2,y:2},{x:0,y:2}]),4);
+  assert.equal(advancedDrawing.polygonSignedArea([{x:0,y:0},{x:0,y:2},{x:2,y:2},{x:2,y:0}]),-4);
+  assert.equal(advancedDrawing.polygonSignedArea([{x:0,y:0},{x:1,y:1}]),0);
+});
+
+test('fit-to-rectangle scales and centres stroke while transforming handles',()=>{
+  const fitted=advancedDrawing.fitStrokeToRect([{x:0,y:0,handleOut:{x:1,y:0}},{x:2,y:1}],{x:10,y:20,width:20,height:20});
+  assert.deepEqual(fitted[0],{x:10,y:25,handleOut:{x:20,y:25}});
+  assert.deepEqual(fitted[1],{x:20,y:30});
+});
+
+test('pressure curve validates gamma and applies a deterministic response',()=>{
+  const curved=advancedDrawing.applyPressureCurve([{x:0,y:0,pressure:.5}],2);
+  assert.equal(curved[0].pressure,.25);
+  assert.throws(()=>advancedDrawing.applyPressureCurve([],0),/gamma/);
+});
+
+test('stroke taper fades both ends without altering geometry',()=>{
+  const tapered=advancedDrawing.taperStroke([{x:0,y:0,pressure:1},{x:5,y:0,pressure:1},{x:10,y:0,pressure:1}],.2,.2);
+  assert.equal(tapered[0].pressure,0);
+  assert.equal(tapered[1].pressure,1);
+  assert.equal(tapered[2].pressure,0);
+  assert.equal(tapered[1].x,5);
+});
+
+test('stroke offset moves a horizontal path along its normal',()=>{
+  const shifted=advancedDrawing.offsetStroke([{x:0,y:0},{x:2,y:0}],1);
+  assert.deepEqual(shifted,[{x:0,y:1},{x:2,y:1}]);
+  assert.throws(()=>advancedDrawing.offsetStroke([],Infinity),/finite/);
+});
+
+test('stroke-rectangle intersection detects crossings and rejects distant paths',()=>{
+  const rect={left:0,top:0,right:1,bottom:1};
+  assert.equal(advancedDrawing.strokeIntersectsRect([{x:-1,y:.5},{x:2,y:.5}],rect),true);
+  assert.equal(advancedDrawing.strokeIntersectsRect([{x:2,y:2},{x:3,y:3}],rect),false);
+});
+
+test('stroke intersection supports point and polyline tolerance checks',()=>{
+  assert.equal(advancedDrawing.strokesIntersect([{x:0,y:0},{x:1,y:0}],[{x:.5,y:.1},{x:.5,y:1}],.11),true);
+  assert.equal(advancedDrawing.strokesIntersect([{x:0,y:0}],[{x:1,y:1}],.1),false);
+  assert.throws(()=>advancedDrawing.strokesIntersect([],[], -1),/Tolerance/);
+});
+
+test('splitting at an existing node creates two paths with a shared endpoint',()=>{
+  const split=advancedDrawing.splitStrokeAtNode([{x:0,y:0},{x:1,y:1},{x:2,y:0}],1);
+  assert.deepEqual(split,[[{x:0,y:0},{x:1,y:1}],[{x:1,y:1},{x:2,y:0}]]);
+  assert.equal(advancedDrawing.splitStrokeAtNode([{x:0,y:0},{x:1,y:1}],0),null);
+});
