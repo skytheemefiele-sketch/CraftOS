@@ -110,6 +110,8 @@ export default function App() {
 
   const [strokeUndo,setStrokeUndo] = useState<SceneChunk['drawings'][]>([]);
   const [strokeRedo,setStrokeRedo] = useState<SceneChunk['drawings'][]>([]);
+  const [eraserSize,setEraserSize]=useState<number>(()=>{try{const n=Number(localStorage.getItem('craftos.eraser-size'));return n>=1&&n<=100?n:20;}catch{return 20;}});
+  useEffect(()=>{try{localStorage.setItem('craftos.eraser-size',String(eraserSize));}catch{/* storage unavailable */}},[eraserSize]);
   type BrushKind = 'draw'|'pencil'|'sketch';
   type BrushSettings = {color:string;width:number;smoothing:number;opacity:number;gamma:number;start:number;end:number;preset:'ink'|'marker'|'fine'|'custom'};
   const defaultBrush:BrushSettings={color:'#ff5ca8',width:3,smoothing:25,opacity:1,gamma:1,start:0,end:0,preset:'ink'};
@@ -791,9 +793,9 @@ export default function App() {
 
   const eraseAt = (point:Vec2) => {
     const canvas=canvasRef.current;if(!canvas)return;
-    const w=canvas.clientWidth,h=canvas.clientHeight,radius=Math.max(8,drawWidth*2.5);
+    const w=canvas.clientWidth,h=canvas.clientHeight,radius=Math.max(1,eraserSize/2);
     const distanceToSegment=(p:Vec2,a:Vec2,b:Vec2)=>{const dx=(b.x-a.x)*w,dy=(b.y-a.y)*h,px=(p.x-a.x)*w,py=(p.y-a.y)*h,t=clamp((px*dx+py*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(px-t*dx,py-t*dy);};
-    const next=strokes.filter(stroke=>{const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));if(isLayerLocked(layer?.id))return true;const limit=radius+stroke.width/2;if(stroke.points.length===1)return Math.hypot((point.x-stroke.points[0].x)*w,(point.y-stroke.points[0].y)*h)>limit;for(let i=1;i<stroke.points.length;i++)if(distanceToSegment(point,stroke.points[i-1],stroke.points[i])<=limit)return false;return true;});
+    const next=strokes.filter(stroke=>{const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));if(!layer||layer.id!==activeLayerId||layer.visible===false||isLayerLocked(layer.id))return true;const limit=radius+stroke.width/2;if(stroke.points.length===1)return Math.hypot((point.x-stroke.points[0].x)*w,(point.y-stroke.points[0].y)*h)>limit;for(let i=1;i<stroke.points.length;i++)if(distanceToSegment(point,stroke.points[i-1],stroke.points[i])<=limit)return false;return true;});
     if(next.length!==strokes.length){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(next);}
   };
 
@@ -1614,7 +1616,8 @@ export default function App() {
               {gpuJob&&<span className="fps-pill">GPU {gpuJob.status} {gpuJob.progress}%</span>}
               {gpuJob?.output_url&&<a className="small-action" href={gpuJob.output_url} target="_blank" rel="noreferrer">Open rendered video</a>}
               <button className="small-action" onClick={exportVideo} disabled={exporting}>{exporting?'Recording…':'Export video'}</button>
-              <label className="draw-setting">Preset <select aria-label="Brush preset" value={brushPreset} onChange={event=>{const preset=event.target.value as typeof brushPreset;setBrushPreset(preset);if(preset==='ink'){setDrawColor('#ff5ca8');setDrawWidth(3);setDrawSmoothing(25);}else if(preset==='marker'){setDrawColor('#e6e8ef');setDrawWidth(12);setDrawSmoothing(10);}else if(preset==='fine'){setDrawColor('#1f2937');setDrawWidth(1);setDrawSmoothing(45);}}}><option value="ink">Ink</option><option value="marker">Marker</option><option value="fine">Fine line</option><option value="custom">Custom</option></select></label>
+              {activeTool==='eraser'&&<><label className="draw-setting">Eraser preset <select aria-label="Eraser preset" value={eraserSize===8?'fine':eraserSize===20?'normal':eraserSize===48?'wide':'custom'} onChange={event=>{const sizes:Record<string,number>={fine:8,normal:20,wide:48};if(sizes[event.target.value])setEraserSize(sizes[event.target.value]);}}><option value="fine">Fine</option><option value="normal">Normal</option><option value="wide">Wide</option><option value="custom">Custom</option></select></label><label className="draw-setting">Eraser size · {eraserSize}px <input aria-label="Eraser size" type="range" min="1" max="100" value={eraserSize} onChange={event=>setEraserSize(Number(event.target.value))}/></label><button className="small-action" onClick={()=>setEraserSize(20)}>Reset eraser</button></>}
+              {activeTool!=='eraser'&&<label className="draw-setting">Preset <select aria-label="Brush preset" value={brushPreset} onChange={event=>{const preset=event.target.value as typeof brushPreset;setBrushPreset(preset);if(preset==='ink'){setDrawColor('#ff5ca8');setDrawWidth(3);setDrawSmoothing(25);}else if(preset==='marker'){setDrawColor('#e6e8ef');setDrawWidth(12);setDrawSmoothing(10);}else if(preset==='fine'){setDrawColor('#1f2937');setDrawWidth(1);setDrawSmoothing(45);}}}><option value="ink">Ink</option><option value="marker">Marker</option><option value="fine">Fine line</option><option value="custom">Custom</option></select></label>
               <label className="draw-setting">Ink <input type="color" value={drawColor} onChange={event=>{setDrawColor(event.target.value);setBrushPreset('custom');}}/></label>
               <label className="draw-setting">Size <input type="range" min="1" max="24" value={drawWidth} onChange={event=>{setDrawWidth(Number(event.target.value));setBrushPreset('custom');}}/></label>
               <label className="draw-setting">Smooth <input type="range" min="0" max="100" step="5" value={drawSmoothing} onChange={event=>{setDrawSmoothing(Number(event.target.value));setBrushPreset('custom');}}/></label>
@@ -1622,7 +1625,7 @@ export default function App() {
               <label className="draw-setting">Pressure curve · {pressureGamma.toFixed(2)} <input aria-label="Pressure curve" type="range" min="0.25" max="3" step="0.25" value={pressureGamma} onChange={event=>setPressureGamma(Number(event.target.value))}/></label>
               <label className="draw-setting">Start taper <input aria-label="Start taper" type="range" min="0" max="1" step="0.05" value={taperStart} onChange={event=>setTaperStart(Number(event.target.value))}/></label>
               <label className="draw-setting">End taper <input aria-label="End taper" type="range" min="0" max="1" step="0.05" value={taperEnd} onChange={event=>setTaperEnd(Number(event.target.value))}/></label>
-              <div className="draw-setting" aria-label="Brush preview"><svg viewBox="0 0 100 28" width="100" height="28" aria-hidden="true"><path d="M 5 20 Q 30 0 50 14 T 95 8" fill="none" stroke={drawColor} strokeWidth={drawWidth} strokeOpacity={brushOpacity} strokeLinecap="round"/></svg><button className="small-action" onClick={()=>{updateBrush({...defaultBrush});}}>Reset brush</button></div>
+              <div className="draw-setting" aria-label="Brush preview"><svg viewBox="0 0 100 28" width="100" height="28" aria-hidden="true"><path d="M 5 20 Q 30 0 50 14 T 95 8" fill="none" stroke={drawColor} strokeWidth={drawWidth} strokeOpacity={brushOpacity} strokeLinecap="round"/></svg><button className="small-action" onClick={()=>{updateBrush({...defaultBrush});}}>Reset brush</button></div>}
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
               <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><button className="small-action" onClick={exportSpriteSheet} disabled={exporting}>Sprite sheet PNG</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
