@@ -261,3 +261,63 @@ test('document validation rejects malformed fill colours', () => {
   doc.layers[0].cels[0].strokes.push({ id: 'bad-fill', points: [{x:0.1,y:0.1}], color: '#fff', width: 2, tool: 'brush', fillColor: ' ' });
   assert.ok(animationModel.validateAnimationDocument(doc).some(error => error.includes('fillColor: expected a non-empty colour')));
 });
+
+
+const advancedDrawingSource = await readFile(new URL('../src/drawing.ts', import.meta.url), 'utf8');
+const advancedDrawingCompiled = ts.transpileModule(advancedDrawingSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+const advancedDrawing = await import('data:text/javascript;base64,' + Buffer.from(advancedDrawingCompiled.outputText).toString('base64'));
+
+test('vector selection hit-testing and transforms preserve pressure',()=>{
+  const points=[{x:0,y:0,pressure:.2},{x:1,y:0,pressure:.8}];
+  assert.equal(advancedDrawing.hitTestStroke({x:.5,y:.02},points,.03),true);
+  assert.equal(advancedDrawing.hitTestStroke({x:.5,y:.2},points,.03),false);
+  const moved=advancedDrawing.translateStroke(points,{x:.2,y:.3});
+  assert.deepEqual(moved[0],{x:.2,y:.3,pressure:.2});
+  const scaled=advancedDrawing.scaleStroke(points,2,2,{x:0,y:0});
+  assert.equal(scaled[1].x,2);
+});
+
+test('lasso selection returns each intersecting stroke index once',()=>{
+  assert.deepEqual(advancedDrawing.lassoStrokeIndices([[{x:.2,y:.2},{x:.8,y:.8}],[{x:.1,y:.9},{x:.2,y:.9}]], [{x:.1,y:.1},{x:.9,y:.1},{x:.9,y:.9},{x:.1,y:.9}]),[0]);
+});
+
+test('layer reparenting rejects cycles and reorder/duplicate preserve independent cels',()=>{
+  const doc=animationModel.createAnimationDocument();
+  const child={...doc.layers[0],id:'child',name:'Child',parentId:doc.layers[0].id};
+  assert.throws(()=>animationModel.reparentLayer([doc.layers[0],child],doc.layers[0].id,'child'),/cycle/);
+  assert.deepEqual(animationModel.reorderLayer([doc.layers[0],child],doc.layers[0].id,'down').map(layer=>layer.id),['child','layer-1']);
+  const duplicated=animationModel.duplicateLayer([doc.layers[0]],'layer-1','layer-copy');
+  assert.equal(duplicated[1].cels[0].id,'cel-1-layer-copy');
+  assert.notEqual(duplicated[1].cels[0].id,duplicated[0].cels[0].id);
+});
+
+test('timeline blank and duplicate cel operations create independent exposures',()=>{
+  const doc=animationModel.createAnimationDocument();
+  const blank=animationModel.createBlankCel(doc.layers[0],12,4);
+  assert.equal(blank.cels.length,2);
+  assert.equal(animationModel.exposureAtFrame(blank,13)?.sourceCelId,blank.cels[1].id);
+  const duplicate=animationModel.duplicateCel(blank,blank.cels[0].id,20);
+  assert.equal(duplicate.cels.length,3);
+  assert.equal(duplicate.exposures.find(item=>item.frame===20)?.hold,1);
+  assert.equal(animationModel.removeExposure(duplicate,20).exposures.some(item=>item.frame===20),false);
+});
+
+test('weight paint clamps, normalizes and removes subtracted influences',()=>{
+  const doc=animationModel.createAnimationDocument();
+  doc.bones=[animationModel.createBone('a','A',{x:0,y:0},{x:1,y:0}),animationModel.createBone('b','B',{x:0,y:0},{x:0,y:1})];
+  const vertex={position:{x:.2,y:.2},influences:[{boneId:'a',weight:1}]};
+  const painted=animationModel.paintVertexInfluence(vertex,'b',.5,doc.bones);
+  assert.ok(Math.abs(painted.influences.reduce((sum,item)=>sum+item.weight,0)-1)<1e-9);
+  assert.ok(painted.influences.some(item=>item.boneId==='b'));
+  const erased=animationModel.paintVertexInfluence(painted,'b',1,doc.bones,'subtract');
+  assert.equal(erased.influences.some(item=>item.boneId==='b'),false);
+});
+
+test('bone pose keys are inserted and updated without discarding other channels',()=>{
+  const doc=animationModel.createAnimationDocument();
+  doc.bones=[animationModel.createBone('bone','Bone',{x:0,y:0},{x:1,y:0})];
+  const first=animationModel.setBonePoseAtFrame(doc,'bone',3,.5);
+  const second=animationModel.setBonePoseAtFrame(first,'bone',3,1);
+  assert.equal(second.poseKeyframes.length,1);
+  assert.equal(second.poseKeyframes[0].poses[0].angle,1);
+});
