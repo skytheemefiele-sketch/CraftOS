@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, createBlankRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
-import { distanceToSegment, hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
+import { taperStroke, distanceToSegment, hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { playbackFrame, timelineFrameAt } from './playback';
 import { deleteProject, listScenes, loadAnimationDocument, loadScene, saveProject } from './storage';
@@ -113,6 +113,10 @@ export default function App() {
   const [drawColor,setDrawColor] = useState('#ff5ca8');
   const [drawWidth,setDrawWidth] = useState(3);
   const [drawSmoothing,setDrawSmoothing] = useState(25);
+  const [brushOpacity,setBrushOpacity]=useState(1);
+  const [pressureGamma,setPressureGamma]=useState(1);
+  const [taperStart,setTaperStart]=useState(0);
+  const [taperEnd,setTaperEnd]=useState(0);
   const [brushPreset,setBrushPreset] = useState<'ink'|'marker'|'fine'|'custom'>('ink');
   const [activeStroke, setActiveStroke] = useState<Array<Vec2 & {pressure?:number}> | null>(null);
   const drawingStartRef = useRef<Vec2 | null>(null);
@@ -344,8 +348,9 @@ export default function App() {
       const cel=layer&&exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):null;
       return cel?.meshes[cel.meshes.length-1];
     };
-    const paintStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, weightedMesh?:ArtworkMesh) => {
+    const paintStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, weightedMesh?:ArtworkMesh, strokeOpacity=1) => {
       if (points.length < 2) return;
+      ctx.save();ctx.globalAlpha*=clamp(strokeOpacity,0,1);
       const mapPaintPoint=(point:Vec2):Vec2=>{
         let source:Vec2=point;
         if(customRigBinding&&customBones.length){
@@ -395,6 +400,7 @@ export default function App() {
         const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;
         ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();
       }
+      ctx.restore();
     };
     // Onion-skin artwork from adjacent exposures without mutating the active frame.
     if(animationDocument&&onionSkin&&!exporting&&!cameraPreview){
@@ -413,7 +419,7 @@ export default function App() {
             if(seen.has(identity))continue;
             seen.add(identity);
             ctx.save();ctx.globalAlpha=clamp(onionOpacity,0,1)*0.55;
-            for(const stroke of cel.strokes)paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layer.id,ghostFrame));
+            for(const stroke of cel.strokes)paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layer.id,ghostFrame),stroke.opacity);
             ctx.restore();
           }
         }
@@ -481,7 +487,7 @@ export default function App() {
         if(parent.blendMode!=='normal')blendMode=parent.blendMode;
         parentId=parent.parentId;
       }
-      if(visible){ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layerId,currentFrame));ctx.restore();}
+      if(visible){ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layerId,currentFrame),stroke.opacity);ctx.restore();}
     });
     });
     if(selectedNode&&!exporting&&!cameraPreview){
@@ -493,7 +499,7 @@ export default function App() {
       const points=selected.flatMap(stroke=>stroke.points);
       if(points.length){const minX=Math.min(...points.map(point=>point.x))*w,minY=Math.min(...points.map(point=>point.y))*h,maxX=Math.max(...points.map(point=>point.x))*w,maxY=Math.max(...points.map(point=>point.y))*h;ctx.save();ctx.strokeStyle='#ffb800';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(minX-5,minY-5,Math.max(10,maxX-minX+10),Math.max(10,maxY-minY+10));ctx.setLineDash([]);ctx.restore();}
     }
-    if(activeStroke&&!exporting&&!cameraPreview) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth,undefined,meshForLayerFrame(activeLayerId,currentFrame)); ctx.restore(); } }
+    if(activeStroke&&!exporting&&!cameraPreview) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth,undefined,meshForLayerFrame(activeLayerId,currentFrame),brushOpacity); ctx.restore(); } }
     if(!exporting&&!cameraPreview&&(activeTool==='mesh'||activeTool==='weight')){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
     // Simple full-body character blockout around the editable IK arm.
@@ -582,11 +588,13 @@ export default function App() {
     }
     // A blank document has no visible starter rig, but its artwork must still render.
     if (!showCharacter) {
-      const drawBlankStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string) => {
+      const drawBlankStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, strokeOpacity=1) => {
         if (points.length < 2) return;
+        ctx.save();ctx.globalAlpha*=clamp(strokeOpacity,0,1);
         if(fillColor){ctx.beginPath();ctx.moveTo(points[0].x*w,points[0].y*h);for(let i=1;i<points.length;i++){const previous=points[i-1],current=points[i];if(previous.handleOut||current.handleIn){const a=previous.handleOut??previous,b=current.handleIn??current;ctx.bezierCurveTo(a.x*w,a.y*h,b.x*w,b.y*h,current.x*w,current.y*h);}else ctx.lineTo(current.x*w,current.y*h);}ctx.closePath();ctx.fillStyle=fillColor;ctx.fill();}
         ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
         for(let index=1;index<points.length;index++){const previous=points[index-1],current=points[index];ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);if(previous.handleOut||current.handleIn){const a=previous.handleOut??previous,b=current.handleIn??current;ctx.bezierCurveTo(a.x*w,a.y*h,b.x*w,b.y*h,current.x*w,current.y*h);}else ctx.lineTo(current.x*w,current.y*h);const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();}
+        ctx.restore();
       };
       layers.forEach(stackLayer=>{
         drawRasterLayer(stackLayer);
@@ -604,7 +612,7 @@ export default function App() {
         if(!visible)return;
         ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;
         ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';
-        drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor);
+        drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,stroke.opacity);
         ctx.restore();
       });
       });
@@ -613,7 +621,7 @@ export default function App() {
         if(layer?.visible!==false){
           ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
           ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
-          drawBlankStroke(activeStroke,drawColor,drawWidth);
+          drawBlankStroke(activeStroke,drawColor,drawWidth,undefined,brushOpacity);
           ctx.restore();
         }
       }
@@ -802,7 +810,7 @@ export default function App() {
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
-    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);const sample={...point,pressure};setActiveStroke(points=>points?[...points,sample]:[sample]);}return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:Math.pow(event.pressure||0.5,pressureGamma);const sample={...point,pressure};setActiveStroke(points=>points?[...points,sample]:[sample]);}return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
     // but empty-space clicks must never fall through to moving the preset IK rig.
     if (activeTool === 'select' || activeTool === 'rig-select' || activeTool === 'pose') return;
@@ -969,7 +977,7 @@ export default function App() {
     if(activeTool==='eraser'){if(point)eraseAt(point);return;}
     if(activeTool==='fill'){if(point)fillAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){if(isLayerLocked(activeLayerId)||!point)return;drawingStartRef.current=point;setActiveStroke(shapePoints(activeTool,point,point));return;}
-    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);setActiveStroke([{...point,pressure}]);}return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:Math.pow(event.pressure||0.5,pressureGamma);setActiveStroke([{...point,pressure}]);}return;}
     if((activeTool==='rig-select'||activeTool==='pose')&&point){
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);
@@ -1474,7 +1482,7 @@ export default function App() {
     setCurrentFrame(target);
     setStrokes(nextLayers.flatMap(layer=>{
       const exposure=exposureAtFrame(layer,target),cel=layer.cels.find(c=>c.id===exposure?.sourceCelId);
-      return (cel?.strokes??[]).map(stroke=>({points:stroke.points,color:stroke.color,width:stroke.width,fillColor:stroke.fillColor,layerId:layer.id}));
+      return (cel?.strokes??[]).map(stroke=>({points:stroke.points,color:stroke.color,width:stroke.width,fillColor:stroke.fillColor,opacity:stroke.opacity,layerId:layer.id}));
     }));
   };
   const createTimelineCel=()=>{
@@ -1596,6 +1604,11 @@ export default function App() {
               <label className="draw-setting">Ink <input type="color" value={drawColor} onChange={event=>{setDrawColor(event.target.value);setBrushPreset('custom');}}/></label>
               <label className="draw-setting">Size <input type="range" min="1" max="24" value={drawWidth} onChange={event=>{setDrawWidth(Number(event.target.value));setBrushPreset('custom');}}/></label>
               <label className="draw-setting">Smooth <input type="range" min="0" max="100" step="5" value={drawSmoothing} onChange={event=>{setDrawSmoothing(Number(event.target.value));setBrushPreset('custom');}}/></label>
+              <label className="draw-setting">Opacity · {Math.round(brushOpacity*100)}% <input aria-label="Brush opacity" type="range" min="0.05" max="1" step="0.05" value={brushOpacity} onChange={event=>setBrushOpacity(Number(event.target.value))}/></label>
+              <label className="draw-setting">Pressure curve · {pressureGamma.toFixed(2)} <input aria-label="Pressure curve" type="range" min="0.25" max="3" step="0.25" value={pressureGamma} onChange={event=>setPressureGamma(Number(event.target.value))}/></label>
+              <label className="draw-setting">Start taper <input aria-label="Start taper" type="range" min="0" max="1" step="0.05" value={taperStart} onChange={event=>setTaperStart(Number(event.target.value))}/></label>
+              <label className="draw-setting">End taper <input aria-label="End taper" type="range" min="0" max="1" step="0.05" value={taperEnd} onChange={event=>setTaperEnd(Number(event.target.value))}/></label>
+              <div className="draw-setting" aria-label="Brush preview"><svg viewBox="0 0 100 28" width="100" height="28" aria-hidden="true"><path d="M 5 20 Q 30 0 50 14 T 95 8" fill="none" stroke={drawColor} strokeWidth={drawWidth} strokeOpacity={brushOpacity} strokeLinecap="round"/></svg><button className="small-action" onClick={()=>{setBrushPreset('ink');setDrawColor('#ff5ca8');setDrawWidth(3);setDrawSmoothing(25);setBrushOpacity(1);setPressureGamma(1);setTaperStart(0);setTaperEnd(0);}}>Reset brush</button></div>
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
               <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><button className="small-action" onClick={exportSpriteSheet} disabled={exporting}>Sprite sheet PNG</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
@@ -1631,7 +1644,7 @@ export default function App() {
                 }
                 const completed=activeStroke;
                 if(activeTool==='lasso'&&completed&&completed.length>=3){const candidates=strokes.map((stroke,index)=>({stroke,index})).filter(({stroke})=>(stroke.layerId??layers[0]?.id)===activeLayerId);setSelectedStrokeIndices(lassoStrokeIndices(candidates.map(({stroke})=>stroke.points),completed).map(index=>candidates[index].index));setActiveStroke(null);drawingStartRef.current=null;return;}
-                if(completed&&completed.length>1){const points=(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?smoothStroke(completed,drawSmoothing):completed;const width=activeTool==='pencil'?Math.max(1,drawWidth*0.65):activeTool==='sketch'?Math.max(1,drawWidth*0.8):drawWidth;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points,color:drawColor,width,layerId:activeLayerId}]);}
+                if(completed&&completed.length>1){const points=taperStroke((activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?smoothStroke(completed,drawSmoothing):completed,taperStart,taperEnd);const width=activeTool==='pencil'?Math.max(1,drawWidth*0.65):activeTool==='sketch'?Math.max(1,drawWidth*0.8):drawWidth;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points,color:drawColor,width,opacity:brushOpacity,layerId:activeLayerId}]);}
                 drawingStartRef.current=null;
                 setActiveStroke(null);
               }}
