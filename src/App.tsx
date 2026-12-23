@@ -830,7 +830,7 @@ export default function App() {
             </div>
           </div>
           <div className="canvas-wrap">
-            <div className="canvas-label"><span>VIEWPORT {activeTool==='mesh'?'· MESH WARP':activeTool==='bone'?'· CUSTOM BONE AUTHORING':''}</span><span>PORTRAIT · 9:16</span></div>
+            <div className="canvas-label"><span>VIEWPORT {activeTool==='mesh'?'· MESH WARP':activeTool==='bone'?'· CUSTOM BONE AUTHORING':''}</span><span>{documentWidth} × {documentHeight}</span></div>
             <canvas ref={canvasRef} className={activeTool==='select'?'rig-canvas':'rig-canvas pan-mode'}
               onPointerDown={handleCanvasPointerDown}
               onPointerMove={updateTarget}
