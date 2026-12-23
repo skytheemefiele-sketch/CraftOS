@@ -46,6 +46,13 @@ export default function App() {
   const [vectorThreshold,setVectorThreshold] = useState(128);
   const [audioDataUrl, setAudioDataUrl] = useState<string | undefined>(undefined);
   const [audioName, setAudioName] = useState<string | undefined>(undefined);
+  const [audioOffsetFrames,setAudioOffsetFrames]=useState(0);
+  const [audioMarkers,setAudioMarkers]=useState<Array<{frame:number;label:string}>>([]);
+  const [waveform,setWaveform]=useState<number[]>([]);
+  const [audioDuration,setAudioDuration]=useState(0);
+  const audioStartedRef=useRef(false);
+  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...makeScene(...args),audioOffsetFrames,audioMarkers});
+
   const [glowEnabled, setGlowEnabled] = useState(false);
   const [effectMode, setEffectMode] = useState<NonNullable<SceneChunk['effectMode']>>('none');
   const [meshPoints, setMeshPoints] = useState<Vec2[]>(()=>defaultMeshPoints());
@@ -526,14 +533,34 @@ export default function App() {
   }, [draw]);
 
   useEffect(() => {
-    if (!playing) return;
-    const timer = window.setInterval(() => {
-      const duration=animationDocument?.durationFrames??73;
-      const next=currentFrame>=duration-1?0:currentFrame+1;
-      seekFrame(next,false);
-    }, 1000/(animationDocument?.fps??24));
-    return () => window.clearInterval(timer);
-  }, [playing,keyframes,animationDocument,currentFrame]);
+    if(!playing){audioRef.current?.pause();audioStartedRef.current=false;return;}
+    const fps=animationDocument?.fps??24,duration=animationDocument?.durationFrames??72;
+    const loop=animationDocument?.loop;
+    const first=loop?.enabled?loop.start:0,last=loop?.enabled?loop.end:duration-1;
+    let baseFrame=currentFrame,baseTime=performance.now(),previous=currentFrame,handle=0;
+    const tick=(now:number)=>{
+      const elapsed=Math.floor((now-baseTime)*fps/1000);
+      let next=baseFrame+elapsed;
+      if(next>last){
+        if(!loop?.enabled){setPlaying(false);return;}
+        next=first+(next-first)%Math.max(1,last-first+1);
+      }
+      const audio=audioRef.current;
+      if(audio){
+        const time=(next-audioOffsetFrames)/fps;
+        if(time>=0&&time<audio.duration){
+          if(!audioStartedRef.current||next<previous||Math.abs(audio.currentTime-time)>0.15){
+            audio.currentTime=time;audioStartedRef.current=true;
+            void audio.play().catch(()=>{audioStartedRef.current=false;});
+          }
+        }else{audio.pause();audioStartedRef.current=false;}
+      }
+      if(next!==previous){seekFrame(next,false);previous=next;}
+      handle=requestAnimationFrame(tick);
+    };
+    handle=requestAnimationFrame(tick);
+    return()=>{cancelAnimationFrame(handle);audioRef.current?.pause();audioStartedRef.current=false;};
+  },[playing,animationDocument?.fps,animationDocument?.durationFrames,animationDocument?.loop,audioOffsetFrames,audioDataUrl]);
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => { if(event.code==='Space' && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLSelectElement)){event.preventDefault();spacePanRef.current=true;} };
@@ -547,7 +574,7 @@ export default function App() {
     setHydrated(false);
     Promise.all([loadScene(sceneId), loadAnimationDocument(sceneId).catch(() => null)]).then(([legacyScene, animationDocument]) => {
       if (!active) return;
-      const template=legacyScene??createSceneChunk(starterRig());
+      const template=legacyScene??makeScene(starterRig());
       const scene=animationDocument?animationDocumentFrameToScene(animationDocument,template,animationDocument.activeFrame):legacyScene;
       if (scene?.rig) {
         setAnimationDocument(animationDocument??sceneToAnimationDocument(scene,0));
@@ -569,7 +596,7 @@ export default function App() {
         setOnionRange(scene.onionRange ?? 1);
         setOnionOpacity(scene.onionOpacity ?? 0.32);
         setAudioDataUrl(scene.audioDataUrl);
-        setAudioName(scene.audioName);
+        setAudioName(scene.audioName);setAudioOffsetFrames(scene.audioOffsetFrames??0);setAudioMarkers(scene.audioMarkers??[]);
         setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]);
       } else {
         setAnimationDocument(null);setCurrentFrame(0);
@@ -591,8 +618,8 @@ export default function App() {
         setOnionRange(1);
         setOnionOpacity(0.32);
         setAudioDataUrl(undefined);
-        setAudioName(undefined);
-        const initialScene=createSceneChunk(presetRig,[],[{frame:0,target:presetRig.target,root:presetRig.root,easing:'linear'}],undefined,false,undefined,undefined,false,1,0.32,sceneId,preset==='blank'?'Blank animation':presetRig.name,[{id:'layer-ink',name:'Ink',visible:true,opacity:1}], 'none',defaultMeshPoints(),false,preset!=='blank',1080,1920);
+        setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);
+        const initialScene=makeScene(presetRig,[],[{frame:0,target:presetRig.target,root:presetRig.root,easing:'linear'}],undefined,false,undefined,undefined,false,1,0.32,sceneId,preset==='blank'?'Blank animation':presetRig.name,[{id:'layer-ink',name:'Ink',visible:true,opacity:1}], 'none',defaultMeshPoints(),false,preset!=='blank',1080,1920);
         setAnimationDocument(sceneToAnimationDocument(initialScene,0));
       }
     }).catch(() => setSaved('error')).finally(() => { if (active) setHydrated(true); });
@@ -603,13 +630,13 @@ export default function App() {
     if (!hydrated || cloudProjectId) return;
     const timer = window.setTimeout(() => {
       setSaved('saving');
-      const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
-      scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
+      const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+      scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;scene.fps=animationDocument?.fps??scene.fps;
       const v2=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
       saveProject(scene,v2).then(()=>setSaved('saved')).catch(()=>setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, animationDocument]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, animationDocument, audioOffsetFrames, audioMarkers]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current;if(!canvas)return null;return screenToDocument(event.clientX,event.clientY,canvas.getBoundingClientRect(),zoom,viewportPan); };
 
@@ -673,7 +700,7 @@ export default function App() {
   };
   const deleteSelectedStrokes=()=>{if(!selectedStrokeIndices.length)return;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>items.filter((_,index)=>!selectedStrokeIndices.includes(index)));setSelectedStrokeIndices([]);};
   const createLayerGroup=()=>{
-    const base=animationDocument??sceneToAnimationDocument(createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),currentFrame);
+    const base=animationDocument??sceneToAnimationDocument(makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),currentFrame);
     const id='group-'+crypto.randomUUID();
     setAnimationDocument({...base,layers:[...base.layers,{id,name:'Group '+(base.layers.filter(layer=>layer.type==='group').length+1),visible:true,locked:false,opacity:1,blendMode:'normal',type:'group',parentId:null,cels:[],exposures:[]}]});
   };
@@ -728,7 +755,7 @@ export default function App() {
     setRig(current=>({...current,bones:current.bones.map(bone=>{const index=chain.findIndex(item=>item.id===bone.id);if(index<0)return bone;const start=solved[index],end=solved[index+1];return {...bone,start,end,length:Math.hypot(end.x-start.x,end.y-start.y),angle:Math.atan2(end.y-start.y,end.x-start.x)};})}));
   };
   const bindActiveLayerMesh=()=>{
-    const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+    const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
     const base=animationDocument??sceneToAnimationDocument(scene,currentFrame);
     const bones:Bone2[]=base.bones.length?base.bones:rig.bones.filter(bone=>bone.start&&bone.end).map(bone=>createBone(bone.id,bone.name,bone.start!,bone.end!,bone.parentId));
     if(!bones.length){setCloudError('Create at least one custom bone before binding weights.');return;}
@@ -838,10 +865,25 @@ export default function App() {
     catch { setSaved('error'); }
   };
 
-  const togglePlayback = () => {
-    if (playing) { setPlaying(false); audioRef.current?.pause(); }
-    else { if(audioRef.current){audioRef.current.currentTime=currentFrame/(animationDocument?.fps??24);void audioRef.current.play().catch(()=>setCloudError('Tap play again to allow audio playback.'));} setPlaying(true); }
-  };
+  const togglePlayback = () => { setPlaying(value=>!value); };
+
+  useEffect(()=>{
+    let active=true;
+    setWaveform([]);setAudioDuration(0);
+    if(!audioDataUrl)return;
+    const context=new AudioContext();
+    void (async()=>{
+      try{
+        const response=await fetch(audioDataUrl);
+        const decoded=await context.decodeAudioData(await response.arrayBuffer());
+        const samples=decoded.getChannelData(0),bins=256,step=Math.max(1,Math.floor(samples.length/bins));
+        const peaks=Array.from({length:bins},(_,i)=>{let peak=0;for(let j=i*step;j<Math.min(samples.length,(i+1)*step);j++)peak=Math.max(peak,Math.abs(samples[j]));return peak;});
+        if(active){setWaveform(peaks);setAudioDuration(decoded.duration);}
+      }catch{if(active)setCloudError('Audio waveform could not be decoded.');}
+      finally{void context.close();}
+    })();
+    return()=>{active=false;};
+  },[audioDataUrl]);
 
   const importScan = async (file?: File) => {
     if (!file) return;
@@ -865,7 +907,7 @@ export default function App() {
   const duplicateActiveLayer=()=>{
     const source=layers.find(layer=>layer.id===activeLayerId);if(!source)return;
     const id='layer-'+crypto.randomUUID();
-    const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+    const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
     const base=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
     const copiedLayers=duplicateAnimationLayer(base.layers,activeLayerId,id);
     setAnimationDocument({...base,layers:copiedLayers});
@@ -878,7 +920,7 @@ export default function App() {
   const undoDrawing = () => { if(!strokeUndo.length)return; setStrokes(strokeUndo[strokeUndo.length-1]); setStrokeUndo(items=>items.slice(0,-1)); setStrokeRedo(items=>[...items,strokes]); };
   const redoDrawing = () => { if(!strokeRedo.length)return; setStrokes(strokeRedo[strokeRedo.length-1]); setStrokeRedo(items=>items.slice(0,-1)); setStrokeUndo(items=>[...items,strokes]); };
   const clearDrawings = () => { if(!strokes.length)return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); };
-  const clearSceneArtwork = () => { if(!window.confirm('Clear all artwork, reference images and audio from this project?'))return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); setBackgroundImage(undefined); setScanCleanup(false); setAudioDataUrl(undefined); setAudioName(undefined); setCustomRigBinding(false); setShowCharacter(false); setSelectedBoneId(null); setRig(createRigPreset('hero')); setKeyframes([{frame:0,target:createRigPreset('hero').target,root:createRigPreset('hero').root,easing:'linear'}]); setCurrentFrame(0); setActiveTool('draw'); };
+  const clearSceneArtwork = () => { if(!window.confirm('Clear all artwork, reference images and audio from this project?'))return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); setBackgroundImage(undefined); setScanCleanup(false); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]); setCustomRigBinding(false); setShowCharacter(false); setSelectedBoneId(null); setRig(createRigPreset('hero')); setKeyframes([{frame:0,target:createRigPreset('hero').target,root:createRigPreset('hero').root,easing:'linear'}]); setCurrentFrame(0); setActiveTool('draw'); };
   const vectorizeScan = () => {
     const image=imageRef.current,canvas=canvasRef.current;
     if(!image||!canvas){setCloudError('Import a paper scan before vectorizing.');return;}
@@ -908,7 +950,7 @@ export default function App() {
   const saveLocalProject = async () => {
     setSaved('saving');
     try {
-      const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+      const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
       const document=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
       await saveProject(scene,document);
@@ -921,7 +963,7 @@ export default function App() {
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
   const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
   const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await Promise.all([deleteScene(id),deleteAnimationDocument(id)]); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
-  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined); setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
+  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]); setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
 
     const duplicateLocalProject = async (id:string) => {
     try {
@@ -938,11 +980,11 @@ export default function App() {
   const refreshCloudProjects = async () => { setCloudBusy(true); setCloudError(''); try { setCloudProjects(await listCloudProjects()); } catch (error) { setCloudError(error instanceof Error ? error.message : 'Could not load cloud projects'); } finally { setCloudBusy(false); } };
   const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk & {animationDocument?:AnimationDocument}; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); const cloudAnimation=scene.animationDocument; const renderedScene=cloudAnimation?animationDocumentFrameToScene(cloudAnimation,scene,cloudAnimation.activeFrame):scene; setAnimationDocument(cloudAnimation??sceneToAnimationDocument(scene,0)); setCurrentFrame(cloudAnimation?.activeFrame??0); setSceneName(project.name); setDocumentWidth(scene.width ?? 1080); setDocumentHeight(scene.height ?? 1920); setShowCharacter(scene.showCharacter ?? true); setRig(normalizeRig(renderedScene.rig)); setCustomRigBinding(scene.customRigBinding ?? false); setStrokes(renderedScene.drawings ?? []); const restoredLayers=renderedScene.layers?.length?renderedScene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id); setStrokeUndo([]); setStrokeRedo([]); setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setGlowEnabled(scene.glowEnabled ?? false); setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')); setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()); setOnionRange(scene.onionRange ?? 1); setOnionOpacity(scene.onionOpacity ?? 0.32); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
   const removeCloudProject = async (id:string) => { if(!window.confirm('Archive this cloud project?'))return; setCloudBusy(true); try{await archiveCloudProject(id);if(id===cloudProjectId){setCloudProjectId(null);setCloudRevision(null);}await refreshCloudProjects();}catch(error){setCloudError(error instanceof Error?error.message:'Could not archive cloud project');}finally{setCloudBusy(false);} };
-  const cloudSave = async () => { setSaved('saving'); setCloudError(''); try { const scene=createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter, documentWidth, documentHeight); scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames; const document={...scene,animationDocument:mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame)}; const project=cloudProjectId && cloudRevision ? await updateCloudProject(cloudProjectId,document,cloudRevision,sceneName.trim() || 'Untitled scene') : await createCloudProject(sceneName.trim() || 'Untitled scene',document); setCloudProjectId(project.id); setCloudRevision(project.revision ?? 1); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Cloud save failed'); setSaved('error'); } };
+  const cloudSave = async () => { setSaved('saving'); setCloudError(''); try { const scene=makeScene(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter, documentWidth, documentHeight); scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames; const document={...scene,animationDocument:mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame)}; const project=cloudProjectId && cloudRevision ? await updateCloudProject(cloudProjectId,document,cloudRevision,sceneName.trim() || 'Untitled scene') : await createCloudProject(sceneName.trim() || 'Untitled scene',document); setCloudProjectId(project.id); setCloudRevision(project.revision ?? 1); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Cloud save failed'); setSaved('error'); } };
   const queueGpuRender = async () => {
     setGpuBusy(true);setCloudError('');
     try {
-      const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
+      const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
       const document={...scene,animationDocument:mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame)};
       let projectId=cloudProjectId;
       if(projectId&&cloudRevision){const project=await updateCloudProject(projectId,document,cloudRevision,sceneName.trim()||'Untitled scene');setCloudRevision(project.revision??cloudRevision);}
@@ -1050,7 +1092,7 @@ export default function App() {
   };
 
   const exportJson = () => {
-    const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;const animationExport=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);const blob=new Blob([JSON.stringify(animationExport,null,2)],{type:'application/json'});
+    const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;scene.fps=animationDocument?.fps??scene.fps;const animationExport=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);const blob=new Blob([JSON.stringify(animationExport,null,2)],{type:'application/json'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
@@ -1063,9 +1105,9 @@ export default function App() {
   const seekFrame = (frame: number,stopPlayback=true) => {
     const duration=animationDocument?.durationFrames??73;
     const nextFrame=Math.max(0,Math.min(duration-1,Math.floor(frame)));
-    if(stopPlayback)setPlaying(false);setCurrentFrame(nextFrame);
+    if(stopPlayback){setPlaying(false);if(audioRef.current){audioRef.current.pause();audioRef.current.currentTime=Math.max(0,(nextFrame-audioOffsetFrames)/(animationDocument?.fps??24));}}setCurrentFrame(nextFrame);
     if(animationDocument){
-      const template=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+      const template=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       const scene=animationDocumentFrameToScene(animationDocument,template,nextFrame);
       setStrokes(scene.drawings);setLayers(scene.layers??layers);setSelectedStrokeIndices([]);
       setRig(current=>({...current,bones:current.bones.map(bone=>({...bone,angle:scene.rig.bones.find(item=>item.id===bone.id)?.angle??bone.angle}))}));
@@ -1126,6 +1168,7 @@ export default function App() {
 
   return (
     <main className="app-shell">
+      <audio ref={audioRef} src={audioDataUrl} preload="auto" />
       <header className="topbar">
         <div className="brand"><div className="brand-mark">C</div><div><strong>CRAFT<span>OS</span></strong><small>CREATIVE OPERATING SYSTEM</small></div></div>
         <div className="project-name"><span className="live-dot" /> Craft Motion <span className="muted">/</span> <input className="scene-name-input" aria-label="Scene name" maxLength={80} value={sceneName} onChange={event=>setSceneName(event.target.value)} /> <span className="chevron">⌄</span></div>
@@ -1241,6 +1284,11 @@ export default function App() {
             <div className="ruler">{Array.from({length:Math.ceil((animationDocument?.durationFrames??72)/12)},(_,index)=>index*12).map(frame=><button key={frame} onClick={()=>seekFrame(frame)}>{frame}</button>)}</div>
             <div className="track"><span className="track-name">Rig · Pose</span><div className="track-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument?.durationFrames??72)-1)));}}>{keyframes.map(key=><i key={key.frame} title={"Pose key "+key.frame} style={{position:"absolute",left:(key.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/></div></div>
             {animationDocument?.layers.filter(layer=>layer.type!=='group').map(layer=><div className="track" key={layer.id}><button className="track-name exposure-layer-name" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><div className="track-lane exposure-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument.durationFrames)-1)));}}>{layer.exposures.map(exposure=><button key={exposure.id} className={'exposure-block '+(exposureAtFrame(layer,currentFrame)?.id===exposure.id?'active':'')} title={`Frame ${exposure.frame} · hold ${exposure.hold}`} style={{left:(exposure.frame/Math.max(1,animationDocument.durationFrames-1)*100)+'%',width:(Math.max(1,exposure.hold)/Math.max(1,animationDocument.durationFrames)*100)+'%'}} onClick={event=>{event.stopPropagation();setActiveLayerId(layer.id);seekFrame(exposure.frame);}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,animationDocument.durationFrames-1)*100)+'%'}}/></div></div>)}
+            {audioDataUrl&&<div className="audio-track"><div className="selection-actions"><strong>Audio · {audioName}</strong><label>Offset (frames) <input aria-label="Audio offset frames" type="number" value={audioOffsetFrames} onChange={event=>setAudioOffsetFrames(Math.max(-9999,Math.min(9999,Math.round(Number(event.target.value)||0))))}/></label><button className="small-action" onClick={()=>setAudioMarkers(items=>[...items.filter(m=>m.frame!==currentFrame),{frame:currentFrame,label:'Sync '+currentFrame}].sort((a,b)=>a.frame-b.frame))}>+ Sync marker</button><button className="small-action" onClick={()=>{setAudioDataUrl(undefined);setAudioName(undefined);setAudioMarkers([]);setAudioOffsetFrames(0);}}>Remove audio</button></div>
+              <div role="group" aria-label="Audio waveform and sync markers" style={{position:'relative',height:48,background:'#18202c',cursor:'crosshair'}} onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.floor(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument?.durationFrames??72)-1)));}}>
+                <svg viewBox="0 0 256 40" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true">{waveform.map((peak,i)=><line key={i} x1={i} x2={i} y1={20-peak*18} y2={20+peak*18} stroke="#00c9df" strokeWidth="0.8"/>)}</svg>
+                {audioMarkers.map(marker=><span key={marker.frame} title={marker.label} style={{position:'absolute',left:(marker.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+'%',top:0,color:'#ffb800'}}>▼</span>)}
+              </div><div className="selection-actions">{audioMarkers.map(marker=><button key={marker.frame} className="small-action" onClick={()=>seekFrame(marker.frame)}>{marker.label}</button>)}<small>{audioDuration.toFixed(2)}s</small></div></div>}
             <div className="timeline-foot"><label>Duration <input type="number" min="1" max="9999" value={animationDocument?.durationFrames??72} onChange={event=>{const duration=Math.max(1,Math.floor(Number(event.target.value)||1));setAnimationDocument(current=>current?{...current,durationFrames:duration,loop:{...current.loop,end:Math.min(current.loop.end,duration-1)}}:current);if(currentFrame>=duration)seekFrame(duration-1);}}/> frames</label><label>FPS <input type="number" min="1" max="120" value={animationDocument?.fps??24} onChange={event=>setAnimationDocument(current=>current?{...current,fps:Math.max(1,Math.min(120,Math.floor(Number(event.target.value)||24)))}:current)}/></label></div>
           </div>
         </section>
