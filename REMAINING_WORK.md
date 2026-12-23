@@ -36,3 +36,6 @@ Added studio help and keyboard controls (V select, B brush, H pan, K playback, a
 
 - Raster and vector content now composite in layer stack order rather than drawing all raster content behind all vectors. Blank-document vector rendering also respects parent group visibility and opacity.
 - Latest code commit before this ledger: ec8e3730a0d657e0119cb7dd756f5576bdc05e29. No matching workflow run was returned at the time of this update. Browser and device acceptance remains pending.
+
+## Playback correction
+Commit 66e0c446c5d6828d26f54579dbec0cfde1079bc5 preserves the final frame at non-loop playback end and bounds audio seek to decoded duration. Fresh CI and interactive verification pending. M6–15 remain partial; M16 remains gated.
