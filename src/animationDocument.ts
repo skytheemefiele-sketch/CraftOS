@@ -631,7 +631,8 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
   });
   const preservedGroups=source.layers.filter(layer=>layer.type==='group'&&!base.layers.some(item=>item.id===layer.id));
   const bones=base.bones.length?base.bones:source.bones;
-  const poseByFrame=new Map(source.poseKeyframes.map(key=>[key.frame,key]));
+  // The studio key list is authoritative: deleted or retimed keys must not reappear on save.
+  const poseByFrame=new Map<number,PoseKeyframe>();
   for(const key of base.poseKeyframes)poseByFrame.set(key.frame,{...poseByFrame.get(key.frame),...key,poses:[...key.poses]});
   return {...source,id:scene.id,name:scene.name,width:scene.width??source.width,height:scene.height??source.height,fps:scene.fps||source.fps,durationFrames,layers:[...layers,...preservedGroups],bones,poseKeyframes:[...poseByFrame.values()].filter(key=>key.frame<durationFrames).sort((a,b)=>a.frame-b.frame),activeFrame:Math.max(0,Math.min(durationFrames-1,activeFrame)),loop:{...source.loop,end:Math.min(source.loop.end,durationFrames-1)}};
 }
