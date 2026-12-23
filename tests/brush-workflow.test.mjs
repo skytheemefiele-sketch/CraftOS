@@ -21,3 +21,10 @@ test('screen-space brush width compensates for zoom',()=>{
  assert.equal(documentBrushWidth(8,200,'document'),8);
  assert.equal(documentBrushWidth(8,25,'screen'),32);
 });
+
+test('brush texture, tip and spacing survive preset validation',()=>{
+ const p=parseBrush({tip:'square',texture:0.7,spacing:0.3});
+ assert.equal(p.tip,'square');assert.equal(p.texture,0.7);assert.equal(p.spacing,0.3);
+ assert.equal(parseBrush({tip:'invalid',texture:2,spacing:-1}).tip,'round');
+ assert.equal(parseBrush({texture:2}).texture,1);
+});
