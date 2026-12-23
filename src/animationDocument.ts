@@ -601,9 +601,25 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
     id:bone.id,name:bone.name,parentId:bone.parentId,length:bone.length,angle:bone.angle,
     pivot:{...bone.pivot},constraint:bone.constraint?{...bone.constraint}:undefined,start:{...bone.bindStart},end:{...bone.bindEnd}
   }));
-  const frameKey=[...document.poseKeyframes].filter(key=>key.frame<=safeFrame).sort((a,b)=>b.frame-a.frame)[0];
   const rig={...template.rig,bones:[...template.rig.bones.filter(bone=>!customBones.some(item=>item.id===bone.id)),...customBones]};
-  if(frameKey)rig.bones=rig.bones.map(bone=>({...bone,angle:frameKey.poses.find(pose=>pose.boneId===bone.id)?.angle??bone.angle}));
+  const orderedKeys=[...document.poseKeyframes].sort((a,b)=>a.frame-b.frame);
+  rig.bones=rig.bones.map(bone=>{
+    const keys=orderedKeys.filter(key=>key.poses.some(pose=>pose.boneId===bone.id));
+    if(!keys.length)return bone;
+    const left=[...keys].reverse().find(key=>key.frame<=safeFrame)??keys[0];
+    const right=keys.find(key=>key.frame>=safeFrame)??keys[keys.length-1];
+    const from=left.poses.find(pose=>pose.boneId===bone.id)!.angle;
+    const to=right.poses.find(pose=>pose.boneId===bone.id)!.angle;
+    let t=Math.max(0,Math.min(1,(safeFrame-left.frame)/Math.max(1,right.frame-left.frame)));
+    const easing=left.channelEasing?.[bone.id]??left.easing;
+    if(easing==='hold')t=t>=1?1:0;
+    else if(easing==='ease-in')t=t*t;
+    else if(easing==='ease-out')t=1-(1-t)*(1-t);
+    else if(easing==='ease-in-out')t=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+    const delta=Math.atan2(Math.sin(to-from),Math.cos(to-from));
+    const angle=from+delta*t;
+    return {...bone,angle:bone.constraint?Math.max(bone.constraint.min,Math.min(bone.constraint.max,angle)):angle};
+  });
   return {...template,id:document.id,name:document.name,width:document.width,height:document.height,fps:document.fps,durationFrames:document.durationFrames,rig,drawings,layers,keyframes:document.poseKeyframes.map(key=>({frame:key.frame,target:{...template.rig.target},root:{...template.rig.root},boneAngles:Object.fromEntries(key.poses.map(pose=>[pose.boneId,pose.angle])),easing:key.easing,channelEasing:key.channelEasing ? {...key.channelEasing} : undefined}))};
 }
 
