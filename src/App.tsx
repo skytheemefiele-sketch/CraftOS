@@ -418,9 +418,9 @@ export default function App() {
   useEffect(() => {
     let active = true;
     setHydrated(false);
-    Promise.all([loadScene(sceneId), loadAnimationDocument(sceneId)]).then(([legacyScene, animationDocument]) => {
+    Promise.all([loadScene(sceneId), loadAnimationDocument(sceneId).catch(() => null)]).then(([legacyScene, animationDocument]) => {
       if (!active) return;
-      const scene = legacyScene ?? (animationDocument ? animationDocumentToScene(animationDocument) : null);
+      const scene = legacyScene ?? (animationDocument ? animationDocumentToScene(animationDocument, createSceneChunk(starterRig())) : null);
       if (scene?.rig) {
         setDocumentWidth(scene.width ?? animationDocument?.width ?? 1080);
         setDocumentHeight(scene.height ?? animationDocument?.height ?? 1920);
@@ -482,7 +482,7 @@ export default function App() {
     const layer = layers.find(item => item.id === activeLayerId);
     if (!layer || layer.locked || !layer.visible) return;
     const targetIndex = [...strokes].map((stroke, index) => ({ stroke, index })).reverse().find(({ stroke }) =>
-      stroke.layerId === activeLayerId && stroke.points.length >= 4 &&
+      (stroke.layerId ?? layers[0]?.id) === activeLayerId && stroke.points.length >= 4 &&
       Math.hypot(stroke.points[0].x - stroke.points[stroke.points.length - 1].x, stroke.points[0].y - stroke.points[stroke.points.length - 1].y) < 0.02 &&
       isPointInPolygon(point, stroke.points)
     )?.index;
