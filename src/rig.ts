@@ -59,6 +59,16 @@ export type SceneChunk = {
   showCharacter?: boolean;
 };
 
+export const createBlankRig = (id = 'blank-rig'): CraftRig => ({
+  version: 1,
+  id,
+  name: 'Blank animation',
+  root: { x: 0.5, y: 0.5 },
+  bones: [],
+  target: { x: 0.5, y: 0.5 },
+  bend: 1
+});
+
 export const starterRig = (): CraftRig => ({
   version: 1,
   id: 'starter-rig',
@@ -79,6 +89,9 @@ export const starterRig = (): CraftRig => ({
 });
 
 export function normalizeRig(rig: CraftRig): CraftRig {
+  // Only the canonical legacy starter rig receives legacy default bones.
+  // Empty and user-authored rigs must remain exactly as authored.
+  if (rig.id !== 'starter-rig') return {...rig, bones: rig.bones.map(bone => ({...bone}))};
   const defaults = starterRig();
   const bones = defaults.bones.map(base => ({...base, ...(rig.bones.find(bone => bone.id === base.id) ?? {})}));
   const known = new Set(defaults.bones.map(bone => bone.id));
