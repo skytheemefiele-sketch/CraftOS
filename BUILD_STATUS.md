@@ -97,3 +97,12 @@ The authorised 16-stage build has started on branch `craftos/build-2026-12-23` (
 - Added Node regression coverage for malformed nested layer, bone, pose, mesh vertex and influence payloads in tests/scene-document.test.mjs.
 - Changes are on craftos/build-2026-12-23, PR #2. Latest head: cb5f9a7c5e723e047954cb345c45882407d17ad6. GitHub Actions runs #338–#340 have been queued/started for the sequential commits; none is yet recorded as passed for the latest head. Previous head 66919e8d76aeba3496614b98785fc52fa839b8b6 passed run #337.
 - This is a core architecture reliability improvement, not completion of milestone 2. The v2 model is still not integrated as the live persisted editor document. No browser/device acceptance, merge or production deployment has occurred.
+
+
+### Artwork-first document storage foundation — 23 Dec 2026
+- Tightened the v2 document boundary: required nested collections (cels, strokes, meshes, points, exposures, pose arrays and mesh triangle arrays) are checked before semantic validation; stroke geometry/tool/colour/width and bone pivots are validated.
+- Added regression cases for missing persisted collections, malformed stroke geometry and missing/invalid pivot/loop data.
+- Added a separate IndexedDB `animation-documents` object store (database version 2) with validated save/load, list and delete operations for artwork-first AnimationDocument records. Existing `scene-chunks` records are preserved; this is a parallel storage foundation, not yet a live editor migration or dual-read conversion.
+- Commits: `fde74f0` (document contract), `56a1902` (regression tests), `2e52a4d` (IndexedDB document storage).
+- Latest code head: `2e52a4d79b1297a2da2adc8949d0dd031e265d28`. No GitHub Actions run has yet been returned for the latest commits; do not claim this head passed tests/typecheck/build. Run #341 passed on earlier head `229f5dfc35b1c3b4b30a5cdecd31370e7bbc826e`.
+- Milestone 2 remains in progress: the new storage path is not yet wired into the studio's active document lifecycle. No browser/device acceptance, merge or production deployment has occurred.
