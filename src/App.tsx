@@ -1100,7 +1100,7 @@ export default function App() {
         }
         return;
       }
-      setSelectedBoneId(null);return;
+      setSelectedBoneId(null);customBoneDragRef.current=null;poseDragRef.current=null;return;
     }
     if(point){
       if(isLayerLocked(activeLayerId))return;
@@ -1114,6 +1114,7 @@ export default function App() {
         return;
       }
       if(!event.shiftKey)setSelectedStrokeIndices([]);
+      strokeDragRef.current=null;
       return;
     }
   };
