@@ -366,7 +366,7 @@ export default function App() {
       if(parent&&bone.parentId){
         const parentBone=customBones.find(item=>item.id===bone.parentId);
         const parentBindAngle=parentBone?.start&&parentBone.end?Math.atan2((parentBone.end.y-parentBone.start.y)*h,(parentBone.end.x-parentBone.start.x)*w):parent.angle;
-        start=parent.end;
+        start=bone.parentJoint==='start'?parent.start:parent.end;
         worldAngle=parent.angle+(bindAngle-parentBindAngle)+bone.angle;
       }
       const baseLength=Math.hypot(bindEnd.x-bindStart.x,bindEnd.y-bindStart.y);
@@ -1868,12 +1868,13 @@ export default function App() {
                     if(canvas){
                       const dx=(boneDraftEnd.x-boneDraftStart.x)*canvas.clientWidth,dy=(boneDraftEnd.y-boneDraftStart.y)*canvas.clientHeight;
                       if(Math.hypot(dx,dy)>8){
-                        const parent=rig.bones.filter(item=>item.end).map(item=>({bone:item,distance:Math.hypot((item.end!.x-boneDraftStart.x)*canvas.clientWidth,(item.end!.y-boneDraftStart.y)*canvas.clientHeight)})).sort((x,y)=>x.distance-y.distance)[0];
-                        const parentId=parent&&parent.distance<22?parent.bone.id:null;
-                        const start=parent&&parent.distance<22?parent.bone.end!:boneDraftStart;
+                        const parent=rig.bones.filter(item=>item.start&&item.end&&item.visible!==false).flatMap(bone=>(['start','end'] as const).map(joint=>({bone,joint,point:bone[joint]!,distance:Math.hypot((bone[joint]!.x-boneDraftStart.x)*canvas.clientWidth,(bone[joint]!.y-boneDraftStart.y)*canvas.clientHeight)}))).sort((x,y)=>x.distance-y.distance)[0];
+                        const snapped=parent&&parent.distance<22;
+                        const parentId=snapped?parent.bone.id:null;
+                        const start=snapped?parent.point:boneDraftStart;
                         const id='custom-'+crypto.randomUUID();
-                        setRig(current=>({...current,bones:[...current.bones,{id,name:'Bone '+(current.bones.filter(item=>item.start&&item.end).length+1),parentId,length:Math.hypot(boneDraftEnd.x-start.x,boneDraftEnd.y-start.y),angle:0,start,end:boneDraftEnd}]}));
-                        setSelectedBoneId(id);
+                        setRig(current=>({...current,bones:[...current.bones,{id,name:'Bone '+(current.bones.filter(item=>item.start&&item.end).length+1),parentId,parentJoint:snapped?parent.joint:undefined,length:Math.hypot(boneDraftEnd.x-start.x,boneDraftEnd.y-start.y),angle:0,start,end:boneDraftEnd}]}));
+                        setSelectedBoneId(id);setSelectedBoneIds([id]);
                       }
                     }
                   }
