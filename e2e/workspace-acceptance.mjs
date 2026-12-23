@@ -301,6 +301,17 @@ try {
   await page.getByRole('button',{name:'Refine mesh',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Refine mesh',exact:true}).isEnabled(),true);
   console.log('P2-06: automatic binding followed by editable weight painting');
+  // Pose keys and artwork exposures have independent controls.
+  await page.getByRole('tab',{name:'Frame',exact:true}).click();
+  await page.getByRole('button',{name:'Blank cel',exact:true}).click();
+  await page.getByRole('button',{name:'Add pose key',exact:true}).click();
+  await page.getByLabel('Frame pose interpolation',{exact:true}).selectOption('hold');
+  await page.getByRole('button',{name:'Copy pose key',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Paste pose key',exact:true}).isEnabled(),true);
+  await page.getByRole('button',{name:'Duplicate cel',exact:true}).click();
+  await page.getByRole('button',{name:'Paste pose key',exact:true}).click();
+  assert.equal(await page.getByLabel('Frame pose interpolation',{exact:true}).inputValue(),'hold');
+  console.log('P3-04: independent cel and pose-key controls');
   // PNG output and sequence use the actual browser download path.
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   await page.getByLabel('Transparent PNG',{exact:true}).check();
