@@ -11,7 +11,7 @@ export function setSmoothNodeHandles<T extends DrawingPoint>(points:T[],index:nu
   return points.map((point,pointIndex)=>pointIndex===index?{...point,handleIn:{x:current.x-dx,y:current.y-dy},handleOut:{x:current.x+dx,y:current.y+dy}}:point);
 }
 export function clearNodeHandles<T extends DrawingPoint>(points:T[],index:number):T[] {
-  return points.map((point,pointIndex)=>pointIndex===index?(({handleIn:_in,handleOut:_out,...rest})=>rest)(point) as T:point);
+  return points.map((point,pointIndex)=>{if(pointIndex!==index)return point;const next={...point};delete next.handleIn;delete next.handleOut;return next as T;});
 }
 
 export function shapePoints(tool: ShapeTool, start: Vec2, end: Vec2): DrawingPoint[] {
@@ -126,7 +126,7 @@ export function insertPointOnStroke<T extends DrawingPoint>(points:T[],point:Vec
   if(!best||best.distance>tolerance||best.t<0.02||best.t>0.98)return null;
   const start=points[best.segment-1],end=points[best.segment];
   const pressure=(start.pressure??0.5)+((end.pressure??0.5)-(start.pressure??0.5))*best.t;
-  const inserted={...start,x:best.x,y:best.y,pressure} as T;
+  const inserted={...start,x:best.x,y:best.y,pressure,handleIn:undefined,handleOut:undefined} as T;
   return {points:[...points.slice(0,best.segment),inserted,...points.slice(best.segment)],index:best.segment};
 }
 
