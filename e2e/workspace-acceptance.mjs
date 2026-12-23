@@ -555,9 +555,9 @@ try {
   await page.getByText('1 SELECTED',{exact:true}).waitFor();
   const welded=await backupWeld();assert.equal(welded.length,1);
   assert.ok(welded[0].points.length>=3);
-  await page.getByRole('button',{name:'Undo stroke',exact:true}).click();
+  await page.getByRole('button',{name:'Undo',exact:true}).click();
   const undone=await backupWeld();assert.equal(undone.length,2);
-  await page.getByRole('button',{name:'Redo stroke',exact:true}).click();
+  await page.getByRole('button',{name:'Redo',exact:true}).click();
   const redone=await backupWeld();assert.equal(redone.length,1);
   console.log('P0-23/P1-09: endpoint weld, undo and redo via UI and project backup');
 
