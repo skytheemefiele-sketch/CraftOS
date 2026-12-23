@@ -420,14 +420,14 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-11 — P2 — Artwork binding and deformation
 - Requirement: Pins/handles, joint falloff and local mesh constraints.
-- Status: **NOT IMPLEMENTED**
-- Implementation evidence: No dedicated pin, joint-falloff or local mesh-constraint editing workflow was found in the inspected UI; bone angular constraints are a different feature.
+- Status: **PARTIAL**
+- Implementation evidence: Pinned vertices and editable layer/rig connection controls exist. Joint falloff painting and local mesh constraint authoring remain incomplete.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-12 — P2 — Artwork binding and deformation
 - Requirement: Corrective shapes for shoulders, elbows, wrists, hips, knees and face.
-- Status: **NOT IMPLEMENTED**
-- Implementation evidence: No corrective-shape authoring or evaluation workflow was found in the inspected application or deformation model.
+- Status: **PARTIAL**
+- Implementation evidence: Selected vertices support bone-driven corrective offsets and target angles. Full named joint/face corrective shape workflows and browser acceptance remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-13 — P2 — Artwork binding and deformation
@@ -546,8 +546,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-04 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Node/graph view for advanced compositing and rig connections (later phase; not required before the basic editor).
-- Status: **NOT IMPLEMENTED**
-- Implementation evidence: Advanced node/graph compositing view is not established in the inspected workspace; original requirement explicitly labels it later phase.
+- Status: **PARTIAL**
+- Implementation evidence: Connection graph view exposes layer group parenting and rig hierarchy; advanced compositing nodes and full rig connection editing remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-05 — P4 — Scene, camera, compositing, export and polish
@@ -564,8 +564,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-07 — P4 — Scene, camera, compositing, export and polish
 - Requirement: GIF/WebP export where supported.
-- Status: **NOT IMPLEMENTED**
-- Implementation evidence: PNG and video export actions exist; no GIF or animated WebP export action was found in the inspected UI. WebP is accepted as an image import.
+- Status: **PARTIAL**
+- Implementation evidence: Animated GIF export is wired to bounded frame capture and a looping GIF89a encoder. Animated WebP export and browser output acceptance remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-08 — P4 — Scene, camera, compositing, export and polish
@@ -659,3 +659,11 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Brush opacity, pressure curve, taper, preview and independent locally persisted brush/pencil/sketch settings: code head 1487169cea593da3015d74c4988b8523da33df61, CI #607 passed.
 - Eraser size/presets and active-layer protection: 1a2e0d05b0ef4bf27301b0a63d105a1d4feb7f00; regression assertions fff002a184cdc5f1c7a2e5b982d5034beb898bd4. CI not yet confirmed for this head.
 - P0-20, P0-21, P0-28 and P1-04 remain PARTIAL. No acceptance closures claimed. Recount: 95 open, 23 implemented/unverified, 68 partial, 4 not implemented, 0 verified.
+
+## Four previously unimplemented criteria — implementation batch
+- P2-11: pinned vertices; joint falloff and local constraints still incomplete.
+- P2-12: bone-angle-driven per-vertex corrective offsets, editable in inspector; full shape workflow still incomplete.
+- P4-04: connection graph view for layer parenting and rig hierarchy; advanced compositing graph still incomplete.
+- P4-07: bounded animated GIF export and GIF container tests; animated WebP not implemented.
+- Code commits 91202d5, 6146bf3, 6562792, c6b07e1, 0e84a98, 2b119b6, 9e28541. CI acceptance pending for latest head.
+- Recount: 95 open; 23 implemented/unverified, 72 partial, 0 not implemented, 0 verified. Partial is not complete.
