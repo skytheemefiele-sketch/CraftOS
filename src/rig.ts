@@ -57,6 +57,8 @@ export type SceneChunk = {
   customRigBinding?: boolean;
   /** Whether the starter character/rig is visible in this document. */
   showCharacter?: boolean;
+  /** Opaque document-stage fill used by preview and non-transparent exports. */
+  backgroundColor?: string;
 };
 
 export const createBlankRig = (id = 'blank-rig'): CraftRig => ({
