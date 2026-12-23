@@ -276,6 +276,50 @@ export default function App() {
         ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();
       }
     };
+    // Render v2 weighted artwork meshes and deform each vertex from its bind pose.
+    if(animationDocument){
+      for(const layer of animationDocument.layers){
+        if(!layer.visible)continue;
+        const exposure=exposureAtFrame(layer,currentFrame);
+        const cel=exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):undefined;
+        for(const mesh of cel?.meshes??[]){
+          const posed=mesh.vertices.map(vertex=>{
+            let total=0,x=0,y=0;
+            for(const influence of vertex.influences){
+              const bone=animationDocument.bones.find(item=>item.id===influence.boneId);
+              const pose=bone?resolveCustomPose(bone.id):null;
+              if(!bone||!pose)continue;
+              const ax=bone.bindStart.x*w,ay=bone.bindStart.y*h,bx=bone.bindEnd.x*w,by=bone.bindEnd.y*h;
+              const bindAngle=Math.atan2(by-ay,bx-ax),bindLength=Math.hypot(bx-ax,by-ay)||1;
+              const px=vertex.position.x*w,py=vertex.position.y*h;
+              const localX=(px-ax)*Math.cos(bindAngle)+(py-ay)*Math.sin(bindAngle);
+              const localY=-(px-ax)*Math.sin(bindAngle)+(py-ay)*Math.cos(bindAngle);
+              const poseAngle=Math.atan2(pose.end.y-pose.start.y,pose.end.x-pose.start.x);
+              const poseLength=Math.hypot(pose.end.x-pose.start.x,pose.end.y-pose.start.y);
+              const scale=poseLength/bindLength;
+              x+=(pose.start.x+Math.cos(poseAngle)*localX*scale-Math.sin(poseAngle)*localY)*influence.weight;
+              y+=(pose.start.y+Math.sin(poseAngle)*localX*scale+Math.cos(poseAngle)*localY)*influence.weight;
+              total+=influence.weight;
+            }
+            return total>0?{x:x/total,y:y/total}:{x:vertex.position.x*w,y:vertex.position.y*h};
+          });
+          ctx.save();ctx.globalAlpha=clamp(layer.opacity,0,1);
+          for(const triangle of mesh.triangles){
+            const a=posed[triangle[0]],b=posed[triangle[1]],c=posed[triangle[2]];
+            ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.closePath();
+            ctx.fillStyle=activeTool==='weight'?'rgba(0,229,255,.10)':'rgba(0,229,255,.035)';
+            ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;ctx.fill();ctx.stroke();
+          }
+          posed.forEach((point,index)=>{
+            const weight=mesh.vertices[index].influences.find(item=>item.boneId===selectedBoneId)?.weight??0;
+            ctx.beginPath();ctx.arc(point.x,point.y,activeTool==='weight'?6:3.5,0,Math.PI*2);
+            ctx.fillStyle=activeTool==='weight'?`rgba(255,82,112,${0.2+weight*.8})`:'rgba(0,229,255,.8)';ctx.fill();
+            ctx.strokeStyle='#10141d';ctx.lineWidth=1;ctx.stroke();
+          });
+          ctx.restore();
+        }
+      }
+    }
     strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
     if(selectedStrokeIndices.length){
       const selected=strokes.filter((_,index)=>selectedStrokeIndices.includes(index));
@@ -389,7 +433,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
