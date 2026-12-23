@@ -765,3 +765,29 @@ export function moveExposure(layer:AnimationLayer,exposureId:string,frame:number
   if(layer.exposures.some(item=>item.id!==exposureId&&frame<item.frame+item.hold&&item.frame<frame+exposure.hold))throw new Error('Exposure overlaps another cel');
   return {...layer,exposures:layer.exposures.map(item=>item.id===exposureId?{...item,frame}:item).sort((a,b)=>a.frame-b.frame)};
 }
+
+/** Portable project backup includes the legacy scene metadata (audio, camera,
+ * effects and reference images) as well as the complete multi-cel document.
+ * Import always assigns a new project identity, never overwriting a project. */
+export function restoreProjectBackup(value: unknown, newId: string): { scene: SceneChunk; document: AnimationDocument } {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid project backup');
+  const backup = value as { format?: unknown; version?: unknown; scene?: SceneChunk; document?: unknown };
+  if (backup.format !== 'craft-motion-project' || backup.version !== 1) throw new Error('Unsupported project backup format');
+  assertValidAnimationDocument(backup.document);
+  const document = backup.document;
+  const scene = backup.scene;
+  if (!scene || scene.version !== 1 || scene.id !== document.id ||
+      !scene.rig || !Array.isArray(scene.rig.bones) || !scene.rig.root || !scene.rig.target ||
+      !Array.isArray(scene.drawings) || !Array.isArray(scene.keyframes) ||
+      typeof scene.name !== 'string' || !newId.trim()) throw new Error('Invalid project scene');
+  const point = (p: unknown) => !!p && typeof p === 'object' &&
+    Number.isFinite((p as Vec2).x) && Number.isFinite((p as Vec2).y);
+  if (!point(scene.rig.root) || !point(scene.rig.target) ||
+      scene.rig.bones.some(b => !b || typeof b.id !== 'string' || !Number.isFinite(b.angle) || !Number.isFinite(b.length))) {
+    throw new Error('Invalid project rig');
+  }
+  return {
+    scene: { ...scene, id: newId, updatedAt: Date.now() },
+    document: { ...document, id: newId }
+  };
+}
