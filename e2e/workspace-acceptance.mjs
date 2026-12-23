@@ -491,4 +491,33 @@ try {
   console.log('P1-05: polyline, polygon and freeform persisted');
 
 
+  // Brush, pencil and eraser: actual artwork creation and segment removal.
+  await page.goto(base+'/motion/ink-acceptance?preset=blank');
+  const inkStage=page.locator('canvas.rig-canvas');await inkStage.waitFor();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  await inkStage.scrollIntoViewIfNeeded();
+  const ib=await inkStage.boundingBox();assert.ok(ib);
+  const iv=(x,y)=>[ib.x+ib.width*x,ib.y+ib.height*y];
+  const inkDrag=async(x1,y1,x2,y2)=>{await page.mouse.move(...iv(x1,y1));await page.mouse.down();await page.mouse.move(...iv(x2,y2),{steps:16});await page.mouse.up();};
+  await inkDrag(.2,.3,.8,.3);
+  await page.getByRole('button',{name:'Pencil tool',exact:true}).click();
+  await inkDrag(.2,.65,.8,.65);
+  const beforeInk=page.waitForEvent('download');
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByRole('button',{name:'Backup project',exact:true}).click();
+  const beforeDoc=JSON.parse(await readFile(await (await beforeInk).path(),'utf8'));
+  assert.equal(beforeDoc.scene.drawings.length,2);
+  await page.getByRole('button',{name:'Stroke eraser tool',exact:true}).click();
+  await page.getByLabel('Eraser mode',{exact:true}).selectOption('segment');
+  await page.getByLabel('Eraser preset',{exact:true}).selectOption('wide');
+  await page.getByLabel('Eraser pressure',{exact:true}).check();
+  await page.mouse.click(...iv(.5,.3));
+  const afterInk=page.waitForEvent('download');
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByRole('button',{name:'Backup project',exact:true}).click();
+  const afterDoc=JSON.parse(await readFile(await (await afterInk).path(),'utf8'));
+  assert.ok(afterDoc.scene.drawings.length>=3,'segment eraser splits the brush stroke');
+  console.log('P0-20/P0-21/P1-01/P1-02/P1-04: brush and pencil drawing, segment eraser and persisted artwork');
+
 } finally { await browser.close(); }
