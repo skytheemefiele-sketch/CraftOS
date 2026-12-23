@@ -1224,46 +1224,45 @@ export default function App() {
   };
 
   const exportVideo = async () => {
-    const canvas = canvasRef.current;
-    if (!canvas || !('MediaRecorder' in window) || !canvas.captureStream) { setSaved('error'); return; }
-    const mimeType = ['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type => MediaRecorder.isTypeSupported(type));
-    if (!mimeType) { setSaved('error'); return; }
-    setExporting(true);
-    setCurrentFrame(0);
-    const canvasStream = canvas.captureStream(24);
-    let audioDestination: MediaStreamAudioDestinationNode | null = null;
-    if (audioRef.current && audioDataUrl) {
-      audioContextRef.current ??= new AudioContext();
-      audioSourceRef.current ??= audioContextRef.current.createMediaElementSource(audioRef.current);
-      audioDestination = audioContextRef.current.createMediaStreamDestination();
-      if(!audioOutputConnectedRef.current){audioSourceRef.current.connect(audioContextRef.current.destination);audioOutputConnectedRef.current=true;}
-      audioSourceRef.current.connect(audioDestination);
-      await audioContextRef.current.resume();
+    const canvas=canvasRef.current;
+    if(!canvas||!('MediaRecorder' in window)||!canvas.captureStream){setCloudError('WebM recording is unavailable in this browser.');return;}
+    const mimeType=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
+    if(!mimeType){setCloudError('This browser cannot record WebM.');return;}
+    const source=snapshotCurrentDocument(),originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
+    const canvasStream=canvas.captureStream(source.fps);
+    let destination:MediaStreamAudioDestinationNode|null=null,stream:MediaStream|null=null,timer:number|undefined;
+    setPlaying(false);setCloudError('');setExporting(true);setPngExport(false);
+    try{
+      if(audioRef.current&&audioDataUrl){
+        audioContextRef.current??=new AudioContext();
+        audioSourceRef.current??=audioContextRef.current.createMediaElementSource(audioRef.current);
+        destination=audioContextRef.current.createMediaStreamDestination();
+        if(!audioOutputConnectedRef.current){audioSourceRef.current.connect(audioContextRef.current.destination);audioOutputConnectedRef.current=true;}
+        audioSourceRef.current.connect(destination);await audioContextRef.current.resume();
+      }
+      setAnimationDocument(source);seekFrame(0,false,source);
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      stream=new MediaStream([...canvasStream.getVideoTracks(),...(destination?.stream.getAudioTracks()??[])]);
+      const recorder=new MediaRecorder(stream,{mimeType}),chunks:BlobPart[]=[];
+      const finished=new Promise<void>((resolve,reject)=>{
+        recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
+        recorder.onerror=()=>reject(new Error('WebM recording failed.'));
+        recorder.onstop=()=>resolve();
+      });
+      recorder.start(200);setPlaying(true);
+      timer=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},source.durationFrames/source.fps*1000);
+      await finished;
+      const url=URL.createObjectURL(new Blob(chunks,{type:mimeType})),link=document.createElement('a');
+      link.href=url;link.download=(sceneName||'craft-motion').replace(/[^a-z0-9-_]+/gi,'-')+'.webm';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+    }catch(error){setCloudError(error instanceof Error?error.message:'WebM export failed.');}
+    finally{
+      if(timer!==undefined)window.clearTimeout(timer);
+      setPlaying(false);audioRef.current?.pause();
+      if(destination&&audioSourceRef.current)audioSourceRef.current.disconnect(destination);
+      (stream??canvasStream).getTracks().forEach(track=>track.stop());
+      setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);
     }
-    const stream = new MediaStream([...canvasStream.getVideoTracks(), ...(audioDestination?.stream.getAudioTracks() ?? [])]);
-    const chunks: BlobPart[] = [];
-    const recorder = new MediaRecorder(stream, { mimeType });
-    recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
-    const finished = new Promise<void>(resolve => {
-      recorder.onstop = () => {
-        setPlaying(false);
-        audioRef.current?.pause();
-        stream.getTracks().forEach(track => track.stop());
-        if(audioDestination && audioSourceRef.current) audioSourceRef.current.disconnect(audioDestination);
-        const blob = new Blob(chunks, { type: mimeType });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement('a');
-        link.href = url; link.download = 'craft-motion-preview.webm'; link.click();
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-        setExporting(false);
-        resolve();
-      };
-    });
-    recorder.start(200);
-    setPlaying(true);
-    if(audioRef.current && audioDataUrl){audioRef.current.currentTime=Math.max(0,-audioOffsetFrames/(animationDocument?.fps??24));void audioRef.current.play().catch(()=>setCloudError('Audio playback was blocked; video will export without the soundtrack.'));}
-    window.setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, (animationDocument?.durationFrames??72)/(animationDocument?.fps??24)*1000);
-    await finished;
   };
 
   const exportJson = () => {
