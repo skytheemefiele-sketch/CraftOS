@@ -226,3 +226,27 @@ test('project dimensions are persisted by the scene factory', () => {
   assert.equal(scene.width, 1280);
   assert.equal(scene.height, 720);
 });
+
+const viewportSource = await readFile(new URL('../src/viewport.ts', import.meta.url), 'utf8');
+const viewportCompiled = ts.transpileModule(viewportSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
+});
+const viewportUrl = 'data:text/javascript;base64,' + Buffer.from(viewportCompiled.outputText).toString('base64');
+const viewportModel = await import(viewportUrl);
+
+test('viewport transform maps screen coordinates to normalized document coordinates', () => {
+  const rect = { left: 10, top: 20, width: 400, height: 600 };
+  const point = viewportModel.screenToDocument(210, 320, rect, 100, { x: 0, y: 0 });
+  assert.ok(Math.abs(point.x - 0.5) < 1e-9);
+  assert.ok(Math.abs(point.y - 0.5) < 1e-9);
+});
+
+test('zoom-at-pointer preserves the document point beneath the cursor', () => {
+  const rect = { left: 10, top: 20, width: 400, height: 600 };
+  const clientX = 140, clientY = 220, pan = { x: 35, y: -18 };
+  const before = viewportModel.screenToDocument(clientX, clientY, rect, 100, pan);
+  const nextPan = viewportModel.zoomAtPoint(rect, clientX, clientY, 100, 240, pan);
+  const after = viewportModel.screenToDocument(clientX, clientY, rect, 240, nextPan);
+  assert.ok(Math.abs(before.x - after.x) < 1e-9);
+  assert.ok(Math.abs(before.y - after.y) < 1e-9);
+});
