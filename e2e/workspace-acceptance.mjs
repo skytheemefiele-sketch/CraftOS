@@ -362,4 +362,38 @@ try {
   for(const frame of frames){const p=await pixelInfo(frame.data);assert.equal(p.alpha,0);assert.equal(p.width,info.width);assert.equal(p.height,info.height);}
   console.log('P4-06: opaque/transparent PNG and three-frame ZIP decoded and checked');
 
+  // Camera export must transform the actual artwork, not just the preview UI.
+  await page.goto(base+'/motion/camera-fidelity?preset=blank');
+  const cameraStage=page.locator('canvas.rig-canvas');await cameraStage.waitFor();
+  await page.getByRole('button',{name:'Rectangle tool',exact:true}).click();
+  await cameraStage.scrollIntoViewIfNeeded();
+  const cb=await cameraStage.boundingBox();assert.ok(cb);
+  await page.mouse.move(cb.x+cb.width*.4,cb.y+cb.height*.4);
+  await page.mouse.down();await page.mouse.move(cb.x+cb.width*.6,cb.y+cb.height*.6,{steps:8});await page.mouse.up();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByLabel('Transparent PNG',{exact:true}).check();
+  const downloadFrame=async()=>{
+    const promise=page.waitForEvent('download');await page.getByRole('button',{name:'PNG',exact:true}).click();
+    return (await readFile(await (await promise).path())).toString('base64');
+  };
+  const artworkBounds=async(base64)=>page.evaluate(async(data)=>{
+    const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+data)).blob());
+    const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+    const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+    const pixels=ctx.getImageData(0,0,c.width,c.height).data;
+    let left=c.width,right=-1,top=c.height,bottom=-1;
+    for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(pixels[(y*c.width+x)*4+3]>100){
+      left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);
+    }
+    return {left,right,top,bottom,width:c.width,height:c.height};
+  },base64);
+  const before=await artworkBounds(await downloadFrame());assert.ok(before.right>before.left);
+  await page.getByLabel('Camera Zoom',{exact:true}).fill('1.5');
+  const after=await artworkBounds(await downloadFrame());
+  assert.ok(after.right-after.left>(before.right-before.left)*1.3,'camera zoom must affect exported art');
+  await page.getByLabel('Camera Centre X',{exact:true}).fill('0.55');
+  const shifted=await artworkBounds(await downloadFrame());
+  assert.ok(shifted.left<after.left,'camera pan must affect exported art');
+  console.log('P4-01: camera zoom and pan affect actual PNG output');
+
 } finally { await browser.close(); }
