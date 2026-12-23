@@ -623,7 +623,7 @@ export default function App() {
     if(!bones.length){setCloudError('Create at least one custom bone before binding weights.');return;}
     const layer=base.layers.find(item=>item.id===activeLayerId);if(!layer)return;
     const triangles:[[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number]]=[[0,1,4],[0,4,3],[1,2,5],[1,5,4],[3,4,7],[3,7,6],[4,5,8],[4,8,7]];
-    try{const nextLayer=createBoundArtworkMesh(layer,currentFrame,'mesh-'+crypto.randomUUID(),meshPoints,triangles,bones);setAnimationDocument({...base,layers:base.layers.map(item=>item.id===layer.id?nextLayer:item)});setActiveTool('weight');setCloudError('Mesh bound. Select a bone, then paint vertex weights on the canvas.');}catch(error){setCloudError(error instanceof Error?error.message:'Could not bind mesh');}
+    try{const nextLayer=createBoundArtworkMesh(layer,currentFrame,'mesh-'+crypto.randomUUID(),meshPoints,triangles,bones);setAnimationDocument({...base,bones,layers:base.layers.map(item=>item.id===layer.id?nextLayer:item)});setActiveTool('weight');setCloudError('Mesh bound. Select a bone, then paint vertex weights on the canvas.');}catch(error){setCloudError(error instanceof Error?error.message:'Could not bind mesh');}
   };
   const paintWeightAt=(point:Vec2)=>{
     const base=animationDocument;if(!base||!selectedBoneId)return;
@@ -767,13 +767,14 @@ export default function App() {
     } catch(error) { setCloudError(error instanceof Error?error.message:'Could not duplicate local project'); }
   };
   const refreshCloudProjects = async () => { setCloudBusy(true); setCloudError(''); try { setCloudProjects(await listCloudProjects()); } catch (error) { setCloudError(error instanceof Error ? error.message : 'Could not load cloud projects'); } finally { setCloudBusy(false); } };
-  const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); setSceneName(project.name); setDocumentWidth(scene.width ?? 1080); setDocumentHeight(scene.height ?? 1920); setShowCharacter(scene.showCharacter ?? true); setRig(normalizeRig(scene.rig)); setCustomRigBinding(scene.customRigBinding ?? false); setStrokes(scene.drawings ?? []); const restoredLayers=scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id); setStrokeUndo([]); setStrokeRedo([]); setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setGlowEnabled(scene.glowEnabled ?? false); setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')); setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()); setOnionRange(scene.onionRange ?? 1); setOnionOpacity(scene.onionOpacity ?? 0.32); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
+  const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk & {animationDocument?:AnimationDocument}; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); const cloudAnimation=scene.animationDocument; const renderedScene=cloudAnimation?animationDocumentFrameToScene(cloudAnimation,scene,cloudAnimation.activeFrame):scene; setAnimationDocument(cloudAnimation??sceneToAnimationDocument(scene,0)); setCurrentFrame(cloudAnimation?.activeFrame??0); setSceneName(project.name); setDocumentWidth(scene.width ?? 1080); setDocumentHeight(scene.height ?? 1920); setShowCharacter(scene.showCharacter ?? true); setRig(normalizeRig(renderedScene.rig)); setCustomRigBinding(scene.customRigBinding ?? false); setStrokes(renderedScene.drawings ?? []); const restoredLayers=renderedScene.layers?.length?renderedScene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id); setStrokeUndo([]); setStrokeRedo([]); setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setGlowEnabled(scene.glowEnabled ?? false); setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')); setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()); setOnionRange(scene.onionRange ?? 1); setOnionOpacity(scene.onionOpacity ?? 0.32); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
   const removeCloudProject = async (id:string) => { if(!window.confirm('Archive this cloud project?'))return; setCloudBusy(true); try{await archiveCloudProject(id);if(id===cloudProjectId){setCloudProjectId(null);setCloudRevision(null);}await refreshCloudProjects();}catch(error){setCloudError(error instanceof Error?error.message:'Could not archive cloud project');}finally{setCloudBusy(false);} };
-  const cloudSave = async () => { setSaved('saving'); setCloudError(''); try { const document=createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter, documentWidth, documentHeight); const project=cloudProjectId && cloudRevision ? await updateCloudProject(cloudProjectId,document,cloudRevision,sceneName.trim() || 'Untitled scene') : await createCloudProject(sceneName.trim() || 'Untitled scene',document); setCloudProjectId(project.id); setCloudRevision(project.revision ?? 1); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Cloud save failed'); setSaved('error'); } };
+  const cloudSave = async () => { setSaved('saving'); setCloudError(''); try { const scene=createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter, documentWidth, documentHeight); scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames; const document={...scene,animationDocument:mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame)}; const project=cloudProjectId && cloudRevision ? await updateCloudProject(cloudProjectId,document,cloudRevision,sceneName.trim() || 'Untitled scene') : await createCloudProject(sceneName.trim() || 'Untitled scene',document); setCloudProjectId(project.id); setCloudRevision(project.revision ?? 1); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Cloud save failed'); setSaved('error'); } };
   const queueGpuRender = async () => {
     setGpuBusy(true);setCloudError('');
     try {
-      const document=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+      const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
+      const document={...scene,animationDocument:mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame)};
       let projectId=cloudProjectId;
       if(projectId&&cloudRevision){const project=await updateCloudProject(projectId,document,cloudRevision,sceneName.trim()||'Untitled scene');setCloudRevision(project.revision??cloudRevision);}
       else{const project=await createCloudProject(sceneName.trim()||'Untitled scene',document);projectId=project.id;setCloudProjectId(project.id);setCloudRevision(project.revision??1);}
@@ -788,7 +789,7 @@ export default function App() {
 
   const exportMp4 = async () => {
     const canvas=canvasRef.current;if(!canvas)return;
-    const originalRig=rig,originalFrame=currentFrame;
+    const originalRig=rig,originalFrame=currentFrame,originalStrokes=strokes,totalFrames=animationDocument?.durationFrames??72,exportFps=animationDocument?.fps??24;
     setExporting(true);setCloudError('');
     try{
       const picker=(window as unknown as {showSaveFilePicker?: (options:unknown)=>Promise<{createWritable:()=>Promise<WritableStream<unknown>>}>}).showSaveFilePicker;
@@ -801,7 +802,7 @@ export default function App() {
       if(!codec)throw new Error('This browser does not expose a compatible MP4 video encoder.');
       const target=fileHandle?new StreamTarget(await fileHandle.createWritable() as never,{chunked:true,chunkSize:4*1024*1024}):new BufferTarget();
       const output=new Output({format,target});
-      const videoSource=new CanvasSource(canvas,{codec,quality:new Quality('high'),transform:{frameRate:24}});
+      const videoSource=new CanvasSource(canvas,{codec,quality:new Quality('high'),transform:{frameRate:exportFps}});
       output.addVideoTrack(videoSource);
       let audioSource:InstanceType<typeof AudioBufferSource>|undefined;
       let decodedAudio:AudioBuffer|undefined;
@@ -810,18 +811,17 @@ export default function App() {
         if(audioCodec){
           const context=audioContextRef.current??new AudioContext();audioContextRef.current=context;
           const response=await fetch(audioDataUrl);decodedAudio=await context.decodeAudioData(await response.arrayBuffer());
-          const frames=Math.max(1,Math.floor(decodedAudio.sampleRate*3)),looped=context.createBuffer(decodedAudio.numberOfChannels,frames,decodedAudio.sampleRate);
+          const frames=Math.max(1,Math.floor(decodedAudio.sampleRate*totalFrames/exportFps)),looped=context.createBuffer(decodedAudio.numberOfChannels,frames,decodedAudio.sampleRate);
           for(let channel=0;channel<decodedAudio.numberOfChannels;channel++){const source=decodedAudio.getChannelData(channel),destination=looped.getChannelData(channel);for(let index=0;index<frames;index++)destination[index]=source[index%source.length];}
           audioSource=new AudioBufferSource({codec:audioCodec,quality:new Quality('high')});output.addAudioTrack(audioSource);
           decodedAudio=looped;
         }
       }
       await output.start();
-      for(let frame=0;frame<72;frame++){
-        setCurrentFrame(frame);
-        setRig({...originalRig,target:sampleTarget(frame),root:sampleRoot(frame),bones:originalRig.bones.map(bone=>({...bone,angle:sampleBoneAngle(Number(frame),String(bone.id))}))});
+      for(let frame=0;frame<totalFrames;frame++){
+        seekFrame(frame,false);
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
-        await videoSource.add(frame/24,1/24);
+        await videoSource.add(frame/exportFps,1/exportFps);
       }
       if(audioSource&&decodedAudio)await audioSource.add(decodedAudio);
       videoSource.close();audioSource?.close();
@@ -834,7 +834,7 @@ export default function App() {
         setSaved('saved');
       }
     }catch(error){setCloudError(error instanceof Error?'MP4 export unavailable: '+error.message:'MP4 export failed. Use WebM preview on this browser.');}
-    finally{setCurrentFrame(originalFrame);setRig(originalRig);setExporting(false);}
+    finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setExporting(false);}
   };
 
   const exportVideo = async () => {
@@ -881,7 +881,7 @@ export default function App() {
   };
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter, documentWidth, documentHeight) }, null, 2)], { type: 'application/json' });
+    const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;const document=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);const blob=new Blob([JSON.stringify(document,null,2)],{type:'application/json'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
