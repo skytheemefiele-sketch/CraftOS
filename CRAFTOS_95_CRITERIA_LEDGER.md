@@ -60,15 +60,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-06 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add document setup: width, height, aspect ratio, frame rate, duration/frame range, background colour/transparency and units.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: src/App.tsx exposes width, height, aspect ratio, pixel units, FPS, duration/work area, background colour and a document-level transparent-stage toggle. src/rig.ts persists backgroundColor/backgroundTransparent; scene hydration, autosave, redraw and reset/new-project paths are wired.
-- Regression/acceptance evidence: background transparency integration assertions added; CI #569 passed. Browser create/edit/save/reopen/export acceptance remains pending.
+- Regression/acceptance evidence: [CI run 51368066239](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51368066239) passed automated tests, typecheck, build and Chromium acceptance on 7978d28446b16bbf40e7bd145a04e614e3125e7b. Browser lifecycle checks cover save-as, opening a copy, restored dimensions/transparency, reload with no rig, setup/pose mode switching; existing checks cover recovery and missed rig selection. Physical device acceptance not claimed.
 
 ### P0-07 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add New, Open, Save, Save As / Duplicate, and Recover Autosave semantics. New must not mean Reset Rig.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: src/App.tsx exposes New local project, Open local, Save project, local duplicate and automatic IndexedDB autosave; portable backup/restore is also present. Explicit Save As and recovery history now create separate copies. IndexedDB retains up to five snapshots per project, at most one per minute; project deletion removes its snapshots. Browser acceptance is pending.
-- Regression/acceptance evidence: source integration tests added; CI #579 passed. Browser interaction/route acceptance remains pending.
+- Regression/acceptance evidence: [CI run 51368066239](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51368066239) passed automated tests, typecheck, build and Chromium acceptance on 7978d28446b16bbf40e7bd145a04e614e3125e7b. Browser lifecycle checks cover save-as, opening a copy, restored dimensions/transparency, reload with no rig, setup/pose mode switching; existing checks cover recovery and missed rig selection. Physical device acceptance not claimed.
 
 ### P0-08 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Make a new local file from the inspector/project menu and from the Create page.
@@ -97,10 +97,10 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-12 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Never route an unsuccessful object/bone selection to root/IK target movement.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Object Select and Rig Select have distinct active tools; a missed rig hit clears selectedBoneId. Browser interaction and pose/root regression acceptance pending.
 - Batch evidence: Missed object and bone selections now explicitly clear stale drag refs. Browser acceptance expanded; execution pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Regression/acceptance evidence: [CI run 51368066239](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51368066239) passed automated tests, typecheck, build and Chromium acceptance on 7978d28446b16bbf40e7bd145a04e614e3125e7b. Browser lifecycle checks cover save-as, opening a copy, restored dimensions/transparency, reload with no rig, setup/pose mode switching; existing checks cover recovery and missed rig selection. Physical device acceptance not claimed.
 
 ### P0-13 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Implement real Hand/Pan with viewport translation; add zoom-at-pointer and fit-stage.
@@ -303,9 +303,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-16 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Separate Rig Setup from Rig Pose/Animate modes.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Setup and Pose phase buttons set distinct rig modes and active tools. Browser workflow acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Regression/acceptance evidence: [CI run 51368066239](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51368066239) passed automated tests, typecheck, build and Chromium acceptance on 7978d28446b16bbf40e7bd145a04e614e3125e7b. Browser lifecycle checks cover save-as, opening a copy, restored dimensions/transparency, reload with no rig, setup/pose mode switching; existing checks cover recovery and missed rig selection. Physical device acceptance not claimed.
 
 ### P1-17 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Add bone by click-drag; child bone begins at an existing joint; branch can begin at any joint.
@@ -375,9 +375,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-28 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Preserve a no-rig state indefinitely; rigging is optional.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Blank rig factory and normalization preserve empty bones; blank project initialization and no-rig inspector guards are present. Browser persistence acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Regression/acceptance evidence: [CI run 51368066239](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51368066239) passed automated tests, typecheck, build and Chromium acceptance on 7978d28446b16bbf40e7bd145a04e614e3125e7b. Browser lifecycle checks cover save-as, opening a copy, restored dimensions/transparency, reload with no rig, setup/pose mode switching; existing checks cover recovery and missed rig selection. Physical device acceptance not claimed.
 
 ### P2-01 — P2 — Artwork binding and deformation
 - Requirement: Bind selected drawing layers to selected skeleton; never require preset character data.
@@ -730,3 +730,7 @@ No criterion is marked complete by this file's creation. Record each status tran
 ## Brush verification batch
 - Promoted P0-28, P1-03, P1-12, P1-13 against CI run 51366836933 on 78320f18ddb7d9b6f663bcb7f043f4a369cc8565. Browser acceptance checks independent settings and project preset restore; brush-workflow tests cover stabilization and zoom sizing. Physical stylus acceptance is not claimed.
 - Recount: 17 verified, 13 implemented/unverified, 65 partial, 0 not implemented; 78 open of 95.
+
+## Project lifecycle and optional rig batch
+- P0-06, P0-07, P0-12, P1-16 and P1-28 promoted based on [CI run 51368066239](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51368066239), code head 7978d28446b16bbf40e7bd145a04e614e3125e7b. Browser checks save-as/open/reload, blank no-rig persistence, setup/pose mode switching and missed selection; previous browser checks cover recovery. Local project switching now updates the URL via history.replaceState. No physical device acceptance claimed.
+- Recount: 22 verified, 8 implemented/unverified, 65 partial, 0 not implemented; 73 open of 95.
