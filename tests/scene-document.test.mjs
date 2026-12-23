@@ -375,3 +375,20 @@ test('FABRIK solves multi-joint chains while preserving segment lengths and root
   assert.equal(animationModel.clampBoneAngle(2,{min:-1,max:1}),1);
   assert.throws(()=>animationModel.clampBoneAngle(0,{min:2,max:-2}),/constraint/);
 });
+
+
+test('lasso selects strokes that cross its boundary even when both endpoints are outside',()=>{
+  const crossing=[[{x:.05,y:.5},{x:.95,y:.5}]];
+  const polygon=[{x:.25,y:.25},{x:.75,y:.25},{x:.75,y:.75},{x:.25,y:.75}];
+  assert.deepEqual(advancedDrawing.lassoStrokeIndices(crossing,polygon),[0]);
+});
+
+test('v2 frame merge retains groups and parent relationships',()=>{
+  const base=animationModel.createAnimationDocument('grouped');
+  const group={id:'group-1',name:'Character',visible:true,locked:false,opacity:1,blendMode:'normal',type:'group',parentId:null,cels:[],exposures:[]};
+  base.layers=[{...base.layers[0],parentId:group.id},group];
+  const template={version:1,id:base.id,name:base.name,fps:24,durationFrames:72,rig:{version:1,id:'rig',name:'Rig',root:{x:.5,y:.5},bones:[],target:{x:.5,y:.4}},updatedAt:0,drawings:[],layers:[{id:base.layers[0].id,name:base.layers[0].name,visible:true,opacity:1}],keyframes:[]};
+  const merged=animationModel.mergeSceneIntoAnimationDocument(template,base,0);
+  assert.equal(merged.layers.find(layer=>layer.id==='group-1')?.type,'group');
+  assert.equal(merged.layers.find(layer=>layer.id===base.layers[0].id)?.parentId,'group-1');
+});
