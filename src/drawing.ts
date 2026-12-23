@@ -99,3 +99,22 @@ export function lassoStrokeIndices(strokes:Vec2[][],polygon:Vec2[]):number[]{
     return [];
   });
 }
+
+
+/** Split a vector stroke at its closest segment projection, retaining point metadata. */
+export function splitStrokeAtPoint<T extends DrawingPoint>(points:T[],point:Vec2,tolerance:number):[T[],T[]]|null {
+  if(points.length<3||!Number.isFinite(tolerance)||tolerance<0)return null;
+  let best:{index:number;t:number;distance:number;x:number;y:number}|null=null;
+  for(let index=1;index<points.length;index++){
+    const start=points[index-1],end=points[index],dx=end.x-start.x,dy=end.y-start.y,lengthSquared=dx*dx+dy*dy;
+    const t=lengthSquared===0?0:Math.max(0,Math.min(1,((point.x-start.x)*dx+(point.y-start.y)*dy)/lengthSquared));
+    const x=start.x+t*dx,y=start.y+t*dy,distance=Math.hypot(point.x-x,point.y-y);
+    if(!best||distance<best.distance)best={index,t,distance,x,y};
+  }
+  if(!best||best.distance>tolerance||best.t<0.02||best.t>0.98)return null;
+  const start=points[best.index-1],end=points[best.index];
+  const pressure=(start.pressure??0.5)+((end.pressure??0.5)-(start.pressure??0.5))*best.t;
+  const split={...start,x:best.x,y:best.y,pressure} as T;
+  const left=[...points.slice(0,best.index),split],right=[split,...points.slice(best.index)];
+  return left.length>=2&&right.length>=2?[left,right]:null;
+}
