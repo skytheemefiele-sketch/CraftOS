@@ -34,6 +34,7 @@ export default function App() {
   const [sceneName, setSceneName] = useState('Untitled scene');
   const [documentWidth, setDocumentWidth] = useState(1080);
   const [documentHeight, setDocumentHeight] = useState(1920);
+  const [showHelp, setShowHelp] = useState(false);
   const [showProjectSettings, setShowProjectSettings] = useState(false);
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
@@ -1239,6 +1240,24 @@ export default function App() {
     }
     setRig(current => ({...current,target:sampleTarget(nextFrame),root:sampleRoot(nextFrame),bones:current.bones.map(bone=>({...bone,angle:sampleBoneAngle(nextFrame,bone.id)}))}));
   };
+  useEffect(()=>{
+    const onKey=(event:KeyboardEvent)=>{
+      if(event.key==='Escape'){setShowHelp(false);return;}
+      if(event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT','BUTTON'].includes(event.target.tagName)))return;
+      if(event.ctrlKey||event.metaKey){
+        if(event.key.toLowerCase()==='z'){event.preventDefault();if(event.shiftKey)redoDrawing();else undoDrawing();}
+        return;
+      }
+      if(event.altKey)return;
+      if(event.code==='Space'&&!event.repeat){event.preventDefault();togglePlayback();}
+      else if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();seekFrame(currentFrame+(event.key==='ArrowLeft'?-1:1));}
+      else if(event.key.toLowerCase()==='v')setActiveTool('select');
+      else if(event.key.toLowerCase()==='b')setActiveTool('draw');
+      else if(event.key.toLowerCase()==='h')setActiveTool('hand');
+    };
+    window.addEventListener('keydown',onKey);
+    return()=>window.removeEventListener('keydown',onKey);
+  });
   const [poseClipboard,setPoseClipboard]=useState<MotionKeyframe|null>(null);
   const copyPoseKey=()=>{
     const key=keyframes.find(item=>item.frame===currentFrame);
@@ -1396,9 +1415,10 @@ export default function App() {
       <header className="topbar">
         <div className="brand"><div className="brand-mark">C</div><div><strong>CRAFT<span>OS</span></strong><small>CREATIVE OPERATING SYSTEM</small></div></div>
         <div className="project-name"><span className="live-dot" /> Craft Motion <span className="muted">/</span> <input className="scene-name-input" aria-label="Scene name" maxLength={80} value={sceneName} onChange={event=>setSceneName(event.target.value)} /> <span className="chevron">⌄</span></div>
-        <div className="top-actions"><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help"><CircleHelp size={18}/></button><div className="avatar">S</div></div>
+        <div className="top-actions"><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
       </header>
 
+      {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Select strokes with Select or Lasso; use Nodes to edit paths. Setup creates bones, Pose moves them. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · Space play/pause when not editing a field · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
       <section className="workspace">
         <aside className="left-rail">
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
@@ -1425,7 +1445,7 @@ export default function App() {
           <div className="studio-toolbar">
             <div className="phase-tabs"><button className={rigMode==='setup'?'phase active':'phase'} onClick={()=>{setRigMode('setup');setPlaying(false);setActiveTool('bone');}}>01 Setup</button><button className={rigMode==='pose'?'phase active':'phase'} onClick={()=>{setRigMode('pose');setPlaying(false);setActiveTool('select');}}>02 Pose</button><button className={cameraPreview?"phase active":"phase"} onClick={()=>{setPlaying(false);setCameraPreview(value=>!value);}}>Camera preview</button></div>
             <div className="toolbar-right">
-              <span className="fps-pill">24 FPS</span>
+              <span className="fps-pill">{animationDocument?.fps??24} FPS</span>
               <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button>
               <button className="small-action" onClick={()=>setShowGrid(v=>!v)}>{showGrid?'Hide grid':'Show grid'}</button>
               <button className="small-action" onClick={()=>setOnionSkin(v=>!v)}>{onionSkin?'Onion on':'Onion off'}</button>
