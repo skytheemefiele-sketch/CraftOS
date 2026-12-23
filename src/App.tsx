@@ -4,7 +4,7 @@ import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, sol
 import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
-import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
+import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveProject, saveScene } from './storage';
 import { readLibrary, writeLibrary, instantiateLibraryRig, type LibraryEntry } from './studioLibrary';
 import { traceScanContours } from './vectorize';
 import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from './skinning';
@@ -606,7 +606,7 @@ export default function App() {
       const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
       const v2=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
-      Promise.all([saveScene(scene),saveAnimationDocument(v2)]).then(()=>setSaved('saved')).catch(()=>setSaved('error'));
+      saveProject(scene,v2).then(()=>setSaved('saved')).catch(()=>setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
   }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, animationDocument]);
@@ -911,7 +911,7 @@ export default function App() {
       const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
       const document=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
-      await Promise.all([saveScene(scene),saveAnimationDocument(document)]);
+      await saveProject(scene,document);
       setSaved('saved');
     } catch(error) { setSaved('error');setCloudError(error instanceof Error?error.message:'Could not save local project'); }
   };
