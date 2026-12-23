@@ -95,6 +95,14 @@ try {
   await page.getByText('Nothing selected. Select artwork or a bone to edit its properties.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Document settings',exact:true}).click();
   assert.equal(await page.getByRole('tab',{name:'Document',exact:true}).getAttribute('aria-selected'),'true');
+  await page.getByRole('tab',{name:'Frame',exact:true}).click();
+  await page.getByText('FRAME PROPERTIES',{exact:true}).waitFor();
+  await page.getByText('Cel',{exact:true}).waitFor();
+  await page.getByLabel('Frame pose interpolation',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Blank cel',exact:true}).waitFor();
+  await page.getByRole('tab',{name:'Tool',exact:true}).click();
+  await page.getByRole('button',{name:'Select tool',exact:true}).click();
+  assert.equal(await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).count(),1);
   console.log('P0-18/20/21/27: contextual brush, eraser and empty selection controls');
   await page.goto(base+'/create');
   for (const name of ['Hero rig','Chibi rig','Tall rig']) {
