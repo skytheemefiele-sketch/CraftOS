@@ -2,7 +2,7 @@ name: CraftOS CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, craftos/build-2026-12-23]
   pull_request:
     branches: [main]
 
