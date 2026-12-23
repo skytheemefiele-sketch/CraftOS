@@ -34,3 +34,57 @@ test('drawing layer blend mode survives scene construction', () => {
   assert.equal(scene.layers[0].blendMode, 'multiply');
   assert.equal(scene.layers[0].locked, true);
 });
+
+const animationSource = await readFile(new URL('../src/animationDocument.ts', import.meta.url), 'utf8');
+const animationCompiled = ts.transpileModule(animationSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
+});
+const animationUrl = 'data:text/javascript;base64,' + Buffer.from(animationCompiled.outputText).toString('base64');
+const animationModel = await import(animationUrl);
+
+test('new artwork-first document satisfies the shared document contract', () => {
+  const document = animationModel.createAnimationDocument('Test animation', 1280, 720, 24);
+  assert.deepEqual(animationModel.validateAnimationDocument(document), []);
+  assert.doesNotThrow(() => animationModel.assertValidAnimationDocument(document));
+});
+
+test('document validation reports missing exposure cels and invalid timeline ranges', () => {
+  const document = animationModel.createAnimationDocument();
+  document.layers[0].exposures[0].sourceCelId = 'missing-cel';
+  document.activeFrame = document.durationFrames;
+  document.loop.end = document.durationFrames;
+  const errors = animationModel.validateAnimationDocument(document);
+  assert.ok(errors.some(error => error.includes('sourceCelId: missing cel')));
+  assert.ok(errors.includes('activeFrame: outside document duration'));
+  assert.ok(errors.includes('loop: invalid playback range'));
+  assert.throws(() => animationModel.assertValidAnimationDocument(document), /Invalid animation document/);
+});
+
+test('document validation rejects cyclic bone hierarchies and invalid skin weights', () => {
+  const document = animationModel.createAnimationDocument();
+  const first = animationModel.createBone('bone-a', 'A', { x: 0, y: 0 }, { x: 1, y: 0 });
+  const second = animationModel.createBone('bone-b', 'B', { x: 1, y: 0 }, { x: 2, y: 0 }, 'bone-a');
+  first.parentId = 'bone-b';
+  document.bones = [first, second];
+  const cel = document.layers[0].cels[0];
+  cel.meshes.push({
+    id: 'mesh-1', layerId: document.layers[0].id,
+    vertices: [{ position: { x: 0, y: 0 }, influences: [{ boneId: 'missing-bone', weight: 0.4 }] }],
+    triangles: []
+  });
+  const errors = animationModel.validateAnimationDocument(document);
+  assert.ok(errors.some(error => error.includes('hierarchy contains a cycle')));
+  assert.ok(errors.some(error => error.includes('invalid bone references or weights')));
+});
+
+test('exposure validation catches overlaps and references outside the owning layer', () => {
+  const document = animationModel.createAnimationDocument();
+  const layer = document.layers[0];
+  layer.exposures = [
+    { id: 'e1', frame: 0, sourceCelId: 'cel-1', hold: 10 },
+    { id: 'e2', frame: 5, sourceCelId: 'not-in-layer', hold: 2 }
+  ];
+  const errors = animationModel.validateAnimationDocument(document);
+  assert.ok(errors.some(error => error.includes('overlaps previous exposure')));
+  assert.ok(errors.some(error => error.includes('missing cel not-in-layer')));
+});
