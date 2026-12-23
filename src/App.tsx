@@ -1392,7 +1392,7 @@ export default function App() {
         const axis=graphChannel.endsWith('-x')?'x':'y';
         return {...key,[channel]:{...(key[channel]??rig[channel]),[axis]:bounded}};
       }
-      return {...key,boneAngles:{...key.boneAngles,[graphChannel]:bounded}};
+      const bone=rig.bones.find(item=>item.id===graphChannel);const angle=clamp(bounded,bone?.constraint?.min??-Math.PI,bone?.constraint?.max??Math.PI);return {...key,boneAngles:{...key.boneAngles,[graphChannel]:angle}};
     }));
     setRig(current=>{
       if(graphChannel==='root-x'||graphChannel==='root-y'||graphChannel==='target-x'||graphChannel==='target-y'){
@@ -1400,7 +1400,7 @@ export default function App() {
         const axis=graphChannel.endsWith('-x')?'x':'y';
         return {...current,[channel]:{...current[channel],[axis]:bounded}};
       }
-      return {...current,bones:current.bones.map(bone=>bone.id===graphChannel?{...bone,angle:bounded}:bone)};
+      return {...current,bones:current.bones.map(bone=>bone.id===graphChannel?{...bone,angle:clamp(bounded,bone.constraint?.min??-Math.PI,bone.constraint?.max??Math.PI)}:bone)};
     });
   };
   const setGraphEasing=(easing:MotionKeyframe['easing'])=>{
