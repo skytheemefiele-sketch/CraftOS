@@ -24,6 +24,21 @@ test('new blank scene can persist hidden starter-character visibility', () => {
 });
 
 const appSource = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+const hubSource = await readFile(new URL('../src/Hub.tsx', import.meta.url), 'utf8');
+
+test('Create hub and local project menu expose blank local project creation', () => {
+  assert.match(hubSource, /Blank canvas/);
+  assert.match(hubSource, /preset=blank/);
+  assert.match(appSource, /onClick=\{newLocalProject\}/);
+  assert.match(appSource, /const newLocalProject = \(\) =>/);
+});
+
+test('motion routes default new scene IDs to blank and preserve saved or named presets', () => {
+  assert.match(appSource, /const presetParam=new URLSearchParams\(location\.search\)\.get\('preset'\)/);
+  assert.match(appSource, /presetParam==='chibi'\|\|presetParam==='tall'/);
+  assert.match(appSource, /presetParam==='blank'\|\|sceneId\.startsWith\('scene-'\)/);
+  assert.match(appSource, /if \(scene\?\.rig\)/);
+});
 
 test('blank studio route and new-project action use the empty-rig model', () => {
   assert.match(appSource, /useState<CraftRig>\(\(\) => createBlankRig\(\)\)/);
