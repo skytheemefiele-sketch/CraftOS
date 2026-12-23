@@ -147,6 +147,44 @@ try {
   }
   console.log('P0-05: optional starter templates remain available');
 
+  // Project lifecycle and optional rigging: independent copies and blank persistence.
+  await page.goto(base+'/motion/lifecycle-acceptance?preset=blank');
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByRole('button',{name:'Project settings'}).click();
+  await page.getByRole('spinbutton',{name:'Document width'}).fill('960');
+  await page.getByRole('checkbox',{name:'Transparent document background'}).check();
+  await page.getByRole('button',{name:'Project settings'}).click();
+  await page.getByRole('button',{name:'Save local project',exact:true}).click();
+  await page.getByText('Saved locally',{exact:true}).waitFor({timeout:15000});
+  const originalUrl=page.url();
+  page.once('dialog',dialog=>dialog.accept('Lifecycle copy'));
+  await page.getByRole('button',{name:'Save project as',exact:true}).click();
+  await page.getByRole('button',{name:'Local projects',exact:true}).first().click();
+  await page.getByRole('button',{name:/Lifecycle copy/}).first().waitFor();
+  await page.getByRole('button',{name:/Lifecycle copy/}).first().click();
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.waitForURL(url=>url.href!==originalUrl);
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByRole('button',{name:'Project settings'}).click();
+  assert.equal(await page.getByRole('spinbutton',{name:'Document width'}).inputValue(),'960');
+  assert.equal(await page.getByRole('checkbox',{name:'Transparent document background'}).isChecked(),true);
+  await page.getByRole('button',{name:'Project settings'}).click();
+  assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
+  await page.reload();
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByText('This is a blank artwork-first document.',{exact:false}).waitFor();
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  await page.getByRole('button',{name:'Drawing 1',exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'01 Setup',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Add custom bone tool',exact:true}).getAttribute('class').then(c=>c.includes('active')),true);
+  await page.getByRole('button',{name:'02 Pose',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'02 Pose',exact:true}).getAttribute('class').then(c=>c.includes('active')),true);
+  await page.getByRole('button',{name:'01 Setup',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'01 Setup',exact:true}).getAttribute('class').then(c=>c.includes('active')),true);
+  console.log('P0-06/07, P1-16/28: save-as copy, document settings, blank persistence and rig phases');
+
   // Brush workflow: independent tool settings, persistence and project presets.
   await page.goto(base+'/motion/brush-acceptance');
   await page.locator('canvas.rig-canvas').waitFor();
