@@ -98,3 +98,10 @@ The first five implementation milestones have now been implemented on the build 
 - Drawing geometry, smoothing, point-in-polygon fill and pressure width are pure shared operations. The studio exposes named Ink/Marker/Fine presets and vector closed-shape fill. Raster flood fill and partial-stroke erasing are intentionally not represented as completed.
 - Automated CI #360, #361 and #362 passed on their respective heads. The latest fill-colour validator/test additions postdate #362 and need a fresh CI run. Browser/device and stylus acceptance are still outstanding.
 - This staged compatibility design keeps the working legacy renderer intact while making the v2 document contract testable. It does not claim multi-cel timeline support; that belongs to milestone 10.
+
+
+## Milestones 6–10 follow-on work — 23 December 2026
+
+The next implementation pass adds reusable vector-editing and animation-model operations while preserving the existing SceneChunk compatibility path. Live studio integration currently covers basic vector stroke selection/translation and layer duplicate/reorder. The v2 model now exposes cycle-safe layer reparenting/deep duplication, editable influence painting/normalization, bone pose-key updates, and explicit blank/duplicate cel plus exposure operations. Regression tests cover these operations.
+
+Important staging boundary: the current canvas and timeline still render/edit the legacy single-exposure SceneChunk runtime. The v2 cel/exposure operations are not yet connected as the live drawing runtime, and the advanced lasso, vector node/curve editor, weight-paint canvas, group UI, multi-chain IK/constraints, and complete timeline playback remain open engineering work. Do not mark milestones 6–10 complete until these end-to-end workflows are integrated and verified.
