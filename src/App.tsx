@@ -702,7 +702,7 @@ export default function App() {
         setActiveTool(preset==='blank'?'draw':'select');
         setSceneName(preset==='blank'?'Blank animation':presetRig.name);
         setRig(presetRig);
-        setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Ink',visible:true,opacity:1}]); setActiveLayerId('layer-ink');
+        setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:preset==='blank'?'Drawing 1':'Ink',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink');
         setKeyframes([{frame:0,target:presetRig.target,root:presetRig.root,boneAngles:Object.fromEntries(presetRig.bones.map(b=>[b.id,b.angle])),easing:'linear'}]);
         setBackgroundImage(undefined);
         setScanCleanup(false);
@@ -713,7 +713,7 @@ export default function App() {
         setOnionOpacity(0.32);
         setAudioDataUrl(undefined);
         setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]);
-        const initialScene=makeScene(presetRig,[],[{frame:0,target:presetRig.target,root:presetRig.root,boneAngles:{},easing:'linear'}],undefined,false,undefined,undefined,false,1,0.32,sceneId,preset==='blank'?'Blank animation':presetRig.name,[{id:'layer-ink',name:'Ink',visible:true,opacity:1}], 'none',defaultMeshPoints(),false,preset!=='blank',1080,1920);
+        const initialScene=makeScene(presetRig,[],[{frame:0,target:presetRig.target,root:presetRig.root,boneAngles:{},easing:'linear'}],undefined,false,undefined,undefined,false,1,0.32,sceneId,preset==='blank'?'Blank animation':presetRig.name,[{id:'layer-ink',name:preset==='blank'?'Drawing 1':'Ink',visible:true,opacity:1,blendMode:'normal',locked:false}], 'none',defaultMeshPoints(),false,preset!=='blank',1080,1920);
         setAnimationDocument(sceneToAnimationDocument(initialScene,0));
       }
       if (active) setHydrated(true);
