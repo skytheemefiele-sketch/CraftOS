@@ -33,3 +33,5 @@
 .asset-library{margin-top:24px}.asset-library>p{color:#91a0b3;font-size:13px}.asset-row{display:flex;align-items:center;gap:10px;padding:12px 4px;border-bottom:1px solid #263242}.asset-row>div{flex:1;min-width:0}.asset-row b{display:block;color:#eef3fa;font-size:12px}.asset-row small{display:block;color:#91a0b3;font-size:11px;margin-top:4px}.asset-row button{background:#192536;border:1px solid #34465c;color:#dce7f5;border-radius:7px;padding:7px 10px;font-size:11px}
 
 .lesson-complete{margin-top:12px;background:#143d46;border:1px solid #1d6570;border-radius:8px;padding:9px 12px;color:#8cf3f5;font-weight:700;font-size:12px}.lesson-complete:disabled{opacity:.4;cursor:not-allowed}
+
+.auth-success{font-size:11px;color:#76e2c1;margin:0;line-height:1.45}
