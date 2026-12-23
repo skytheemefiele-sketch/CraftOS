@@ -252,8 +252,8 @@ try {
 
   // Camera controls and reusable rig library: exercise real UI, not just helpers.
   await page.goto(base+'/motion/library-acceptance?preset=blank');
-  const stage=page.locator('canvas.rig-canvas');
-  await stage.waitFor();
+  const libraryStage=page.locator('canvas.rig-canvas');
+  await libraryStage.waitFor();
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   await page.getByLabel('Camera Zoom',{exact:true}).fill('1.5');
   await page.getByRole('button',{name:'Key camera',exact:true}).click();
@@ -265,7 +265,7 @@ try {
   assert.equal(await page.getByLabel('Camera Zoom',{exact:true}).inputValue(),'1.5');
   console.log('P4-01: camera key, zoom, guides and preview controls');
   await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
-  const bounds=await stage.boundingBox(); assert.ok(bounds);
+  const bounds=await libraryStage.boundingBox(); assert.ok(bounds);
   await page.mouse.move(bounds.x+bounds.width*.35,bounds.y+bounds.height*.4);
   await page.mouse.down();
   await page.mouse.move(bounds.x+bounds.width*.55,bounds.y+bounds.height*.5,{steps:8});
@@ -274,7 +274,7 @@ try {
   await page.getByRole('button',{name:'Save custom rig',exact:true}).click();
   const entry=page.locator('.selection-actions').filter({hasText:'Acceptance rig · rig'});
   await entry.waitFor();
-  await page.reload(); await stage.waitFor();
+  await page.reload(); await libraryStage.waitFor();
   await entry.waitFor();
   await entry.getByRole('button',{name:'Insert',exact:true}).click();
   await page.getByText('BONE HIERARCHY',{exact:false}).waitFor();
