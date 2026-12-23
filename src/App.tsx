@@ -675,8 +675,9 @@ export default function App() {
     if(activeTool==='hand' || spacePanRef.current){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
     const point=canvasPoint(event);
     if(activeTool==='node'){
-      if(!point)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;let nearest:{strokeIndex:number;pointIndex:number;distance:number}|null=null;
-      strokes.forEach((stroke,strokeIndex)=>{if((stroke.layerId??layers[0]?.id)!==activeLayerId)return;stroke.points.forEach((item,pointIndex)=>{const distance=Math.hypot((item.x-point.x)*w,(item.y-point.y)*h);if(!nearest||distance<nearest.distance)nearest={strokeIndex,pointIndex,distance};});});
+      if(!point)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
+      const candidates=strokes.flatMap((stroke,strokeIndex)=>(stroke.layerId??layers[0]?.id)!==activeLayerId?[]:stroke.points.map((item,pointIndex)=>({strokeIndex,pointIndex,distance:Math.hypot((item.x-point.x)*w,(item.y-point.y)*h)})));
+      candidates.sort((left,right)=>left.distance-right.distance);const nearest=candidates[0];
       if(nearest&&nearest.distance<18){setSelectedNode({strokeIndex:nearest.strokeIndex,pointIndex:nearest.pointIndex});setSelectedStrokeIndices([nearest.strokeIndex]);nodeDragRef.current={strokeIndex:nearest.strokeIndex,pointIndex:nearest.pointIndex};}else setSelectedNode(null);return;
     }
     if(activeTool==='cut'){
