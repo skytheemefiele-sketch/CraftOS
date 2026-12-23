@@ -541,7 +541,7 @@ export function removeExposure(layer:AnimationLayer,frame:number):AnimationLayer
 }
 export function exposureAtFrame(layer:AnimationLayer,frame:number):CelExposure|null {
   const ordered=[...layer.exposures].sort((a,b)=>a.frame-b.frame);
-  const index=ordered.findLastIndex(item=>item.frame<=frame);
+  let index=-1;for(let cursor=0;cursor<ordered.length;cursor++){if(ordered[cursor].frame<=frame)index=cursor;else break;}
   if(index<0)return null;
   const exposure=ordered[index],next=ordered[index+1];
   return frame<exposure.frame+exposure.hold&&(!next||frame<next.frame)?exposure:null;
