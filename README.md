@@ -18,7 +18,7 @@ Required on Render:
 - `NODE_ENV=production`.
 
 Optional:
-- `ADMIN_EMAIL`: exact email address that should receive the admin role on registration. Set before creating that account; never expose this value publicly.
+- `ADMIN_EMAIL`: exact email address that should receive the admin role after its email is verified. Set before account verification; never expose this value publicly.
 - Provider integration variables are intentionally not configured until credentials are available: `PAYSTACK_SECRET_KEY`, `FLUTTERWAVE_SECRET_KEY`, `APP_BASE_URL`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_REGION`, `B2_ENDPOINT`, `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `MONETAG_PUBLISHER_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GPU_ENDPOINT_URL`, `GPU_ENDPOINT_TOKEN`. SendGrid delivery for password resets and verification emails requires both SendGrid variables. Google sign-in and all provider-backed operations remain inactive until their credentials are configured.
 
 ## Database migrations
