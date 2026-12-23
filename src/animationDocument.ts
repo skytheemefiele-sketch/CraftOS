@@ -223,6 +223,58 @@ export function validateAnimationDocument(value: unknown): string[] {
   if (!Array.isArray(doc.layers)) errors.push('layers: expected an array');
   if (!Array.isArray(doc.bones)) errors.push('bones: expected an array');
   if (!Array.isArray(doc.poseKeyframes)) errors.push('poseKeyframes: expected an array');
+  // Reject malformed nested containers before the semantic pass below. Import and
+  // persistence boundaries receive untrusted JSON, so validation itself must never
+  // throw while inspecting nulls, primitives, or incorrectly typed collections.
+  const isRecord = (item: unknown): item is Record<string, any> =>
+    typeof item === 'object' && item !== null && !Array.isArray(item);
+  const shapeErrors: string[] = [];
+  const inspectRecords = (items: unknown[], path: string, inspect?: (item: Record<string, any>, itemPath: string) => void) => {
+    items.forEach((item, index) => {
+      const itemPath = `${path}[${index}]`;
+      if (!isRecord(item)) {
+        shapeErrors.push(`${itemPath}: expected an object`);
+        return;
+      }
+      inspect?.(item, itemPath);
+    });
+  };
+  const inspectArray = (owner: Record<string, any>, key: string, path: string, inspect?: (items: unknown[], path: string) => void) => {
+    if (owner[key] === undefined) return;
+    if (!Array.isArray(owner[key])) {
+      shapeErrors.push(`${path}.${key}: expected an array`);
+      return;
+    }
+    inspect?.(owner[key], `${path}.${key}`);
+  };
+
+  if (Array.isArray(doc.bones)) inspectRecords(doc.bones, 'bones');
+  if (Array.isArray(doc.poseKeyframes)) inspectRecords(doc.poseKeyframes, 'poseKeyframes', (key, path) => {
+    inspectArray(key, 'poses', path, (poses, posesPath) => inspectRecords(poses, posesPath));
+  });
+  if (Array.isArray(doc.layers)) inspectRecords(doc.layers, 'layers', (layer, path) => {
+    inspectArray(layer, 'cels', path, (cels, celsPath) => inspectRecords(cels, celsPath, (cel, celPath) => {
+      inspectArray(cel, 'meshes', celPath, (meshes, meshesPath) => inspectRecords(meshes, meshesPath, (mesh, meshPath) => {
+        inspectArray(mesh, 'vertices', meshPath, (vertices, verticesPath) => inspectRecords(vertices, verticesPath, (vertex, vertexPath) => {
+          inspectArray(vertex, 'influences', vertexPath, (influences, influencesPath) => inspectRecords(influences, influencesPath));
+        }));
+        inspectArray(mesh, 'triangles', meshPath, triangles => {
+          triangles.forEach((triangle, index) => {
+            if (!Array.isArray(triangle) || triangle.length !== 3 || triangle.some(value => !Number.isInteger(value))) {
+              shapeErrors.push(`${meshPath}.triangles[${index}]: expected three integer vertex indices`);
+            }
+          });
+        });
+      }));
+      inspectArray(cel, 'strokes', celPath, (strokes, strokesPath) => inspectRecords(strokes, strokesPath, (stroke, strokePath) => {
+        inspectArray(stroke, 'points', strokePath, (points, pointsPath) => inspectRecords(points, pointsPath));
+      }));
+    }));
+    inspectArray(layer, 'exposures', path, (exposures, exposuresPath) => inspectRecords(exposures, exposuresPath));
+  });
+  if (doc.loop !== undefined && !isRecord(doc.loop)) shapeErrors.push('loop: expected an object');
+  if (shapeErrors.length) return [...errors, ...shapeErrors];
+
   const layers = Array.isArray(doc.layers) ? doc.layers : [];
   const bones = Array.isArray(doc.bones) ? doc.bones : [];
   const keys = Array.isArray(doc.poseKeyframes) ? doc.poseKeyframes : [];
