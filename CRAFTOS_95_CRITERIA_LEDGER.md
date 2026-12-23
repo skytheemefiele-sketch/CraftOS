@@ -273,9 +273,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-11 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush preview, reusable presets, import/export presets and reset-tool settings.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Brush preview, reset, validated JSON import/export and per-project save/load are wired to the editor.
-- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
+- Regression/acceptance evidence: Brush workflow unit tests plus Chromium download, reset and reimport of a portable preset verify restored settings. [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance.
 
 ### P1-12 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Adjustable stabilisation/smoothing with clear latency/lag control.
@@ -413,7 +413,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Automatic weights as a starting point, not a final opaque result.
 - Status: **IMPLEMENTED / UNVERIFIED**
 - Implementation evidence: createBoundArtworkMesh and bindVertexToNearestBones provide automatic initial weights; the UI exposes binding and subsequent painting. Browser workflow acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Regression/acceptance evidence: Targeted tests in `tests/criterion-frame-binding.test.mjs` passed. [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance. Full editor workflow acceptance remains outstanding.
 
 ### P2-07 — P2 — Artwork binding and deformation
 - Requirement: Weight painting: add, subtract, smooth, normalize, mirror, lock and inspect.
@@ -479,7 +479,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Add per-layer drawing cels and exposure cells.
 - Status: **IMPLEMENTED / UNVERIFIED**
 - Implementation evidence: AnimationLayer contains cels and exposures; exposureAtFrame resolves held drawings. Browser and persistence acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Regression/acceptance evidence: Targeted tests in `tests/criterion-frame-binding.test.mjs` passed. [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance. Full editor workflow acceptance remains outstanding.
 
 ### P3-03 — P3 — Real animation timeline and exposure sheet
 - Requirement: Create blank frame, duplicate drawing, extend/hold exposure, insert, delete and ripple operations.
@@ -491,7 +491,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Separate artwork exposures from bone-pose keys; both must coexist.
 - Status: **IMPLEMENTED / UNVERIFIED**
 - Implementation evidence: AnimationDocument separates layer exposures from pose keyframes; frame evaluation and UI integration need end-to-end acceptance.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Regression/acceptance evidence: Targeted tests in `tests/criterion-frame-binding.test.mjs` passed. [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance. Full editor workflow acceptance remains outstanding.
 
 ### P3-05 — P3 — Real animation timeline and exposure sheet
 - Requirement: Add frame rate, scene duration, work area, markers and loop range.
@@ -537,9 +537,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-12 — P3 — Real animation timeline and exposure sheet
 - Requirement: Deterministic frame evaluation independent of React render timing.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: playbackFrame and animationDocumentFrameToScene provide frame evaluation helpers; deterministic playback acceptance across timing conditions pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Regression/acceptance evidence: Criterion-level frame evaluation regression checks out-of-order evaluation, independent pose interpolation and cel selection. Deterministic model-level evaluation verified; real-time performance is separate. [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance.
 
 ### P3-13 — P3 — Real animation timeline and exposure sheet
 - Requirement: Audio waveform, scrubbing, offsets and sync markers.
@@ -734,3 +734,9 @@ No criterion is marked complete by this file's creation. Record each status tran
 ## Project lifecycle and optional rig batch
 - P0-06, P0-07, P0-12, P1-16 and P1-28 promoted based on [CI run 51368066239](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51368066239), code head 7978d28446b16bbf40e7bd145a04e614e3125e7b. Browser checks save-as/open/reload, blank no-rig persistence, setup/pose mode switching and missed selection; previous browser checks cover recovery. Local project switching now updates the URL via history.replaceState. No physical device acceptance claimed.
 - Recount: 22 verified, 8 implemented/unverified, 65 partial, 0 not implemented; 73 open of 95.
+
+## Binding and frame evaluation batch
+- P1-11 and P3-12 verified: portable brush preset round-trip in Chromium and deterministic frame evaluation at model level.
+- P2-06, P3-02 and P3-04: new passing regression tests for normalized editable weights, cel exposures and serialization, and independent pose/cel evaluation. Retain implemented/unverified until editor workflow acceptance is established.
+- [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance.
+- Recount: 24 verified, 6 implemented/unverified, 65 partial, 0 not implemented; 71 open of 95.
