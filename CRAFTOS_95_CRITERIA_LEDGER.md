@@ -369,9 +369,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-27 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Save/reuse rigs independently from animation scenes.
-- Status: **IMPLEMENTED / UNVERIFIED**
-- Implementation evidence: Studio library exposes Save custom rig and Insert; browser save/reload/instantiate acceptance pending.
-- Regression/acceptance evidence: `tests/rig-library-reuse.test.mjs` verifies storage round trip, independent IDs, parent remapping and copy isolation. [CI run 51376704960](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51376704960), head `f4ad109b0e330180cd3c2855b7ecdf831866c11d`, passed npm tests, typecheck, build and Chromium acceptance. Full browser save/reload/insert workflow remains pending.
+- Status: **VERIFIED**
+- Implementation evidence: Integrated editor workflow and document model.
+- Regression/acceptance evidence: Model regression and Chromium editor acceptance passed in [CI run 51381540531](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51381540531), commit `885687a145dc3ae97e17a011b53d6d2b4114d387`.
 
 ### P1-28 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Preserve a no-rig state indefinitely; rigging is optional.
@@ -411,9 +411,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-06 — P2 — Artwork binding and deformation
 - Requirement: Automatic weights as a starting point, not a final opaque result.
-- Status: **IMPLEMENTED / UNVERIFIED**
-- Implementation evidence: createBoundArtworkMesh and bindVertexToNearestBones provide automatic initial weights; the UI exposes binding and subsequent painting. Browser workflow acceptance pending.
-- Regression/acceptance evidence: Targeted tests in `tests/criterion-frame-binding.test.mjs` passed. [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance. Full editor workflow acceptance remains outstanding.
+- Status: **VERIFIED**
+- Implementation evidence: Integrated editor workflow and document model.
+- Regression/acceptance evidence: Model regression and Chromium editor acceptance passed in [CI run 51381540531](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51381540531), commit `885687a145dc3ae97e17a011b53d6d2b4114d387`.
 
 ### P2-07 — P2 — Artwork binding and deformation
 - Requirement: Weight painting: add, subtract, smooth, normalize, mirror, lock and inspect.
@@ -489,9 +489,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-04 — P3 — Real animation timeline and exposure sheet
 - Requirement: Separate artwork exposures from bone-pose keys; both must coexist.
-- Status: **IMPLEMENTED / UNVERIFIED**
-- Implementation evidence: AnimationDocument separates layer exposures from pose keyframes; frame evaluation and UI integration need end-to-end acceptance.
-- Regression/acceptance evidence: Targeted tests in `tests/criterion-frame-binding.test.mjs` passed. [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance. Full editor workflow acceptance remains outstanding.
+- Status: **VERIFIED**
+- Implementation evidence: Integrated editor workflow and document model.
+- Regression/acceptance evidence: Model regression and Chromium editor acceptance passed in [CI run 51381540531](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51381540531), commit `885687a145dc3ae97e17a011b53d6d2b4114d387`.
 
 ### P3-05 — P3 — Real animation timeline and exposure sheet
 - Requirement: Add frame rate, scene duration, work area, markers and loop range.
@@ -746,3 +746,10 @@ No criterion is marked complete by this file's creation. Record each status tran
 - P1-27: independent rig library round-trip regression passed; browser workflow still pending.
 - [CI run 51376704960](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51376704960), head `f4ad109b0e330180cd3c2855b7ecdf831866c11d`, passed npm tests, typecheck, build and Chromium acceptance.
 - Recount: 25 verified, 5 implemented/unverified, 65 partial, 0 not implemented; 70 open of 95.
+
+## Rig, binding and pose acceptance batch
+- P1-27: browser save, reload, insert and remove reusable rig; model tests cover independent IDs and parent remapping.
+- P2-06: browser bind 3×3 mesh and select weight painting; model tests cover normalized editable weights.
+- P3-04: browser independent cel and pose-key controls, interpolation and copy/paste; model tests cover independent evaluation.
+- [CI run 51381540531](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51381540531) passed tests, typecheck, build and Chromium acceptance at `885687a145dc3ae97e17a011b53d6d2b4114d387`. Camera controls and PNG download exercised, but P4-01 and P4-06 remain unverified pending full fidelity/sequence checks.
+- Recount: 28 verified, 2 implemented/unverified, 65 partial, 0 not implemented; 67 open of 95.
