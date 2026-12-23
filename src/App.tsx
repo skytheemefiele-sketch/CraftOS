@@ -3,6 +3,7 @@ import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Gri
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { animationDocumentToScene, sceneToAnimationDocument } from './animationDocument';
 import { isPointInPolygon, shapePoints, smoothStroke } from './drawing';
+import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
 import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from './skinning';
@@ -476,7 +477,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight]);
 
-  const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); const scale=zoom/100; const offsetX=rect.width/2*(1-scale),offsetY=rect.height/2*(1-scale); return {x:clamp((event.clientX-rect.left-viewportPan.x-offsetX)/(rect.width*scale),0.01,0.99),y:clamp((event.clientY-rect.top-viewportPan.y-offsetY)/(rect.height*scale),0.01,0.99)}; };
+  const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current;if(!canvas)return null;return screenToDocument(event.clientX,event.clientY,canvas.getBoundingClientRect(),zoom,viewportPan); };
 
   const fillAt = (point: Vec2) => {
     const layer = layers.find(item => item.id === activeLayerId);
@@ -858,7 +859,7 @@ export default function App() {
                 setActiveStroke(null);
               }}
               onPointerCancel={event=>{pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
-              onWheel={event=>{event.preventDefault();const rect=event.currentTarget.getBoundingClientRect();const localX=event.clientX-rect.left,localY=event.clientY-rect.top;const next=clamp(zoom*Math.exp(-event.deltaY*0.001),25,400);const oldScale=zoom/100,newScale=next/100;const oldOffsetX=rect.width/2*(1-oldScale),oldOffsetY=rect.height/2*(1-oldScale);const docX=(localX-viewportPan.x-oldOffsetX)/oldScale,docY=(localY-viewportPan.y-oldOffsetY)/oldScale;const newOffsetX=rect.width/2*(1-newScale),newOffsetY=rect.height/2*(1-newScale);setViewportPan({x:localX-docX*newScale-newOffsetX,y:localY-docY*newScale-newOffsetY});setZoom(next);}}
+              onWheel={event=>{event.preventDefault();const next=clamp(zoom*Math.exp(-event.deltaY*0.001),25,400);setViewportPan(zoomAtPoint(event.currentTarget.getBoundingClientRect(),event.clientX,event.clientY,zoom,next,viewportPan));setZoom(next);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
             <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'BRUSH':activeTool==='pencil'?'PENCIL':activeTool==='sketch'?'SKETCH':activeTool==='line'?'LINE':activeTool==='rectangle'?'RECTANGLE':activeTool==='ellipse'?'ELLIPSE':activeTool==='fill'?'FILL':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':activeTool==='eraser'?'ERASER':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?'Draw directly on the canvas':(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse')?'Drag to define the shape':activeTool==='eraser'?'Drag across a stroke to erase the touched vector stroke':activeTool==='fill'?'Tap inside a closed shape on the active layer to fill it':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · empty space does not move the rig':'Drag root pivot to move character · target to pose arm'}</div>
