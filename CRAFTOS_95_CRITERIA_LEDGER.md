@@ -450,105 +450,105 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-01 — P3 — Real animation timeline and exposure sheet
 - Requirement: Replace the fixed single rig track with a multi-layer timeline/dopesheet.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: AnimationDocument contains multiple layers, cels and exposures; App.tsx exposes layer stack and timeline operations. Full dopesheet acceptance remains pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-02 — P3 — Real animation timeline and exposure sheet
 - Requirement: Add per-layer drawing cels and exposure cells.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: AnimationLayer contains cels and exposures; exposureAtFrame resolves held drawings. Browser and persistence acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-03 — P3 — Real animation timeline and exposure sheet
 - Requirement: Create blank frame, duplicate drawing, extend/hold exposure, insert, delete and ripple operations.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: App.tsx calls createBlankCel, duplicateCel, removeExposure and shiftExposures; full ripple/hold behavior and interaction acceptance remain pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-04 — P3 — Real animation timeline and exposure sheet
 - Requirement: Separate artwork exposures from bone-pose keys; both must coexist.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: AnimationDocument separates layer exposures from pose keyframes; frame evaluation and UI integration need end-to-end acceptance.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-05 — P3 — Real animation timeline and exposure sheet
 - Requirement: Add frame rate, scene duration, work area, markers and loop range.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Timeline UI exposes FPS, duration, loop and work area; audio sync markers exist. General scene marker acceptance not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-06 — P3 — Real animation timeline and exposure sheet
 - Requirement: Timeline zoom/scroll and frame stepping.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: timelineFrameAt maps pointer positions to frames and timeline seek controls exist; zoom/scroll acceptance not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-07 — P3 — Real animation timeline and exposure sheet
 - Requirement: Per-bone transform channels; root, mesh handles, layer transforms, opacity, camera and supported effect channels.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Graph channel UI covers root, target and bone angles; full per-bone transforms, mesh, layer opacity, camera and effect channels not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-08 — P3 — Real animation timeline and exposure sheet
 - Requirement: Graph editor with Bezier handles and per-channel interpolation.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Graph UI displays sampled curves and per-channel easing; editable Bezier handles not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-09 — P3 — Real animation timeline and exposure sheet
 - Requirement: Stepped/constant holds, linear, easing and custom curves.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Pose key UI supports hold, linear and easing options; custom curve editing not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-10 — P3 — Real animation timeline and exposure sheet
 - Requirement: Copy/paste keys, move/scale key ranges, retime, reverse, repeat/cycle.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: retimePoseKey moves a pose key; broader range copy, scale, reverse and cycle operations not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-11 — P3 — Real animation timeline and exposure sheet
 - Requirement: Drawing onion skin and rig onion skin independently configurable, with previous/next range, tint and opacity.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Onion skin toggle, range and opacity state exist; independent drawing and rig configuration not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-12 — P3 — Real animation timeline and exposure sheet
 - Requirement: Deterministic frame evaluation independent of React render timing.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: playbackFrame and animationDocumentFrameToScene provide frame evaluation helpers; deterministic playback acceptance across timing conditions pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-13 — P3 — Real animation timeline and exposure sheet
 - Requirement: Audio waveform, scrubbing, offsets and sync markers.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Audio import, waveform, offset and sync marker UI exist; scrubbing and synchronized playback need browser acceptance.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-01 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Scene camera object with pan, zoom, rotation, framing, safe zones and camera keyframes.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Scene camera key state, cameraAt, editCamera and camera preview UI expose pan, zoom, rotation, guides and keyframes. Export fidelity acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-02 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Independent viewport navigation tools (pan/zoom/rotate) that never alter scene data.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Hand pan, wheel/pinch zoom and fit stage use viewport state separately from scene camera; viewport rotation not established, so full criterion needs review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-03 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Layer compositing: blend modes, masks, clipping, effects and depth/parallax.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Layer UI exposes blend modes, group opacity and image parallax; masks, clipping and effects require full workflow verification.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-04 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Node/graph view for advanced compositing and rig connections (later phase; not required before the basic editor).
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **NOT IMPLEMENTED**
+- Implementation evidence: Advanced node/graph compositing view is not established in the inspected workspace; original requirement explicitly labels it later phase.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-05 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Real-time playback with performance diagnostics.
@@ -558,9 +558,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-06 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Image sequence and transparent PNG export.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: PNG still, transparent PNG and PNG sequence ZIP actions are exposed in App.tsx; browser output fidelity pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-07 — P4 — Scene, camera, compositing, export and polish
 - Requirement: GIF/WebP export where supported.
@@ -570,15 +570,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-08 — P4 — Scene, camera, compositing, export and polish
 - Requirement: MP4/WebM export with capability detection, fallback notices and memory-safe rendering.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: WebM MediaRecorder MIME detection and MP4 export via mediabunny exist; memory safety and codec/browser acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-09 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Export current frame, work area or full scene; include/exclude audio and transparent background.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: PNG transparency, video audio handling and timeline work area exist; full export-range and audio inclusion controls need review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-10 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Keyboard shortcuts, undo/redo across all operations, screen-reader labels and configurable workspace density.
@@ -588,9 +588,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-11 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Autosave recovery and versioned document migration tests.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: IndexedDB autosave and portable backup/restore exist; user-facing recovery selection and version migration acceptance remain outstanding.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ## Closure record
 No criterion is marked complete by this file's creation. Record each status transition, commit SHA, test name/result, and any browser/device evidence here as work is completed.
@@ -638,3 +638,7 @@ No criterion is marked complete by this file's creation. Record each status tran
 
 ## Binding source review
 - P2-01, P2-04–10 and P2-14 reviewed against App.tsx, animationDocument.ts and skinning.ts. These classifications do not close acceptance.
+
+## Timeline and export source review
+- Reviewed P3-01–13 and P4-01–04, 06, 08–09, 11 against the current application and document model. No browser acceptance is inferred.
+- CI [#591](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51326784333) passed on code commit `3d583bb39d331556395f49426de1364c9caca768`: server syntax, automated tests, typecheck and production build.
