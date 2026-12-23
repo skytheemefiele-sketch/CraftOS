@@ -29,7 +29,8 @@ test('legacy scene factory defaults to a visible character', () => {
 });
 
 test('drawing layer blend mode survives scene construction', () => {
-  const layers = [{ id: 'layer-1', name: 'Shadows', visible: true, opacity: 0.7, blendMode: 'multiply' }];
+  const layers = [{ id: 'layer-1', name: 'Shadows', visible: true, opacity: 0.7, blendMode: 'multiply', locked: true }];
   const scene = sceneModel.createSceneChunk(sceneModel.starterRig(), [], [], undefined, false, undefined, undefined, false, 1, 0.32, 'test-blend', 'Blend test', layers);
   assert.equal(scene.layers[0].blendMode, 'multiply');
+  assert.equal(scene.layers[0].locked, true);
 });
