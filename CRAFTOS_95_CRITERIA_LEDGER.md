@@ -600,3 +600,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Commits: `4afdac4` empty-rig factory/normalization; `d794fcd` blank initialization and new-project semantics; `4cb13b1` regression tests; `827be80` Drawing 1 layer; `8541522` empty-rig-safe inspector guard; `2ebd7d9` document background metadata/control; `68e2f20` contextual inspector; `46ac5c6` hides legacy placeholder bone hierarchy; `71bbf69` canvas redraw/autosave dependencies; `ac19a5b` CI push trigger for the master-build branch.
 - Automated tests added for empty rig creation and normalization. CI run lookup for latest branch head `ac19a5bf911aaaf9335dda998de43165053f0847` has not yet returned a run; no pass is claimed.
 - P0-01–05 are implemented but awaiting CI/browser acceptance. P0-06 is partial. P0-26 is implemented but awaiting CI/browser acceptance.
+
+
+## CI regression — run #547
+- Run `51324687630` on commit `79fb65003b868cf7cb520d932fcf5ea98ee25b4b`: server syntax passed and all 97 automated tests passed; TypeScript typecheck failed because the conditional bone-hierarchy JSX had an extra closing brace. Production build was skipped.
+- Corrected the JSX closure in commit `ff65ace775ee8637130ff0805528718949e2b126`. A fresh CI run on the corrected head is required; no green result is claimed.
