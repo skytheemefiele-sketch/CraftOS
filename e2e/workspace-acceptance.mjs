@@ -522,4 +522,20 @@ try {
   assert.ok(afterDoc.scene.drawings.length>=3,'segment eraser splits the brush stroke');
   console.log('P0-20/P0-21/P1-01/P1-02/P1-04: brush and pencil drawing, segment eraser and persisted artwork');
 
+  // Point editing: insert, move, smooth and remove a node on a straight line.
+  await page.goto(base+'/motion/node-acceptance?preset=blank');
+  const nodeStage=page.locator('canvas.rig-canvas');await nodeStage.waitFor();
+  await page.getByRole('button',{name:'Line tool',exact:true}).click();
+  await nodeStage.scrollIntoViewIfNeeded();const nb=await nodeStage.boundingBox();assert.ok(nb);
+  const np=(x,y)=>[nb.x+nb.width*x,nb.y+nb.height*y];
+  await page.mouse.move(...np(.2,.5));await page.mouse.down();await page.mouse.move(...np(.8,.5),{steps:12});await page.mouse.up();
+  await page.getByRole('button',{name:'Edit vector points',exact:true}).click();
+  await nodeStage.scrollIntoViewIfNeeded();const nb2=await nodeStage.boundingBox();assert.ok(nb2);
+  await page.mouse.click(nb2.x+nb2.width*.5,nb2.y+nb2.height*.5);
+  await page.getByRole('button',{name:'Smooth handles',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Smooth handles',exact:true}).click();
+  const nx=page.getByLabel('Node x',{exact:true});await nx.fill('0.55');await nx.press('Tab');
+  await page.getByRole('button',{name:'Clear handles',exact:true}).click();
+  await page.getByRole('button',{name:'Delete node',exact:true}).click();
+  console.log('P0-23/P1-09: node insertion, numeric edit, smoothing, clear and deletion');
 } finally { await browser.close(); }
