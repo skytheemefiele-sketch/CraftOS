@@ -90,3 +90,10 @@ The authorised 16-stage build has started on branch `craftos/build-2026-12-23` (
 - Layer locking is now represented in the scene model and layer inspector. Locked layers are protected from drawing and erasing; new layers start unlocked.
 - This CI result validates the source at commit `5bdeb4cde87bac5dacc57c0ac2c38c176ab56fe1`. It does not validate later commits if the branch advances, and it is not browser/device acceptance.
 - PR #2 remains unmerged and the production service remains unchanged.
+
+
+### Core architecture hardening — 23 Dec 2026
+- Added a defensive shape-validation pass to the artwork-first AnimationDocument validator. Malformed nested objects/collections (including null layers/bones/poses, malformed mesh vertices, and invalid influence entries) now produce path-specific validation errors before semantic checks, rather than allowing validation to throw while traversing untrusted imported/persisted JSON.
+- Added Node regression coverage for malformed nested layer, bone, pose, mesh vertex and influence payloads in tests/scene-document.test.mjs.
+- Changes are on craftos/build-2026-12-23, PR #2. Latest head: cb5f9a7c5e723e047954cb345c45882407d17ad6. GitHub Actions runs #338–#340 have been queued/started for the sequential commits; none is yet recorded as passed for the latest head. Previous head 66919e8d76aeba3496614b98785fc52fa839b8b6 passed run #337.
+- This is a core architecture reliability improvement, not completion of milestone 2. The v2 model is still not integrated as the live persisted editor document. No browser/device acceptance, merge or production deployment has occurred.
