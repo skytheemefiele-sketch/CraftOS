@@ -904,7 +904,7 @@ export default function App() {
   };
 
   const exportJson = () => {
-    const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;const document=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);const blob=new Blob([JSON.stringify(document,null,2)],{type:'application/json'});
+    const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;const animationExport=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);const blob=new Blob([JSON.stringify(animationExport,null,2)],{type:'application/json'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
