@@ -132,9 +132,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-19 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Define four context tabs inspired by Animate: Tool, Object, Frame, Document.
-- Status: **NOT IMPLEMENTED**
-- Implementation evidence: Inspector is a Properties panel with sections; four explicit Tool/Object/Frame/Document context tabs were not found in the inspected UI.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Properties now has Tool, Object, Frame and Document tabs; tool changes return to Tool. Frame controls expose cel and exposure operations, Object contains layers, and Document contains camera and stage properties.
+- Regression/acceptance evidence: source assertions added; CI #605 passed on 09f9ac57877544230e22ae3c71e12b4fb16652b4. Browser interaction acceptance remains pending.
 
 ### P0-20 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Draw/Brush is active: brush preset, size, opacity, colour, smoothing/stabilisation, pressure response, spacing, tip/shape, texture, taper and preview.
@@ -647,5 +647,10 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Workspace, drawing and rig controls were reviewed against App.tsx and document helpers. Remaining UNVERIFIED entries explicitly need targeted review; no criterion is closed solely on this triage.
 
 ## Register triage totals
-- 95 criteria: 22 IMPLEMENTED / UNVERIFIED; 68 PARTIAL; 5 NOT IMPLEMENTED.
+- 95 criteria: 23 IMPLEMENTED / UNVERIFIED; 68 PARTIAL; 4 NOT IMPLEMENTED.
 - These are source-review classifications, not verified completion. No criterion is closed without its required acceptance evidence.
+
+## Contextual inspector batch
+- Commits 22253a7 and 09f9ac5 add contextual inspector tabs, frame controls and source regression assertions.
+- CI [#605](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51327353814) passed on 09f9ac57877544230e22ae3c71e12b4fb16652b4. Browser acceptance remains pending.
+- Current totals: 95 open; 23 implemented/unverified, 68 partial, 4 not implemented, 0 verified.
