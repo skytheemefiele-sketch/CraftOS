@@ -68,3 +68,6 @@ Commit 66e0c446c5d6828d26f54579dbec0cfde1079bc5 preserves the final frame at non
 - Test commit: [42b7423](https://github.com/skytheemefiele-sketch/CraftOS/commit/42b74238b25a02ded7bee7e5e62c49386d818765).
 - CI lookup on the test commit returned no workflow run and no status checks at the time of this checkpoint. The new regression tests are therefore **not yet CI-verified**.
 - This closes a narrow numerical robustness defect in the M6 lasso primitive; it does not complete M6 or any milestone's integrated acceptance. M6–M15 remain partial; M16 remains gated. Browser/device interaction and the full creator journey remain unverified.
+
+
+- Follow-up review tightened the general-position branch to require strict opposite orientation signs; zero-orientation cases are accepted only through the bounded on-segment checks. Added a regression ensuring a collinear extension outside the lasso edge is not selected. Correction commit: [07bfa90](https://github.com/skytheemefiele-sketch/CraftOS/commit/07bfa90ea23ee7038ca32f0cc91b24c3b2f05dd9); regression commit: [f9ea79c](https://github.com/skytheemefiele-sketch/CraftOS/commit/f9ea79cbba929beb952c3fe2c47350d6878027f9). CI for these follow-up commits remains pending.
