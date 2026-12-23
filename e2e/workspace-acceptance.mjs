@@ -49,6 +49,7 @@ try {
   console.log('P0-13: pan, wheel zoom and fit controls');
   await page.getByRole('button',{name:'Local projects',exact:true}).first().click();
   await page.getByRole('button',{name:'Save local project',exact:true}).click();
+  await page.getByText('Saved locally',{exact:true}).waitFor({timeout:15000});
   const savedUrl=page.url();
   await page.goto(savedUrl);
   await page.locator('canvas.rig-canvas').waitFor();
