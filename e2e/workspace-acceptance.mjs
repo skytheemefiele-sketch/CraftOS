@@ -281,8 +281,34 @@ try {
   await entry.getByRole('button',{name:'Remove',exact:true}).click();
   await entry.waitFor({state:'detached'});
   console.log('P1-27: save rig, reload library, insert and remove');
-  await page.getByRole('button',{name:'Weight paint tool',exact:true}).count().then(async count=>{
-    if(count) await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
-  });
+  // Reinsert a rig and bind the current artwork layer to editable weights.
+  await page.getByRole('button',{name:'Refresh library',exact:true}).click();
+  // The removed asset must not return on refresh.
+  assert.equal(await entry.count(),0);
+  await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  await page.mouse.move(bounds.x+bounds.width*.3,bounds.y+bounds.height*.3);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x+bounds.width*.5,bounds.y+bounds.height*.4,{steps:8});
+  await page.mouse.up();
+  await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
+  await page.getByRole('button',{name:'Bind 3×3 mesh',exact:true}).click();
+  await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor();
+  const boneSelect=page.getByLabel('Weight paint bone',{exact:true});
+  assert.ok(await boneSelect.locator('option').count()>1);
+  await boneSelect.selectOption({index:1});
+  await page.getByLabel('Weight paint mode',{exact:true}).selectOption({index:1});
+  await page.mouse.click(bounds.x+bounds.width*.5,bounds.y+bounds.height*.5);
+  await page.getByRole('button',{name:'Refine mesh',exact:true}).waitFor();
+  assert.equal(await page.getByRole('button',{name:'Refine mesh',exact:true}).isEnabled(),true);
+  console.log('P2-06: automatic binding followed by editable weight painting');
+  // PNG output and sequence use the actual browser download path.
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByLabel('Transparent PNG',{exact:true}).check();
+  const pngPromise=page.waitForEvent('download');
+  await page.getByRole('button',{name:'PNG',exact:true}).click();
+  const png=await pngPromise;
+  assert.match(png.suggestedFilename(),/\\.png$/i);
+  assert.ok(await png.path());
+  console.log('P4-06: transparent PNG download');
 
 } finally { await browser.close(); }
