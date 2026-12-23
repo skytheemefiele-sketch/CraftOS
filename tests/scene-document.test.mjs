@@ -870,3 +870,11 @@ test('brush opacity and pressure controls connect to drawing and document serial
   assert.match(appSource,/taperStroke\(/);
   assert.match(appSource,/ctx\.globalAlpha\*=clamp\(strokeOpacity/);
 });
+
+test('eraser settings are independent and erasing protects other layers',()=>{
+  assert.match(appSource,/craftos\.eraser-size/);
+  assert.match(appSource,/aria-label="Eraser preset"/);
+  assert.match(appSource,/aria-label="Eraser size"/);
+  assert.match(appSource,/radius=Math\.max\(1,eraserSize\/2\)/);
+  assert.match(appSource,/layer\.id!==activeLayerId/);
+});
