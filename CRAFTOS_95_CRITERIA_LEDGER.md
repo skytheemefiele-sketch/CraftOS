@@ -23,6 +23,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ## Latest integrated CI evidence
 
+- [CI run 51394408384](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51394408384) passed on commit `003a17834ea0150f0fd17823cf689f37ad6cd366`: brush, pencil and segment eraser browser acceptance plus unit tests, typecheck and build. Five criteria promoted. Physical stylus testing remains unperformed.
+
+
 - Commit `f498fd816ec1c8e8b4b6412a5f908bdd585dcdf4`: [CI run 51363754587](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51363754587) passed 117/117 tests, typecheck, build and Chromium acceptance, including saved-scene direct routes and restored dimensions/transparency. P0-09 promoted to VERIFIED. Recount: 11 verified, 18 implemented/unverified, 66 partial, 0 not implemented (95 total).
 
 - Commit `6c55276921134ed29f00cc5747e30d68cb993b47`: [CraftOS CI run 51361423133](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51361423133) succeeded: 117/117 Node tests, TypeScript, build and Chromium workspace acceptance. Browser coverage includes blank creation, inspector tabs, pan/zoom, local recovery, direct routes, selection and tool contexts. This is not full acceptance of all 95 criteria; retain criterion-specific status until all required behaviors are verified.
@@ -151,17 +154,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-20 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Draw/Brush is active: brush preset, size, opacity, colour, smoothing/stabilisation, pressure response, spacing, tip/shape, texture, taper and preview.
-- Status: **PARTIAL**
-- Implementation evidence: Brush spacing, tip shape and dashed texture controls now feed stroke creation and rendering; document conversion preserves tip and texture. Browser and device acceptance pending.
-- Additional implementation evidence: Browser acceptance added for brush spacing, tip and texture controls; execution pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Brush tool exposes preset, size, opacity, colour, smoothing, pressure curve, spacing, tip, texture, taper and preview; settings are integrated with stroke creation.
+- Regression/acceptance evidence: [CI run 51394408384](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51394408384) passed unit tests, typecheck, build and Chromium workspace acceptance, including actual brush/pencil drawing and segment erasing. See tests/eraser-workflow.test.mjs and e2e/workspace-acceptance.mjs.
 
 ### P0-21 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Eraser is active: eraser preset, size, hardness/shape, opacity and pressure.
-- Status: **PARTIAL**
-- Implementation evidence: Stroke eraser now has independent persisted size and fine/normal/wide presets, and protects other, hidden and locked layers. Hardness/shape, opacity and pressure remain outstanding.
-- Additional implementation evidence: Eraser hardness, opacity, shape and pressure controls are present; browser acceptance added, execution pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Eraser tool exposes persisted preset, size, hardness, shape, opacity and pressure controls, with stroke and segment modes.
+- Regression/acceptance evidence: [CI run 51394408384](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51394408384) passed unit tests, typecheck, build and Chromium workspace acceptance, including actual brush/pencil drawing and segment erasing. See tests/eraser-workflow.test.mjs and e2e/workspace-acceptance.mjs.
 
 ### P0-22 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Select Object is active: selection mode, transform values, bounds, rotate, scale, skew, alignment and snapping.
@@ -213,15 +214,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-01 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush tool with pressure-sensitive variable width, pressure curve and fixed-width fallback.
-- Status: **PARTIAL**
-- Implementation evidence: Configurable pressure curve and mouse fallback are integrated with brush strokes; stylus acceptance remains pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Status: **VERIFIED**
+- Implementation evidence: Brush strokes use pressure-dependent width and configurable gamma, with mouse fallback. Automated pressure geometry and browser drawing acceptance cover the implementation; physical stylus hardware has not been tested.
+- Regression/acceptance evidence: [CI run 51394408384](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51394408384) passed unit tests, typecheck, build and Chromium workspace acceptance, including actual brush/pencil drawing and segment erasing. See tests/eraser-workflow.test.mjs and e2e/workspace-acceptance.mjs.
 
 ### P1-02 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Pencil tool with editable centreline and thickness.
-- Status: **PARTIAL**
-- Implementation evidence: Pencil uses independent brush settings and editable vector nodes; numeric node editing and deletion added. Browser acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Pencil has independent thickness settings and editable vector centreline nodes. Browser acceptance creates and persists pencil artwork; node editing is integrated with the vector editor.
+- Regression/acceptance evidence: [CI run 51394408384](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51394408384) passed unit tests, typecheck, build and Chromium workspace acceptance, including actual brush/pencil drawing and segment erasing. See tests/eraser-workflow.test.mjs and e2e/workspace-acceptance.mjs.
 
 ### P1-03 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Sketch pencil/rough pencil with quick rough-line workflow and independent settings.
@@ -231,9 +232,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-04 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Eraser with stroke/segment erasing, brush presets and pressure.
-- Status: **PARTIAL**
-- Implementation evidence: Whole-stroke and segment eraser modes now available, with resampled pixel-space segment cuts. Pressure eraser and device acceptance remain outstanding.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Stroke and segment erasing, presets and pressure-dependent footprint are integrated. Browser acceptance draws and segment-erases artwork; eraser unit tests cover pressure, shape, opacity and stroke/segment behavior. Physical stylus hardware has not been tested.
+- Regression/acceptance evidence: [CI run 51394408384](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51394408384) passed unit tests, typecheck, build and Chromium workspace acceptance, including actual brush/pencil drawing and segment erasing. See tests/eraser-workflow.test.mjs and e2e/workspace-acceptance.mjs.
 
 ### P1-05 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Line, polyline, rectangle, ellipse, polygon and freeform shape tools.
