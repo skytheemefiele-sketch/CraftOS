@@ -40,3 +40,11 @@ Earlier CI run 51294560177 passed at 6a2e996ec1ddcd7cc1bd2fb71a1bbc883c721c80. S
 - Corrected document merge so deleted/retimed pose keys do not reappear and edited layer metadata persists.
 - Snapshot current artwork before seeking, playback and timeline cel operations; PNG sequence and MP4 export use a snapshot of pending edits. Added regression tests for merge and motion easing.
 - Code head 6bd566e52021a47d6929163f83efc41ce6380d0e: fresh CI not yet observed. These changes are not browser/device-accepted. M6–15 remain partial; M16 remains gated. See REMAINING_WORK.md for outstanding requirements.
+
+## Cloud and recovery checkpoint
+- Cloud reopen now restores camera keys, audio offset and sync markers; project identity is retained when saving the reopened multi-cel document.
+- MP4 export uses a frozen document snapshot and restores the layer state.
+- Portable project backup includes scene metadata and the complete animation document. Restore validates the document and creates a new local project identity. Tests added in tests/scene-document.test.mjs.
+- Local duplicate/delete now use atomic paired scene/document operations. Failed local hydration pauses autosave rather than overwriting a potentially damaged document.
+- Latest implementation commit before this ledger: a7e4be99df95183ac3753ae7ec931547771be5b7. No CI run was returned for this head at the time of this checkpoint. These changes are not yet verified.
+- M6–15 remain partial; M16 remains gated. Browser/device acceptance and live provider checks are not complete.
