@@ -455,6 +455,7 @@ test('removing an exposure from inside its held range removes that exposure',()=
   const second=animationModel.createBlankCel(first,8,4);
   const removed=animationModel.removeExposure(second,3);
   assert.equal(animationModel.exposureAtFrame(removed,3),null);
-  assert.equal(animationModel.exposureAtFrame(removed,8),null);
+  assert.equal(animationModel.exposureAtFrame(removed,8)?.frame,8);
+  assert.equal(animationModel.exposureAtFrame(removed,11)?.frame,8);
   assert.equal(animationModel.exposureAtFrame(removed,12),null);
 });
