@@ -35,8 +35,7 @@ test('Create hub and local project menu expose blank local project creation', ()
 
 test('motion routes default new scene IDs to blank and preserve saved or named presets', () => {
   assert.match(appSource, /const presetParam=new URLSearchParams\(location\.search\)\.get\('preset'\)/);
-  assert.match(appSource, /presetParam==='chibi'\|\|presetParam==='tall'/);
-  assert.match(appSource, /presetParam==='blank'\|\|sceneId\.startsWith\('scene-'\)/);
+  assert.match(appSource, /presetParam==='hero'\|\|presetParam==='chibi'\|\|presetParam==='tall'\?presetParam:'blank'/);
   assert.match(appSource, /if \(scene\?\.rig\)/);
 });
 
