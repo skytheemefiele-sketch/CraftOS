@@ -253,7 +253,7 @@ export function validateAnimationDocument(value: unknown): string[] {
 
   if (Array.isArray(doc.bones)) inspectRecords(doc.bones, 'bones');
   if (Array.isArray(doc.poseKeyframes)) inspectRecords(doc.poseKeyframes, 'poseKeyframes', (key, path) => {
-    inspectArray(key, 'poses', path, (poses, posesPath) => inspectRecords(poses, posesPath));
+    inspectArray(key, 'poses', path, (poses, posesPath) => inspectRecords(poses, posesPath), true);
   });
   if (Array.isArray(doc.layers)) inspectRecords(doc.layers, 'layers', (layer, path) => {
     inspectArray(layer, 'cels', path, (cels, celsPath) => inspectRecords(cels, celsPath, (cel, celPath) => {
@@ -267,15 +267,15 @@ export function validateAnimationDocument(value: unknown): string[] {
               shapeErrors.push(`${meshPath}.triangles[${index}]: expected three integer vertex indices`);
             }
           });
-        });
-      }));
+        }, true);
+      }, true));
       inspectArray(cel, 'strokes', celPath, (strokes, strokesPath) => inspectRecords(strokes, strokesPath, (stroke, strokePath) => {
-        inspectArray(stroke, 'points', strokePath, (points, pointsPath) => inspectRecords(points, pointsPath));
-      }));
-    }));
-    inspectArray(layer, 'exposures', path, (exposures, exposuresPath) => inspectRecords(exposures, exposuresPath));
+        inspectArray(stroke, 'points', strokePath, (points, pointsPath) => inspectRecords(points, pointsPath), true);
+      }), true);
+    }), true);
+    inspectArray(layer, 'exposures', path, (exposures, exposuresPath) => inspectRecords(exposures, exposuresPath), true);
   });
-  if (doc.loop !== undefined && !isRecord(doc.loop)) shapeErrors.push('loop: expected an object');
+  if (doc.loop === undefined || !isRecord(doc.loop)) shapeErrors.push('loop: expected an object');
   if (shapeErrors.length) return [...errors, ...shapeErrors];
 
   const layers = Array.isArray(doc.layers) ? doc.layers : [];
@@ -291,6 +291,7 @@ export function validateAnimationDocument(value: unknown): string[] {
     if (bone.parentId !== null && !boneIds.has(bone.parentId)) errors.push(`bones[${index}].parentId: missing bone ${bone.parentId}`);
     if (!finite(bone.bindStart?.x) || !finite(bone.bindStart?.y) || !finite(bone.bindEnd?.x) || !finite(bone.bindEnd?.y)) errors.push(`bones[${index}]: bind endpoints must be finite`);
     if (!finite(bone.angle) || !finitePositive(bone.length)) errors.push(`bones[${index}]: angle and positive length must be finite`);
+    if (!finite(bone.pivot?.x) || !finite(bone.pivot?.y)) errors.push(`bones[${index}].pivot: expected finite x/y coordinates`);
     if (bone.parentId && boneIds.has(bone.parentId)) {
       const visited = new Set<string>([bone.id]);
       let parent: Bone2 | undefined = boneById.get(bone.parentId);
@@ -307,13 +308,22 @@ export function validateAnimationDocument(value: unknown): string[] {
   for (const [index, layer] of layers.entries()) {
     if (layer.parentId !== null && !layerIds.has(layer.parentId)) errors.push(`layers[${index}].parentId: missing layer ${layer.parentId}`);
     if (layer.parentId && layerIds.has(layer.parentId) && layerById.get(layer.parentId)?.type !== 'group') errors.push(`layers[${index}].parentId: parent must be a group`);
+    if (typeof layer.name !== 'string' || !layer.name.trim()) errors.push(`layers[${index}].name: required`);
+    if (!['vector', 'raster', 'group', 'audio'].includes(layer.type)) errors.push(`layers[${index}].type: unsupported layer type`);
     if (!finite(layer.opacity) || layer.opacity < 0 || layer.opacity > 1) errors.push(`layers[${index}].opacity: expected 0..1`);
     if (!['normal', 'multiply', 'screen', 'add', 'overlay'].includes(layer.blendMode)) errors.push(`layers[${index}].blendMode: unsupported mode`);
     const celIds = new Set<string>();
     for (const [celIndex, cel] of (Array.isArray(layer.cels) ? layer.cels : []).entries()) {
       if (celIds.has(cel.id)) errors.push(`layers[${index}].cels[${celIndex}].id: duplicate ${cel.id}`);
       celIds.add(cel.id);
+      if (typeof cel.id !== 'string' || !cel.id.trim()) errors.push(`layers[${index}].cels[${celIndex}].id: required`);
       if (cel.layerId !== layer.id) errors.push(`layers[${index}].cels[${celIndex}].layerId: does not match owning layer`);
+      for (const [strokeIndex, stroke] of (cel.strokes ?? []).entries()) {
+        if (typeof stroke.id !== 'string' || !stroke.id.trim()) errors.push(`layers[${index}].cels[${celIndex}].strokes[${strokeIndex}].id: required`);
+        if (!Array.isArray(stroke.points) || stroke.points.length < 1 || stroke.points.some(point => !finite(point?.x) || !finite(point?.y))) errors.push(`layers[${index}].cels[${celIndex}].strokes[${strokeIndex}].points: expected finite point coordinates`);
+        if (typeof stroke.color !== 'string' || !stroke.color.trim() || !finitePositive(stroke.width)) errors.push(`layers[${index}].cels[${celIndex}].strokes[${strokeIndex}]: invalid color or width`);
+        if (stroke.tool !== 'brush' && stroke.tool !== 'eraser') errors.push(`layers[${index}].cels[${celIndex}].strokes[${strokeIndex}].tool: unsupported tool`);
+      }
       for (const [meshIndex, mesh] of (cel.meshes ?? []).entries()) {
         if (mesh.layerId !== layer.id) errors.push(`layers[${index}].cels[${celIndex}].meshes[${meshIndex}].layerId: does not match owning layer`);
         for (const [vertexIndex, vertex] of mesh.vertices.entries()) {
