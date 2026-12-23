@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2 } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
-import { animationDocumentToScene, sceneToAnimationDocument } from './animationDocument';
+import { animationDocumentFrameToScene, animationDocumentToScene, createBlankCel, duplicateCel, exposureAtFrame, mergeSceneIntoAnimationDocument, removeExposure, sceneToAnimationDocument, type AnimationDocument } from './animationDocument';
 import { hitTestStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
@@ -49,6 +49,7 @@ export default function App() {
   const [effectMode, setEffectMode] = useState<NonNullable<SceneChunk['effectMode']>>('none');
   const [meshPoints, setMeshPoints] = useState<Vec2[]>(()=>defaultMeshPoints());
   const [strokes, setStrokes] = useState<SceneChunk['drawings']>([]);
+  const [animationDocument,setAnimationDocument]=useState<AnimationDocument|null>(null);
   const [layers, setLayers] = useState<SceneLayer[]>([{id:'layer-ink',name:'Ink',visible:true,opacity:1}]);
   const [activeLayerId, setActiveLayerId] = useState('layer-ink');
   const [strokeUndo,setStrokeUndo] = useState<SceneChunk['drawings'][]>([]);
@@ -424,8 +425,11 @@ export default function App() {
     setHydrated(false);
     Promise.all([loadScene(sceneId), loadAnimationDocument(sceneId).catch(() => null)]).then(([legacyScene, animationDocument]) => {
       if (!active) return;
-      const scene = legacyScene ?? (animationDocument ? animationDocumentToScene(animationDocument, createSceneChunk(starterRig())) : null);
+      const template=legacyScene??createSceneChunk(starterRig());
+      const scene=animationDocument?animationDocumentFrameToScene(animationDocument,template,animationDocument.activeFrame):legacyScene;
       if (scene?.rig) {
+        setAnimationDocument(animationDocument??sceneToAnimationDocument(scene,0));
+        setCurrentFrame(animationDocument?.activeFrame??0);
         setDocumentWidth(scene.width ?? animationDocument?.width ?? 1080);
         setDocumentHeight(scene.height ?? animationDocument?.height ?? 1920);
         setSceneName(scene.name);
@@ -446,6 +450,7 @@ export default function App() {
         setAudioName(scene.audioName);
         setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]);
       } else {
+        setAnimationDocument(null);setCurrentFrame(0);
         setDocumentWidth(1080); setDocumentHeight(1920);
         const presetParam=new URLSearchParams(location.search).get('preset');
         const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:(presetParam==='blank'||sceneId.startsWith('scene-'))?'blank':'hero';
@@ -475,10 +480,12 @@ export default function App() {
     const timer = window.setTimeout(() => {
       setSaved('saving');
       const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
-      Promise.all([saveScene(scene),saveAnimationDocument(sceneToAnimationDocument(scene,currentFrame))]).then(()=>setSaved('saved')).catch(()=>setSaved('error'));
+      scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
+      const v2=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
+      Promise.all([saveScene(scene),saveAnimationDocument(v2)]).then(()=>setSaved('saved')).catch(()=>setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, animationDocument]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current;if(!canvas)return null;return screenToDocument(event.clientX,event.clientY,canvas.getBoundingClientRect(),zoom,viewportPan); };
 
@@ -782,8 +789,45 @@ export default function App() {
   const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, boneAngles: Object.fromEntries(rig.bones.map(bone=>[bone.id,bone.angle])), easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
   const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
   const seekFrame = (frame: number) => {
-    setPlaying(false); setCurrentFrame(frame);
-    setRig(current => ({...current,target:sampleTarget(frame),root:sampleRoot(frame),bones:current.bones.map(bone=>({...bone,angle:sampleBoneAngle(frame,bone.id)}))}));
+    const duration=animationDocument?.durationFrames??73;
+    const nextFrame=Math.max(0,Math.min(duration-1,Math.floor(frame)));
+    setPlaying(false);setCurrentFrame(nextFrame);
+    if(animationDocument){
+      const template=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+      const scene=animationDocumentFrameToScene(animationDocument,template,nextFrame);
+      setStrokes(scene.drawings);setLayers(scene.layers??layers);
+      setRig(current=>({...current,bones:current.bones.map(bone=>({...bone,angle:scene.rig.bones.find(item=>item.id===bone.id)?.angle??bone.angle}))}));
+    }
+    setRig(current => ({...current,target:sampleTarget(nextFrame),root:sampleRoot(nextFrame),bones:current.bones.map(bone=>({...bone,angle:animationDocument?.poseKeyframes.find(key=>key.frame===nextFrame)?.poses.find(pose=>pose.boneId===bone.id)?.angle??sampleBoneAngle(nextFrame,bone.id)}))}));
+  };
+  const createTimelineCel=()=>{
+    if(!animationDocument)return;
+    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer||layer.type==='group')return;
+    const nextLayer=createBlankCel(layer,currentFrame,1);
+    const next={...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:currentFrame};
+    setAnimationDocument(next);setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
+  };
+  const duplicateTimelineCel=()=>{
+    if(!animationDocument)return;
+    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
+    if(!layer||!exposure)return;
+    const nextLayer=duplicateCel(layer,exposure.sourceCelId,currentFrame+1);
+    const next={...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:currentFrame+1};
+    setAnimationDocument(next);seekFrame(currentFrame+1);
+  };
+  const setCelHold=(hold:number)=>{
+    if(!animationDocument)return;
+    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
+    if(!layer||!exposure)return;
+    const nextLayer={...layer,exposures:layer.exposures.map(item=>item.id===exposure.id?{...item,hold:Math.max(1,Math.floor(hold))}:item)};
+    setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item)});
+  };
+  const removeTimelineExposure=()=>{
+    if(!animationDocument)return;
+    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer)return;
+    const nextLayer=removeExposure(layer,currentFrame);
+    setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item)});
+    seekFrame(currentFrame);
   };
 
   return (
