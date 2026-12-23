@@ -733,3 +733,21 @@ export function solveFabrikChain(points:Vec2[],target:Vec2,iterations=16,toleran
   }
   return result;
 }
+
+/** Split each triangle at its centroid, interpolating skin weights at new vertices.
+ * Existing vertices and boundary edges are preserved. */
+export function refineArtworkMesh(mesh: ArtworkMesh, bones: Bone2[]): ArtworkMesh {
+  if (mesh.triangles.length * 3 > 4096) throw new Error('Mesh refinement limit reached');
+  const vertices = mesh.vertices.map(vertex => ({...vertex, position: {...vertex.position}, influences: vertex.influences.map(item => ({...item}))}));
+  const triangles: [number, number, number][] = [];
+  for (const [a,b,c] of mesh.triangles) {
+    const corners = [vertices[a],vertices[b],vertices[c]];
+    if (new Set([a,b,c]).size !== 3 || corners.some(vertex => !vertex)) throw new Error('Invalid mesh triangle');
+    const position = {x: corners.reduce((sum,v)=>sum+v.position.x,0)/3, y: corners.reduce((sum,v)=>sum+v.position.y,0)/3};
+    const influences = normalizeInfluences(corners.flatMap(v=>v.influences.map(item=>({boneId:item.boneId,weight:item.weight/3}))), bones);
+    const center = vertices.length;
+    vertices.push({position,influences});
+    triangles.push([a,b,center],[b,c,center],[c,a,center]);
+  }
+  return {...mesh,vertices,triangles};
+}
