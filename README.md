@@ -68,3 +68,8 @@ npm start
 - Remote renders are saved to a cloud project and enter a durable Neon job queue. The worker submits `POST {GPU_ENDPOINT_URL}/jobs` with a Bearer `GPU_ENDPOINT_TOKEN`, then polls `GET {GPU_ENDPOINT_URL}/jobs/{providerJobId}`.
 - The provider response uses `id` (or `jobId`), `status` (`submitted`, `queued`, `running`, `succeeded`, `failed`, or `cancelled`), optional `progress`, `outputUrl` (HTTPS), `estimatedCost`, `actualCost`, and `error`. The submission payload includes `jobId`, `projectId`, the scene document, `outputFormat`, and `budgetRemaining`; the provider must enforce that budget. CraftOS accounts reported actual cost against the daily spend cap and stops dispatching once the cap is reached.
 - Enable `ai_jobs_enabled`, set a positive `daily_gpu_spend_cap`, and configure `GPU_ENDPOINT_URL` plus `GPU_ENDPOINT_TOKEN` only after the provider implements this contract. GPU work remains disabled by default.
+
+### Account and spend safeguards
+- Unverified email accounts can use local studio work, but cloud project writes, asset uploads, payment checkout, and remote GPU render submission require a verified address.
+- Verification email resend is limited to three requests per account per hour. GPU render submissions are idempotent by client request key, provider jobs are polled by the background worker, and stalled active jobs are failed after 24 hours.
+- `daily_gpu_spend_cap` must use the same cost units reported by the configured GPU provider. The provider receives the remaining daily budget on each submission and must enforce it before starting work.
