@@ -151,3 +151,8 @@ Remaining work includes end-to-end validation of vector edits and selection, com
 - Added camera-framed export at document dimensions, editor-overlay suppression, optional transparent PNG, bounded PNG sequence ZIP output and archive regression tests.
 - Added ripple operations across exposure, pose, camera and sync tracks, and explicit cloud conflict copy recovery.
 - **Not complete:** full M6–M15 acceptance remains open. In particular, comprehensive vector/rig/mesh editing, graph and retiming workflows, raster deformation, full effect/export fidelity, recovery and mobile/accessibility/performance hardening still require work and verification. Browser/device acceptance has not been performed. The latest code has not been verified by a consolidated CI run. M16 and its 30-minute interval remain gated. No merge or deployment.
+
+### Timeline continuation — 23 Dec 2026
+- Added a sampled pose-channel curve preview, per-channel outgoing easing controls and pose-key retiming to an unoccupied frame. Root and IK target axes share easing; bone angles have individual easing. This is not yet a full tangent-handle graph editor.
+- Preserved channel easing in v2 scene conversion and restore; added a regression test. Duration changes now bound exposure holds and remove out-of-range pose, camera and audio markers.
+- These changes are not yet CI-verified. M6–M15 remain open; full graph editing, rig/mesh workflows, export fidelity and mobile hardening still need completion. M16 remains gated; no merge or deployment.
