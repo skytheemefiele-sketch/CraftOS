@@ -19,7 +19,7 @@ try {
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'Drawing 1',exact:true}).first().waitFor();
   console.log('P0-03: default editable drawing layer visible');
-  await page.getByRole('tab',{name:'Tool',exact:true}).click();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
   await page.getByRole('button',{name:'＋ Add a rig when needed'}).waitFor();
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   console.log('P0-04: blank remains empty after inspector navigation');
