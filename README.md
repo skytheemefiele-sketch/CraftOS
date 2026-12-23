@@ -58,3 +58,8 @@ npm start
 ### Account verification
 - New registrations create a 24-hour, single-use email verification token. Verification links work across devices and can be resent from the signed-in account panel.
 - Configure `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, and `APP_BASE_URL` to deliver verification mail. Existing accounts are marked verified by migration 009 to avoid locking out earlier users.
+
+- Google OAuth requires `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`; register `${APP_BASE_URL}/api/auth/google/callback` as the authorized redirect URI.
+
+### Earn review controls
+- Admins can review pending earn claims, record verification or rejection, attach notes, and record fraud flags/risk scores. Verification is a moderation state only: it does not create a payout or credit grant. Provider-backed claim intake and payouts remain disabled until the provider integrations are configured.
