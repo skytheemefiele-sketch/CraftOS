@@ -290,10 +290,12 @@ try {
   // The removed asset must not return on refresh.
   assert.equal(await entry.count(),0);
   await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
-  await page.mouse.move(bounds.x+bounds.width*.3,bounds.y+bounds.height*.3);
+  await libraryStage.scrollIntoViewIfNeeded();
+  const bindBounds=await libraryStage.boundingBox(); assert.ok(bindBounds);
+  await page.mouse.move(bindBounds.x+bindBounds.width*.3,bindBounds.y+bindBounds.height*.3);
   await page.mouse.down();
   await page.getByText('Drag to the end joint, then release to create the bone',{exact:false}).waitFor();
-  await page.mouse.move(bounds.x+bounds.width*.5,bounds.y+bounds.height*.4,{steps:8});
+  await page.mouse.move(bindBounds.x+bindBounds.width*.5,bindBounds.y+bindBounds.height*.4,{steps:8});
   await page.waitForTimeout(150);
   await page.mouse.up();
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
