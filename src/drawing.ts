@@ -111,8 +111,14 @@ export function splitStrokeAtPoint<T extends DrawingPoint>(points:T[],point:Vec2
     const x=start.x+t*dx,y=start.y+t*dy,distance=Math.hypot(point.x-x,point.y-y);
     if(!best||distance<best.distance)best={index,t,distance,x,y};
   }
-  if(!best||best.distance>tolerance||best.t<0.02||best.t>0.98)return null;
+  if(!best||best.distance>tolerance)return null;
   const start=points[best.index-1],end=points[best.index];
+  if(best.t<=0.02||best.t>=0.98){
+    const vertex=best.t<=0.02?best.index-1:best.index;
+    if(vertex<=0||vertex>=points.length-1)return null;
+    const source=points[vertex],split={...source} as T;
+    return [[...points.slice(0,vertex+1),split],[split,...points.slice(vertex+1)]];
+  }
   const pressure=(start.pressure??0.5)+((end.pressure??0.5)-(start.pressure??0.5))*best.t;
   const split={...start,x:best.x,y:best.y,pressure} as T;
   const left=[...points.slice(0,best.index),split],right=[split,...points.slice(best.index)];
