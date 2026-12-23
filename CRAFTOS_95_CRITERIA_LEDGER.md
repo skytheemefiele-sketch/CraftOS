@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **48 verified, 47 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **50 verified, 45 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -341,15 +341,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-21 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Branch and chain manipulation with correct parent-child propagation.
-- Status: **PARTIAL**
-- Implementation evidence: Branch translation and affine transforms implemented with descendant propagation; unit tests pass. Full interactive chain acceptance pending.
-- Regression/acceptance evidence: [CI 51440160939](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51440160939) passed unit tests, typecheck, build and browser acceptance; criterion remains partial.
+- Status: **VERIFIED**
+- Implementation evidence: Branch transforms propagate through descendants; independent roots and arbitrary parent links support finger and facial-helper chains.
+- Regression/acceptance evidence: [CI 51443250181](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51443250181) passed unit, typecheck, build and browser acceptance; tests cover independent roots, multi-generation hierarchy and parent-to-child translation.
 
 ### P1-22 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Independent root chains, fingers, facial/helper bones and arbitrary-length hierarchies.
-- Status: **PARTIAL**
-- Implementation evidence: Independent root creation and ROOT classification exercised in browser; arbitrary facial/finger hierarchy workflow acceptance still pending.
-- Regression/acceptance evidence: [CI 51440160939](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51440160939) passed unit tests, typecheck, build and browser acceptance; criterion remains partial.
+- Status: **VERIFIED**
+- Implementation evidence: Branch transforms propagate through descendants; independent roots and arbitrary parent links support finger and facial-helper chains.
+- Regression/acceptance evidence: [CI 51443250181](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51443250181) passed unit, typecheck, build and browser acceptance; tests cover independent roots, multi-generation hierarchy and parent-to-child translation.
 
 ### P1-23 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Rename, recolour, hide, lock, duplicate, mirror, reparent and delete.
