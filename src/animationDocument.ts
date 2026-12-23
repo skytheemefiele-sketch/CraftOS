@@ -31,7 +31,7 @@ export type CelExposure = { id: string; frame: number; sourceCelId: string; hold
 export type DrawingCel = {
   id: string;
   layerId: string;
-  strokes: Array<{ id: string; points: Array<Vec2 & { pressure?: number; time?: number; handleIn?: Vec2; handleOut?: Vec2 }>; color: string; width: number; tool: 'brush' | 'eraser'; fillColor?: string }>;
+  strokes: Array<{ id: string; points: Array<Vec2 & { pressure?: number; time?: number; handleIn?: Vec2; handleOut?: Vec2 }>; color: string; width: number; tool: 'brush' | 'eraser'; fillColor?: string; opacity?: number }>;
   meshes: ArtworkMesh[];
 };
 export type AnimationLayer = {
@@ -434,7 +434,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
           color: stroke.color,
           width: stroke.width,
           tool: 'brush' as const,
-          fillColor: stroke.fillColor
+          fillColor: stroke.fillColor, opacity: stroke.opacity
         })),
         meshes: []
       }],
@@ -488,7 +488,7 @@ export function animationDocumentToScene(document: AnimationDocument, template: 
   }));
   const drawings = document.layers.flatMap(layer => layer.cels.flatMap(cel => cel.strokes.map(stroke => ({
     points: stroke.points.map(point => ({ ...point })),
-    color: stroke.color, width: stroke.width, layerId: layer.id, fillColor: stroke.fillColor
+    color: stroke.color, width: stroke.width, layerId: layer.id, fillColor: stroke.fillColor, opacity: stroke.opacity
   }))));
   const customBones = document.bones.map(bone => ({
     id: bone.id, name: bone.name, parentId: bone.parentId, length: bone.length, angle: bone.angle,
@@ -594,7 +594,7 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
     const cel=exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):undefined;
     return (cel?.strokes??[]).map(stroke=>({
       points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,
-      layerId:layer.id,fillColor:stroke.fillColor
+      layerId:layer.id,fillColor:stroke.fillColor,opacity:stroke.opacity
     }));
   });
   const customBones:CraftRig['bones']=document.bones.map(bone=>({
@@ -649,7 +649,7 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
     const strokes=frameDrawings.map((stroke,index)=>({
       id:'stroke-'+scene.id+'-'+baseLayer.id+'-'+activeFrame+'-'+index,
       points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,
-      tool:'brush' as const,fillColor:stroke.fillColor
+      tool:'brush' as const,fillColor:stroke.fillColor,opacity:stroke.opacity
     }));
     return {...next,name:baseLayer.name,visible:baseLayer.visible,locked:baseLayer.locked,opacity:baseLayer.opacity,blendMode:baseLayer.blendMode,parallax:baseLayer.parallax,imageDataUrl:baseLayer.imageDataUrl,imageTransform:baseLayer.imageTransform,parentId:previous.parentId,type:baseLayer.imageDataUrl?'raster':previous.type,cels:next.cels.map(cel=>cel.id===celId?{...cel,strokes}:cel)};
   });
