@@ -66,9 +66,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-08 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Make a new local file from the inspector/project menu and from the Create page.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: src/Hub.tsx Create page offers Blank canvas; src/App.tsx local-project inspector menu exposes New local project. Source-level regression tests cover both entry points.
-- Regression/acceptance evidence: source integration tests added; CI #579 passed. Browser interaction/route acceptance remains pending.
+- Regression/acceptance evidence: Chromium workspace acceptance passed in CI run 51339584596 (head f6bdc087926705d217a9269f5cb7a23b4c15675d), alongside npm tests, typecheck and build. Browser checks cover the relevant controls and workflow; see e2e/workspace-acceptance.mjs.
 
 ### P0-09 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Test direct /motion/... links with no preset, with each named preset, and with an existing saved scene. A no-preset route must produce blank.
@@ -78,9 +78,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-10 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Replace the ambiguous Select tool with explicit Object Select, Point Edit, Rig Select and Pose/Manipulate tools.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: src/App.tsx now exposes Object Select, Point Edit, Rig Select and Pose tools as distinct activeTool values and UI actions. Object Select no longer performs bone selection; Rig Select handles bone hit-testing; Pose enters selected-bone manipulation. Source integration tests added.
-- Regression/acceptance evidence: source integration tests added; CI #579 passed. Browser interaction/route acceptance remains pending.
+- Regression/acceptance evidence: Chromium workspace acceptance passed in CI run 51339584596 (head f6bdc087926705d217a9269f5cb7a23b4c15675d), alongside npm tests, typecheck and build. Browser checks cover the relevant controls and workflow; see e2e/workspace-acceptance.mjs.
 
 ### P0-11 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add shaft-distance hit-testing for bones, plus separate joint hit regions and clear selected-state visuals.
@@ -96,9 +96,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-13 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Implement real Hand/Pan with viewport translation; add zoom-at-pointer and fit-stage.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Hand tool and space-pan update viewportPan; wheel zoom uses zoomAtPoint and Fit stage resets zoom and pan. Browser interaction acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Regression/acceptance evidence: Chromium workspace acceptance passed in CI run 51339584596 (head f6bdc087926705d217a9269f5cb7a23b4c15675d), alongside npm tests, typecheck and build. Browser checks cover the relevant controls and workflow; see e2e/workspace-acceptance.mjs.
 
 ### P0-14 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Separate stage camera transform from document-space coordinates so panning/zooming never modifies the art.
@@ -120,9 +120,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-17 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Replace the fixed Rig inspector heading with a contextual Properties inspector.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Inspector heading is Properties, not Rig. Browser acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Regression/acceptance evidence: Chromium workspace acceptance passed in CI run 51339584596 (head f6bdc087926705d217a9269f5cb7a23b4c15675d), alongside npm tests, typecheck and build. Browser checks cover the relevant controls and workflow; see e2e/workspace-acceptance.mjs.
 
 ### P0-18 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Inspector must follow active tool and selection. It must not display rig settings by default when Draw or another tool is active.
@@ -132,9 +132,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-19 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Define four context tabs inspired by Animate: Tool, Object, Frame, Document.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Properties now has Tool, Object, Frame and Document tabs; tool changes return to Tool. Frame controls expose cel and exposure operations, Object contains layers, and Document contains camera and stage properties.
-- Regression/acceptance evidence: source assertions added; CI #605 passed on 09f9ac57877544230e22ae3c71e12b4fb16652b4. Browser interaction acceptance remains pending.
+- Regression/acceptance evidence: Chromium workspace acceptance passed in CI run 51339584596 (head f6bdc087926705d217a9269f5cb7a23b4c15675d), alongside npm tests, typecheck and build. Browser checks cover the relevant controls and workflow; see e2e/workspace-acceptance.mjs.
 
 ### P0-20 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Draw/Brush is active: brush preset, size, opacity, colour, smoothing/stabilisation, pressure response, spacing, tip/shape, texture, taper and preview.
