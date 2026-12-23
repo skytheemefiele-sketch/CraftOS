@@ -321,3 +321,31 @@ test('bone pose keys are inserted and updated without discarding other channels'
   assert.equal(second.poseKeyframes.length,1);
   assert.equal(second.poseKeyframes[0].poses[0].angle,1);
 });
+
+
+test('frame adapter renders selected exposure without flattening other cels',()=>{
+  const base=animationModel.createAnimationDocument('multi');
+  const layer=base.layers[0];
+  const first={...layer.cels[0],strokes:[{id:'first',points:[{x:.1,y:.1},{x:.2,y:.2}],color:'#fff',width:2,tool:'brush'}]};
+  const second={id:'second',layerId:layer.id,strokes:[{id:'second-stroke',points:[{x:.3,y:.3},{x:.4,y:.4}],color:'#f00',width:3,tool:'brush'}],meshes:[]};
+  base.layers=[{...layer,cels:[first,second],exposures:[{id:'e1',frame:0,sourceCelId:first.id,hold:4},{id:'e2',frame:4,sourceCelId:second.id,hold:4}]}];
+  const template={version:1,id:base.id,name:base.name,fps:24,durationFrames:8,rig:{version:1,id:'rig',name:'Rig',root:{x:.5,y:.5},bones:[],target:{x:.5,y:.4}},updatedAt:0,drawings:[],layers:[],keyframes:[]};
+  const frameOne=animationModel.animationDocumentFrameToScene(base,template,1);
+  const frameFive=animationModel.animationDocumentFrameToScene(base,template,5);
+  assert.equal(frameOne.drawings[0].points[0].x,.1);
+  assert.equal(frameFive.drawings[0].points[0].x,.3);
+  assert.equal(base.layers[0].cels.length,2);
+});
+
+test('merging a frame edit preserves all other v2 cel exposures and meshes',()=>{
+  const base=animationModel.createAnimationDocument('multi');
+  const layer=base.layers[0];
+  const later={id:'later',layerId:layer.id,strokes:[{id:'later-stroke',points:[{x:.2,y:.2},{x:.3,y:.3}],color:'#fff',width:2,tool:'brush'}],meshes:[]};
+  base.layers=[{...layer,cels:[...layer.cels,later],exposures:[...layer.exposures,{id:'later-exposure',frame:10,sourceCelId:later.id,hold:2}]}];
+  const template={version:1,id:base.id,name:base.name,fps:24,durationFrames:72,rig:{version:1,id:'rig',name:'Rig',root:{x:.5,y:.5},bones:[],target:{x:.5,y:.4}},updatedAt:0,drawings:[{points:[{x:.8,y:.8},{x:.9,y:.9}],color:'#0f0',width:4,layerId:layer.id}],layers:[{id:layer.id,name:layer.name,visible:true,opacity:1}],keyframes:[]};
+  const merged=animationModel.mergeSceneIntoAnimationDocument(template,base,0);
+  assert.equal(merged.layers[0].cels.length,2);
+  assert.equal(merged.layers[0].cels.find(cel=>cel.id==='later').strokes[0].id,'later-stroke');
+  assert.equal(merged.layers[0].exposures.find(item=>item.frame===10).sourceCelId,'later');
+  assert.equal(merged.layers[0].cels[0].strokes[0].points[0].x,.8);
+});
