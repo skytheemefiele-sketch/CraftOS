@@ -83,3 +83,8 @@ A release candidate cannot pass the Craft Motion gate until a user can:
 ## Current known gap
 
 The studio still uses the legacy starter-rig-oriented scene model and freehand stroke data, with a 3x3 drawing warp and generated two-bone strip skinning helper. A first custom-bone authoring slice is now wired into the studio and persisted with the existing rig: drag to create a bone, snap child bones to nearby endpoints, select/delete from the hierarchy, edit name/rotation/length, reparent without allowing a descendant cycle, and propagate parent pose changes to child joints. An initial auto-bind option assigns nearest-four-bone influences to vector stroke points and deforms the strokes as the custom skeleton is posed; the binding toggle persists with local/cloud scenes and exports. This is an early approximation, not professional skinning: manual weight painting/inspection, mesh editing, raster binding, corrective shapes, volume-preserving deformation and custom-bone keyframe channels remain unimplemented. The new `src/animationDocument.ts` v2 model remains an internal foundation not yet migrated into persisted projects. Do not mark the full creator journey as implemented until binding, deformation, animation, save/reopen and export work end to end.
+
+
+## Product benchmark audit
+
+The detailed Moho, Toon Boom Harmony and Adobe Animate comparison, current source findings, and prioritised repair/acceptance checklist are maintained in [CRAFT_MOTION_BIG_THREE_AUDIT.md](./CRAFT_MOTION_BIG_THREE_AUDIT.md). Treat its P0 workspace repairs (blank documents, correct selection/navigation semantics, and context-sensitive properties) as prerequisites to expanding the feature surface.
