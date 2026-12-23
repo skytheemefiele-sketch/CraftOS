@@ -234,6 +234,14 @@ export default function App() {
       ctx.globalAlpha = 1;
     }
 
+    // Apply the selected look to artwork as well as the starter character.
+    // The same renderer is used for preview, stills and frame/video export.
+    const applyArtworkEffect=()=>{
+      ctx.filter=effectMode==='soft'?'blur(0.7px)':effectMode==='mono'?'grayscale(1) contrast(1.15)':effectMode==='neon'?'saturate(1.8) contrast(1.12)':'none';
+      ctx.shadowBlur=effectMode==='glow'||glowEnabled?16:effectMode==='shadow'?7:effectMode==='neon'?20:0;
+      ctx.shadowColor=effectMode==='shadow'?'rgba(0,0,0,.75)':effectMode==='neon'?'#ff4fd8':'#00e5ff';
+    };
+
     // Raster source layers retain their original data independently of vector strokes.
     for(const layer of layers){
       if(!layer.visible||!layer.imageDataUrl)continue;
@@ -245,7 +253,7 @@ export default function App() {
       const transform=layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0};
       const fit=Math.min(w/image.naturalWidth,h/image.naturalHeight)*transform.scale;
       const iw=image.naturalWidth*fit,ih=image.naturalHeight*fit;
-      ctx.save();ctx.globalAlpha=clamp(opacity,0,1);
+      ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(opacity,0,1);
       ctx.globalCompositeOperation=layer.blendMode==='multiply'?'multiply':layer.blendMode==='screen'?'screen':layer.blendMode==='add'?'lighter':layer.blendMode==='overlay'?'overlay':'source-over';
       const camera=cameraAt(currentFrame),parallax=layer.parallax??1;
       const shiftX=(cameraPreview||exporting)?(camera.x-0.5)*(1-parallax):0,shiftY=(cameraPreview||exporting)?(camera.y-0.5)*(1-parallax):0;
@@ -460,7 +468,7 @@ export default function App() {
         if(parent.blendMode!=='normal')blendMode=parent.blendMode;
         parentId=parent.parentId;
       }
-      if(visible){ctx.globalAlpha=opacity;ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layerId,currentFrame));ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
+      if(visible){ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layerId,currentFrame));ctx.restore();}
     });
     if(selectedNode&&!exporting&&!cameraPreview){
       const stroke=strokes[selectedNode.strokeIndex];
@@ -471,7 +479,7 @@ export default function App() {
       const points=selected.flatMap(stroke=>stroke.points);
       if(points.length){const minX=Math.min(...points.map(point=>point.x))*w,minY=Math.min(...points.map(point=>point.y))*h,maxX=Math.max(...points.map(point=>point.x))*w,maxY=Math.max(...points.map(point=>point.y))*h;ctx.save();ctx.strokeStyle='#ffb800';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(minX-5,minY-5,Math.max(10,maxX-minX+10),Math.max(10,maxY-minY+10));ctx.setLineDash([]);ctx.restore();}
     }
-    if(activeStroke&&!exporting&&!cameraPreview) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth,undefined,meshForLayerFrame(activeLayerId,currentFrame)); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } }
+    if(activeStroke&&!exporting&&!cameraPreview) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth,undefined,meshForLayerFrame(activeLayerId,currentFrame)); ctx.restore(); } }
     if(!exporting&&!cameraPreview&&(activeTool==='mesh'||activeTool==='weight')){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
     // Simple full-body character blockout around the editable IK arm.
@@ -565,18 +573,18 @@ export default function App() {
       strokes.forEach(stroke => {
         const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));
         if(layer?.visible===false)return;
-        ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
+        ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
         ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
         drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor);
-        ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+        ctx.restore();
       });
       if(activeStroke&&!exporting&&!cameraPreview){
         const layer=layers.find(item=>item.id===activeLayerId);
         if(layer?.visible!==false){
-          ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
+          ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
           ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
           drawBlankStroke(activeStroke,drawColor,drawWidth);
-          ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+          ctx.restore();
         }
       }
     }
