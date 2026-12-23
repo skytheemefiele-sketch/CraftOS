@@ -3,7 +3,7 @@ import { authenticate, completePasswordReset, currentUser, getToken, requestPass
 
 export default function AuthPanel(){
  const [user,setUser]=useState<CraftUser|null>(null);
- const [open,setOpen]=useState(false);
+ const [open,setOpen]=useState(()=>Boolean(new URLSearchParams(window.location.search).get('reset')));
  const [register,setRegister]=useState(false);
  const [forgot,setForgot]=useState(false);
  const [resetToken,setResetToken]=useState(()=>new URLSearchParams(window.location.search).get('reset')||'');
