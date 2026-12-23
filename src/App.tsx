@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, createBlankRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { editMeshVertex, restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
+import { eraseVectorStroke, type EraserSettings } from './eraserWorkflow';
 import { brushDefaults, defaultBrush, parseBrush, stabilizedPoint, documentBrushWidth, type BrushKind, type BrushSettings } from './brushWorkflow';
 import { eraseStrokeAtPoint, resampleStroke, deleteStrokeNode, moveStrokeNode, strokeIntersectsRect, joinStrokes, strokeBounds, transformStroke } from './drawing';
 import { taperStroke, distanceToSegment, hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
@@ -146,6 +147,8 @@ export default function App() {
   const [libraryName,setLibraryName]=useState('Untitled asset');
   useEffect(()=>{try{setLibrary(readLibrary());}catch{ /* Library can be refreshed from the inspector. */ }},[]);
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
+  const [eraserDetails,setEraserDetails]=useState<Omit<EraserSettings,'size'>>(()=>{try{const d=JSON.parse(localStorage.getItem('craftos.eraser-details')||'{}');return {hardness:typeof d.hardness==='number'?clamp(d.hardness,0,1):1,opacity:typeof d.opacity==='number'?clamp(d.opacity,0,1):1,tip:d.tip==='square'?'square':'round',pressure:d.pressure===true};}catch{return {hardness:1,opacity:1,tip:'round',pressure:false};}});
+  useEffect(()=>{try{localStorage.setItem('craftos.eraser-details',JSON.stringify(eraserDetails));}catch{/* storage unavailable */}},[eraserDetails]);
   const [eraserMode,setEraserMode]=useState<'stroke'|'segment'>('stroke');
   const [marqueeStart,setMarqueeStart]=useState<Vec2|null>(null);
   const [selectedStrokeIndices,setSelectedStrokeIndices]=useState<number[]>([]);
@@ -799,21 +802,12 @@ export default function App() {
     setStrokes(items => items.map((stroke, index) => index === targetIndex ? { ...stroke, fillColor: drawColor } : stroke));
   };
 
-  const eraseAt = (point:Vec2) => {
+  const eraseAt = (point:Vec2, pressure=1) => {
     const canvas=canvasRef.current;if(!canvas)return;
-    const w=canvas.clientWidth,h=canvas.clientHeight,radius=Math.max(1,eraserSize/2);
-    const distanceToSegment=(p:Vec2,a:Vec2,b:Vec2)=>{const dx=(b.x-a.x)*w,dy=(b.y-a.y)*h,px=(p.x-a.x)*w,py=(p.y-a.y)*h,t=clamp((px*dx+py*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(px-t*dx,py-t*dy);};
     const next=strokes.flatMap(stroke=>{
       const layer=layers.find(item=>item.id===(stroke.layerId??layers[0]?.id));
       if(!layer||layer.id!==activeLayerId||layer.visible===false||isLayerLocked(layer.id))return [stroke];
-      const limit=radius+stroke.width/2;
-      const hit=stroke.points.some((p,i)=>i===0?Math.hypot((point.x-p.x)*w,(point.y-p.y)*h)<=limit:distanceToSegment(point,stroke.points[i-1],p)<=limit);
-      if(!hit)return [stroke];
-      if(eraserMode==='stroke')return [];
-      // Resample in pixel space so segment erasing works even on long straight lines.
-      const pixelPoints=stroke.points.map(p=>({...p,x:p.x*w,y:p.y*h}));
-      const sampled=resampleStroke(pixelPoints,Math.max(1,limit/4));
-      return eraseStrokeAtPoint(sampled,{x:point.x*w,y:point.y*h},limit).map(run=>({...stroke,points:run.map(p=>({...p,x:p.x/w,y:p.y/h,handleIn:undefined,handleOut:undefined}))}));
+      return eraseVectorStroke(stroke,point,canvas.clientWidth,canvas.clientHeight,{...eraserDetails,size:eraserSize},eraserMode,pressure);
     });
     if(JSON.stringify(next)!==JSON.stringify(strokes)){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(next);setSelectedNode(null);setSelectedStrokeIndices([]);}
   };
@@ -844,7 +838,7 @@ export default function App() {
     if(strokeDragRef.current){const point=canvasPoint(event);const drag=strokeDragRef.current;if(point){const delta={x:point.x-drag.start.x,y:point.y-drag.start.y};setStrokes(drag.original.map((stroke,index)=>drag.indices.includes(index)?{...stroke,points:translateStroke(stroke.points,delta)}:stroke));}return;}
     if(activeTool==='weight'){const point=canvasPoint(event);if(point)paintWeightAt(point);return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
-    if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
+    if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point,event.pointerType==='mouse'?1:(event.pressure||0.5));return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
     if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:Math.pow(event.pressure||0.5,pressureGamma);const sample={...point,pressure};setActiveStroke(points=>points?[...points,stabilizedPoint(points[points.length-1],sample,brush.lag)]:[sample]);}return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
@@ -1044,7 +1038,7 @@ export default function App() {
       const distance=Math.hypot((meshPoints[nearest].x-point.x)*w,(meshPoints[nearest].y-point.y)*h);
       meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);return;
     }
-    if(activeTool==='eraser'){if(point)eraseAt(point);return;}
+    if(activeTool==='eraser'){if(point)eraseAt(point,event.pointerType==='mouse'?1:(event.pressure||0.5));return;}
     if(activeTool==='eyedropper'){
       if(!point)return;const canvas=event.currentTarget,w=canvas.clientWidth,h=canvas.clientHeight;
       const hit=[...strokes].reverse().find(stroke=>{const layer=layers.find(l=>l.id===(stroke.layerId??layers[0]?.id));return layer?.visible&&hitTestStroke(point,stroke.points,12/Math.max(1,Math.min(w,h)*(zoom/100)));});
@@ -1760,7 +1754,11 @@ export default function App() {
               {gpuJob&&<span className="fps-pill">GPU {gpuJob.status} {gpuJob.progress}%</span>}
               {gpuJob?.output_url&&<a className="small-action" href={gpuJob.output_url} target="_blank" rel="noreferrer">Open rendered video</a>}
               <button className="small-action" onClick={exportVideo} disabled={exporting}>{exporting?'Recording…':'Export video'}</button>
-              {activeTool==='eraser'&&<><label className="draw-setting">Erase mode <select aria-label="Eraser mode" value={eraserMode} onChange={event=>setEraserMode(event.target.value as 'stroke'|'segment')}><option value="stroke">Whole stroke</option><option value="segment">Segment</option></select></label><label className="draw-setting">Eraser preset <select aria-label="Eraser preset" value={eraserSize===8?'fine':eraserSize===20?'normal':eraserSize===48?'wide':'custom'} onChange={event=>{const sizes:Record<string,number>={fine:8,normal:20,wide:48};if(sizes[event.target.value])setEraserSize(sizes[event.target.value]);}}><option value="fine">Fine</option><option value="normal">Normal</option><option value="wide">Wide</option><option value="custom">Custom</option></select></label><label className="draw-setting">Eraser size · {eraserSize}px <input aria-label="Eraser size" type="range" min="1" max="100" value={eraserSize} onChange={event=>setEraserSize(Number(event.target.value))}/></label><button className="small-action" onClick={()=>setEraserSize(20)}>Reset eraser</button></>}
+              {activeTool==='eraser'&&<><label className="draw-setting">Erase mode <select aria-label="Eraser mode" value={eraserMode} onChange={event=>setEraserMode(event.target.value as 'stroke'|'segment')}><option value="stroke">Whole stroke</option><option value="segment">Segment</option></select></label><label className="draw-setting">Eraser preset <select aria-label="Eraser preset" value={eraserSize===8?'fine':eraserSize===20?'normal':eraserSize===48?'wide':'custom'} onChange={event=>{const sizes:Record<string,number>={fine:8,normal:20,wide:48};if(sizes[event.target.value])setEraserSize(sizes[event.target.value]);}}><option value="fine">Fine</option><option value="normal">Normal</option><option value="wide">Wide</option><option value="custom">Custom</option></select></label><label className="draw-setting">Eraser size · {eraserSize}px <input aria-label="Eraser size" type="range" min="1" max="100" value={eraserSize} onChange={event=>setEraserSize(Number(event.target.value))}/></label><label className="draw-setting">Shape <select aria-label="Eraser shape" value={eraserDetails.tip} onChange={e=>setEraserDetails(d=>({...d,tip:e.target.value as 'round'|'square'}))}><option value="round">Round</option><option value="square">Square</option></select></label>
+              <label className="draw-setting">Hardness <input aria-label="Eraser hardness" type="range" min="0" max="1" step="0.05" value={eraserDetails.hardness} onChange={e=>setEraserDetails(d=>({...d,hardness:Number(e.target.value)}))}/></label>
+              <label className="draw-setting">Opacity <input aria-label="Eraser opacity" type="range" min="0" max="1" step="0.05" value={eraserDetails.opacity} onChange={e=>setEraserDetails(d=>({...d,opacity:Number(e.target.value)}))}/></label>
+              <label className="draw-setting"><input aria-label="Eraser pressure" type="checkbox" checked={eraserDetails.pressure} onChange={e=>setEraserDetails(d=>({...d,pressure:e.target.checked}))}/> Pressure size</label>
+              <button className="small-action" onClick={()=>{setEraserSize(20);setEraserDetails({hardness:1,opacity:1,tip:'round',pressure:false});}}>Reset eraser</button></>}
               {activeTool!=='eraser'&&<><label className="draw-setting">Preset <select aria-label="Brush preset" value={brushPreset} onChange={event=>{const preset=event.target.value as typeof brushPreset;setBrushPreset(preset);if(preset==='ink'){setDrawColor('#ff5ca8');setDrawWidth(3);setDrawSmoothing(25);}else if(preset==='marker'){setDrawColor('#e6e8ef');setDrawWidth(12);setDrawSmoothing(10);}else if(preset==='fine'){setDrawColor('#1f2937');setDrawWidth(1);setDrawSmoothing(45);}}}><option value="ink">Ink</option><option value="marker">Marker</option><option value="fine">Fine line</option><option value="custom">Custom</option></select></label>
               <label className="draw-setting">Ink <input type="color" value={drawColor} onChange={event=>{setDrawColor(event.target.value);setBrushPreset('custom');}}/></label>
               <label className="draw-setting">Size <input type="range" min="1" max="24" value={drawWidth} onChange={event=>{setDrawWidth(Number(event.target.value));setBrushPreset('custom');}}/></label>
