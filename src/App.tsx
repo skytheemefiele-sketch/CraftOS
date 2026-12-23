@@ -704,8 +704,14 @@ export default function App() {
       setSaved('saving');
       const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;scene.fps=animationDocument?.fps??scene.fps;
-      const v2=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
-      saveProject(scene,v2).then(()=>setSaved('saved')).catch(()=>setSaved('error'));
+      try {
+        const v2=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
+        void saveProject(scene,v2).then(()=>setSaved('saved')).catch(error=>{
+          setSaved('error');setCloudError(error instanceof Error?error.message:'Local save failed');
+        });
+      } catch(error) {
+        setSaved('error');setCloudError(error instanceof Error?error.message:'Could not prepare project for saving');
+      }
     }, 800);
     return () => window.clearTimeout(timer);
   }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys]);
