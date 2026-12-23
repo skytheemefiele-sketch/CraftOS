@@ -1202,25 +1202,35 @@ export default function App() {
   };
   const rippleTimeline=(insert:boolean)=>{
     const doc=animationDocument;if(!doc)return;
-    const layer=doc.layers.find(item=>item.id===activeLayerId);
-    if(!layer||layer.locked||layer.type==='group')return;
-    try{
+    const duration=Math.max(1,doc.durationFrames+(insert?1:-1));
+    const frame=currentFrame;
+    const nextLayers=doc.layers.map(layer=>{
+      if(layer.type==='group')return layer;
       let next=layer;
       if(insert){
-        next=shiftExposures(layer,currentFrame,1);
-        next={...next,exposures:next.exposures.map(e=>e.frame<currentFrame&&e.frame+e.hold>currentFrame?{...e,hold:e.hold+1}:e)};
+        next=shiftExposures(layer,frame,1);
+        next={...next,exposures:next.exposures.map(e=>e.frame<frame&&e.frame+e.hold>frame?{...e,hold:e.hold+1}:e)};
       }else{
-        next={...layer,exposures:layer.exposures.filter(e=>e.frame!==currentFrame).map(e=>e.frame<currentFrame&&e.frame+e.hold>currentFrame?{...e,hold:Math.max(1,e.hold-1)}:e)};
-        next=shiftExposures(next,currentFrame+1,-1);
+        next={...layer,exposures:layer.exposures.filter(e=>e.frame!==frame).map(e=>e.frame<frame&&e.frame+e.hold>frame?{...e,hold:Math.max(1,e.hold-1)}:e)};
+        next=shiftExposures(next,frame+1,-1);
       }
-      const duration=Math.max(1,doc.durationFrames+(insert?1:-1));
-      next={...next,exposures:next.exposures.filter(e=>e.frame<duration).map(e=>({...e,hold:Math.min(e.hold,duration-e.frame)}))};
-      const updated={...doc,durationFrames:duration,layers:doc.layers.map(item=>item.id===layer.id?next:item),loop:{...doc.loop,start:Math.min(doc.loop.start,duration-1),end:Math.min(duration-1,Math.max(0,doc.loop.end+(insert?1:-1)))}};
-      setAnimationDocument(updated);
-      const exposure=exposureAtFrame(next,Math.min(currentFrame,duration-1)),cel=next.cels.find(c=>c.id===exposure?.sourceCelId);
-      setStrokes(items=>[...items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id),...(cel?.strokes??[]).map(stroke=>({points:stroke.points,color:stroke.color,width:stroke.width,fillColor:stroke.fillColor,layerId:layer.id}))]);
-      if(currentFrame>=duration)setCurrentFrame(duration-1);
-    }catch(error){setCloudError(error instanceof Error?error.message:'Frame edit failed');}
+      return {...next,exposures:next.exposures.filter(e=>e.frame<duration).map(e=>({...e,hold:Math.min(e.hold,duration-e.frame)}))};
+    });
+    const shiftFrame=(f:number)=>f<frame?f:f+(insert?1:-1);
+    const nextKeys=keyframes.filter(k=>insert||k.frame!==frame).map(k=>({...k,frame:shiftFrame(k.frame)})).filter(k=>k.frame>=0&&k.frame<duration);
+    const nextPose=doc.poseKeyframes.filter(k=>insert||k.frame!==frame).map(k=>({...k,frame:shiftFrame(k.frame)})).filter(k=>k.frame>=0&&k.frame<duration);
+    const nextCamera=cameraKeys.filter(k=>insert||k.frame!==frame).map(k=>({...k,frame:shiftFrame(k.frame)})).filter(k=>k.frame>=0&&k.frame<duration);
+    const updated={...doc,durationFrames:duration,layers:nextLayers,poseKeyframes:nextPose,loop:{...doc.loop,start:Math.min(doc.loop.start,duration-1),end:Math.min(duration-1,Math.max(0,doc.loop.end+(insert?1:-1)))}};
+    setAnimationDocument(updated);
+    if(nextKeys.length)setKeyframes(nextKeys);
+    setCameraKeys(nextCamera.length?nextCamera:[{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]);
+    setAudioMarkers(items=>items.filter(m=>insert||m.frame!==frame).map(m=>({...m,frame:shiftFrame(m.frame)})).filter(m=>m.frame>=0&&m.frame<duration));
+    const target=Math.min(frame,duration-1);
+    setCurrentFrame(target);
+    setStrokes(nextLayers.flatMap(layer=>{
+      const exposure=exposureAtFrame(layer,target),cel=layer.cels.find(c=>c.id===exposure?.sourceCelId);
+      return (cel?.strokes??[]).map(stroke=>({points:stroke.points,color:stroke.color,width:stroke.width,fillColor:stroke.fillColor,layerId:layer.id}));
+    }));
   };
   const createTimelineCel=()=>{
     if(!animationDocument)return;
@@ -1386,7 +1396,7 @@ export default function App() {
               <div className="timeline-actions">
                 <button className="play-button" onClick={togglePlayback} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button>
                 <span>F{String(currentFrame).padStart(3,"0")}</span>
-                <button className="small-action" onClick={()=>rippleTimeline(true)} disabled={!animationDocument}>Insert frame</button><button className="small-action" onClick={()=>rippleTimeline(false)} disabled={!animationDocument||animationDocument.durationFrames<=1}>Delete frame</button>
+                <button className="small-action" onClick={()=>rippleTimeline(true)} disabled={!animationDocument}>Insert frame (all tracks)</button><button className="small-action" onClick={()=>rippleTimeline(false)} disabled={!animationDocument||animationDocument.durationFrames<=1}>Delete frame (all tracks)</button>
                 <button className="small-action" onClick={createTimelineCel} disabled={!animationDocument}>+ Blank cel</button>
                 <button className="small-action" onClick={duplicateTimelineCel} disabled={!animationDocument||!animationDocument.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Duplicate cel</button>
                 <button className="small-action" onClick={removeTimelineExposure} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Clear exposure</button>
