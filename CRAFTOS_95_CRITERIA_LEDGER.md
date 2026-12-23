@@ -86,6 +86,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Add shaft-distance hit-testing for bones, plus separate joint hit regions and clear selected-state visuals.
 - Status: **PARTIAL**
 - Implementation evidence: Bone hit testing measures distance to the shaft and endpoints in canvas pixels; selected bone visuals exist. Separate joint-region and touch acceptance still need checking.
+- Additional implementation evidence: Joint candidates now take priority over shafts within pointer-specific hit radii; device acceptance pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-12 — P0 — Fix the product's basic workspace model before adding more features
@@ -116,6 +117,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Make shortcuts and tooltips discoverable; show the active tool name and cursor intent.
 - Status: **PARTIAL**
 - Implementation evidence: Help panel lists keyboard shortcuts and canvas hints identify several tools. Complete tooltip and cursor-intent coverage not established.
+- Additional implementation evidence: Viewport now displays the active tool name; complete shortcut and cursor coverage remains unverified.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-17 — P0 — Fix the product's basic workspace model before adding more features
@@ -128,6 +130,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Inspector must follow active tool and selection. It must not display rig settings by default when Draw or another tool is active.
 - Status: **PARTIAL**
 - Implementation evidence: Blank rigs hide rig-only panels and show document properties. Rig hierarchy and rig editing panels now appear only for rig-related tools; full contextual switching for every active tool and selection remains unverified.
+- Additional implementation evidence: Browser acceptance added for brush/eraser contextual controls and empty selection; execution pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-19 — P0 — Fix the product's basic workspace model before adding more features
@@ -140,12 +143,14 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: When Draw/Brush is active: brush preset, size, opacity, colour, smoothing/stabilisation, pressure response, spacing, tip/shape, texture, taper and preview.
 - Status: **PARTIAL**
 - Implementation evidence: Brush spacing, tip shape and dashed texture controls now feed stroke creation and rendering; document conversion preserves tip and texture. Browser and device acceptance pending.
+- Additional implementation evidence: Browser acceptance added for brush spacing, tip and texture controls; execution pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-21 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Eraser is active: eraser preset, size, hardness/shape, opacity and pressure.
 - Status: **PARTIAL**
 - Implementation evidence: Stroke eraser now has independent persisted size and fine/normal/wide presets, and protects other, hidden and locked layers. Hardness/shape, opacity and pressure remain outstanding.
+- Additional implementation evidence: Eraser hardness, opacity, shape and pressure controls are present; browser acceptance added, execution pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-22 — P0 — Fix the product's basic workspace model before adding more features
@@ -182,6 +187,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: When no object is selected and no tool properties exist: show document properties/help, not a random rig inspector.
 - Status: **PARTIAL**
 - Implementation evidence: Empty-rig documents show document properties and an optional Add a rig action; no-selection behavior in documents containing rigs still needs work.
+- Additional implementation evidence: Empty object/rig selection now offers document properties and a document settings link; browser acceptance added, execution pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-28 — P0 — Fix the product's basic workspace model before adding more features
