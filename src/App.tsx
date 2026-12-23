@@ -1100,7 +1100,7 @@ export default function App() {
   const exportMp4 = async () => {
     const canvas=canvasRef.current;if(!canvas)return;
     const exportSource=snapshotCurrentDocument();
-    const originalRig=rig,originalFrame=currentFrame,originalStrokes=strokes,totalFrames=exportSource.durationFrames,exportFps=exportSource.fps;
+    const originalRig=rig,originalFrame=currentFrame,originalStrokes=strokes,originalLayers=layers,totalFrames=exportSource.durationFrames,exportFps=exportSource.fps;
     setExporting(true);setCloudError('');
     try{
       const picker=(window as unknown as {showSaveFilePicker?: (options:unknown)=>Promise<{createWritable:()=>Promise<WritableStream<unknown>>}>}).showSaveFilePicker;
@@ -1130,7 +1130,7 @@ export default function App() {
       }
       await output.start();
       for(let frame=0;frame<totalFrames;frame++){
-        seekFrame(frame,false);
+        seekFrame(frame,false,exportSource);
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
         await videoSource.add(frame/exportFps,1/exportFps);
       }
@@ -1145,7 +1145,7 @@ export default function App() {
         setSaved('saved');
       }
     }catch(error){setCloudError(error instanceof Error?'MP4 export unavailable: '+error.message:'MP4 export failed. Use WebM preview on this browser.');}
-    finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setExporting(false);}
+    finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);}
   };
 
   const exportVideo = async () => {
