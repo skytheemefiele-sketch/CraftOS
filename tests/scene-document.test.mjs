@@ -35,6 +35,10 @@ test('blank studio route and new-project action use the empty-rig model', () => 
   assert.match(appSource, /cameraKeys,backgroundColor,backgroundTransparent/);
   assert.match(appSource, /Transparent stage/);
   assert.match(appSource, /&&!backgroundTransparent/);
+  assert.match(appSource, /'rig-select' \| 'pose'/);
+  assert.match(appSource, /activeTool==='rig-select'\|\|activeTool==='pose'/);
+  assert.match(appSource, /activeTool==='pose'/);
+  assert.match(appSource, /aria-label="Rig select tool"/);
   assert.match(appSource, /rig\.bones\.length===0&&<div className="inspector-section"><div className="section-title">DOCUMENT PROPERTIES/);
 });
 
