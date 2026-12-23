@@ -88,3 +88,8 @@ The studio still uses the legacy starter-rig-oriented scene model and freehand s
 ## Product benchmark audit
 
 The detailed Moho, Toon Boom Harmony and Adobe Animate comparison, current source findings, and prioritised repair/acceptance checklist are maintained in [CRAFT_MOTION_BIG_THREE_AUDIT.md](./CRAFT_MOTION_BIG_THREE_AUDIT.md). Treat its P0 workspace repairs (blank documents, correct selection/navigation semantics, and context-sensitive properties) as prerequisites to expanding the feature surface.
+
+
+## Consolidated research findings and implementation backlog
+
+The complete feature-by-feature synthesis of the uploaded Craft Motion implementation audit and the Moho / Toon Boom Harmony Premium / Adobe Animate capability catalogue is maintained in [CRAFT_MOTION_RESEARCH_BACKLOG.md](./CRAFT_MOTION_RESEARCH_BACKLOG.md). It records benchmark workflows, current implementation findings, tool families, adopt/adapt/defer/avoid decisions, priorities, acceptance criteria, persistence requirements and test strategy. Use it alongside the source-level [Big Three audit](./CRAFT_MOTION_BIG_THREE_AUDIT.md); neither document is evidence that a feature has shipped or passed device acceptance.
