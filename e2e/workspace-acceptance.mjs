@@ -230,4 +230,23 @@ try {
   assert.equal(await page.getByLabel('Live stabilization lag',{exact:true}).inputValue(),'0.45');
   console.log('P1-11: exported and reimported brush preset');
   console.log('P0-28/P1-03/P1-11/P1-12/P1-13: independent settings, preset restore, lag and sizing');
+  // Per-layer cel exposure editing through the actual timeline controls.
+  await page.goto(base+'/motion/cel-acceptance?preset=blank');
+  await page.locator('canvas.rig-canvas').waitFor();
+  const timeline=page.locator('.timeline');
+  await timeline.getByRole('button',{name:'+ Blank cel',exact:true}).click();
+  const first=timeline.locator('.exposure-block').first();
+  await first.waitFor();
+  assert.match(await first.getAttribute('title'),/Frame 0/);
+  await timeline.getByRole('button',{name:'Duplicate cel',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('.timeline .exposure-block').length>=2);
+  const second=timeline.locator('.exposure-block[title^="Frame 1 "]');
+  await second.waitFor();
+  await timeline.getByLabel('Cel exposure hold frames').fill('3');
+  await page.waitForFunction(()=>!!document.querySelector('.timeline .exposure-block[title="Frame 1 · hold 3"]'));
+  await timeline.getByRole('button',{name:'Cel +1f',exact:true}).click();
+  await timeline.locator('.exposure-block[title^="Frame 2 "]').waitFor();
+  await timeline.getByRole('button',{name:'Clear exposure',exact:true}).click();
+  assert.equal(await timeline.locator('.exposure-block[title^="Frame 2 "]').count(),0);
+  console.log('P3-02: create, duplicate, hold, move and clear layer cels');
 } finally { await browser.close(); }
