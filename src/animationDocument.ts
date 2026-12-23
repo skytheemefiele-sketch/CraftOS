@@ -326,6 +326,7 @@ export function validateAnimationDocument(value: unknown): string[] {
         if (typeof stroke.id !== 'string' || !stroke.id.trim()) errors.push(`layers[${index}].cels[${celIndex}].strokes[${strokeIndex}].id: required`);
         if (!Array.isArray(stroke.points) || stroke.points.length < 1 || stroke.points.some(point => !finite(point?.x) || !finite(point?.y))) errors.push(`layers[${index}].cels[${celIndex}].strokes[${strokeIndex}].points: expected finite point coordinates`);
         if (typeof stroke.color !== 'string' || !stroke.color.trim() || !finitePositive(stroke.width)) errors.push(`layers[${index}].cels[${celIndex}].strokes[${strokeIndex}]: invalid color or width`);
+        if (stroke.fillColor !== undefined && (typeof stroke.fillColor !== 'string' || !stroke.fillColor.trim())) errors.push(`layers[${index}].cels[${celIndex}].strokes[${strokeIndex}].fillColor: expected a non-empty colour`);
         if (stroke.tool !== 'brush' && stroke.tool !== 'eraser') errors.push(`layers[${index}].cels[${celIndex}].strokes[${strokeIndex}].tool: unsupported tool`);
       }
       for (const [meshIndex, mesh] of (cel.meshes ?? []).entries()) {
