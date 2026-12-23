@@ -22,6 +22,7 @@ export type Bone2 = {
   locked: boolean;
   length: number;
   color?: string;
+  constraint?: { min:number; max:number };
 };
 export type VertexInfluence = { boneId: string; weight: number };
 export type MeshVertex = { position: Vec2; influences: VertexInfluence[] };
@@ -444,7 +445,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
     id: bone.id, name: bone.name, parentId: bone.parentId,
     bindStart: { ...bone.start! }, bindEnd: { ...bone.end! },
     angle: bone.angle, pivot: { ...(bone.pivot ?? { x: 0, y: 0 }) },
-    visible: true, locked: false, length: bone.length
+    visible: true, locked: false, length: bone.length, constraint:bone.constraint?{...bone.constraint}:undefined
   }));
   const poseKeyframes: PoseKeyframe[] = scene.keyframes.map(key => ({
     id: `pose-${scene.id}-${key.frame}`,
@@ -597,7 +598,7 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
   });
   const customBones:CraftRig['bones']=document.bones.map(bone=>({
     id:bone.id,name:bone.name,parentId:bone.parentId,length:bone.length,angle:bone.angle,
-    pivot:{...bone.pivot},start:{...bone.bindStart},end:{...bone.bindEnd}
+    pivot:{...bone.pivot},constraint:bone.constraint?{...bone.constraint}:undefined,start:{...bone.bindStart},end:{...bone.bindEnd}
   }));
   const frameKey=[...document.poseKeyframes].filter(key=>key.frame<=safeFrame).sort((a,b)=>b.frame-a.frame)[0];
   const rig={...template.rig,bones:[...template.rig.bones.filter(bone=>!customBones.some(item=>item.id===bone.id)),...customBones]};
