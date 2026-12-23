@@ -1072,7 +1072,8 @@ export default function App() {
 
   const exportSequence=async()=>{
     const canvas=canvasRef.current;if(!canvas)return;
-    const total=animationDocument?.durationFrames??72;
+    const exportSource=snapshotCurrentDocument();
+    const total=exportSource.durationFrames;
     if(total>240){setCloudError('PNG ZIP export is limited to 240 frames per batch.');return;}
     const originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
     setPlaying(false);setPngExport(true);setExporting(true);setCloudError('');
@@ -1081,7 +1082,7 @@ export default function App() {
       const files:Array<{name:string;blob:Blob}>=[];
       let bytes=0;
       for(let frame=0;frame<total;frame++){
-        seekFrame(frame,false);
+        seekFrame(frame,false,exportSource);
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
         const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Frame encoding failed')),'image/png'));
         bytes+=blob.size;if(bytes>256*1024*1024)throw new Error('Sequence exceeds 256 MB; reduce duration or resolution.');
@@ -1096,7 +1097,8 @@ export default function App() {
 
   const exportMp4 = async () => {
     const canvas=canvasRef.current;if(!canvas)return;
-    const originalRig=rig,originalFrame=currentFrame,originalStrokes=strokes,totalFrames=animationDocument?.durationFrames??72,exportFps=animationDocument?.fps??24;
+    const exportSource=snapshotCurrentDocument();
+    const originalRig=rig,originalFrame=currentFrame,originalStrokes=strokes,totalFrames=exportSource.durationFrames,exportFps=exportSource.fps;
     setExporting(true);setCloudError('');
     try{
       const picker=(window as unknown as {showSaveFilePicker?: (options:unknown)=>Promise<{createWritable:()=>Promise<WritableStream<unknown>>}>}).showSaveFilePicker;
@@ -1198,13 +1200,13 @@ export default function App() {
   const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, root: starterRig().root, easing: 'linear' as const }]); };
   const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, boneAngles: Object.fromEntries(rig.bones.map(bone=>[bone.id,bone.angle])), easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
   const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
-  const seekFrame = (frame: number,stopPlayback=true) => {
+  const seekFrame = (frame: number,stopPlayback=true,exportSource?:AnimationDocument) => {
     const duration=animationDocument?.durationFrames??73;
     const nextFrame=Math.max(0,Math.min(duration-1,Math.floor(frame)));
     if(stopPlayback){setPlaying(false);if(audioRef.current){audioRef.current.pause();audioRef.current.currentTime=Math.max(0,(nextFrame-audioOffsetFrames)/(animationDocument?.fps??24));}}setCurrentFrame(nextFrame);
     if(animationDocument){
       const template=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
-      const source=stopPlayback?snapshotCurrentDocument():animationDocument;
+      const source=exportSource??(stopPlayback?snapshotCurrentDocument():animationDocument);
       if(stopPlayback)setAnimationDocument(source);
       const scene=animationDocumentFrameToScene(source,template,nextFrame);
       setStrokes(scene.drawings);setLayers(scene.layers??layers);setSelectedStrokeIndices([]);
