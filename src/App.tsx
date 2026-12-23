@@ -1328,9 +1328,8 @@ export default function App() {
     try{
     const nextLayer=duplicateCel(layer,exposure.sourceCelId,destinationFrame);
     const next={...source,durationFrames:Math.max(source.durationFrames,destinationFrame+1),loop:{...source.loop,end:Math.max(source.loop.end,destinationFrame)},layers:source.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:destinationFrame};
-    const nextExposure=exposureAtFrame(nextLayer,currentFrame+1),nextCel=nextExposure?nextLayer.cels.find(item=>item.id===nextExposure.sourceCelId):null;
-    setAnimationDocument(next);setCurrentFrame(currentFrame+1);setSelectedStrokeIndices([]);
-    setStrokes(items=>[...items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id),...(nextCel?.strokes??[]).map(stroke=>({points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,layerId:layer.id,fillColor:stroke.fillColor}))]);
+    const rendered=animationDocumentFrameToScene(next,makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),destinationFrame);
+    setAnimationDocument(next);setCurrentFrame(destinationFrame);setSelectedStrokeIndices([]);setStrokes(rendered.drawings);
     }catch(error){setCloudError(error instanceof Error?error.message:'Could not duplicate cel');}
   };
   const setCelHold=(hold:number)=>{
@@ -1359,9 +1358,10 @@ export default function App() {
   };
   const removeTimelineExposure=()=>{
     if(!animationDocument)return;
-    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer||layer.locked)return;
+    const source=snapshotCurrentDocument();
+    const layer=source.layers.find(item=>item.id===activeLayerId);if(!layer||layer.locked)return;
     const nextLayer=removeExposure(layer,currentFrame);
-    setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item)});
+    setAnimationDocument({...source,layers:source.layers.map(item=>item.id===layer.id?nextLayer:item)});
     setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
   };
 
