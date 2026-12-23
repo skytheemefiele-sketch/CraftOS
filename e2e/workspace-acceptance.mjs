@@ -91,6 +91,15 @@ try {
   await page.getByLabel('Eraser hardness',{exact:true}).waitFor();
   await page.getByLabel('Eraser opacity',{exact:true}).waitFor();
   await page.getByLabel('Eraser pressure',{exact:true}).waitFor();
+  await page.getByLabel('Eraser mode',{exact:true}).selectOption('segment');
+  await page.getByLabel('Eraser shape',{exact:true}).selectOption('square');
+  await page.getByLabel('Eraser pressure',{exact:true}).check();
+  await page.reload();
+  await page.getByRole('button',{name:'Stroke eraser tool',exact:true}).click();
+  assert.equal(await page.getByLabel('Eraser mode',{exact:true}).inputValue(),'segment');
+  assert.equal(await page.getByLabel('Eraser shape',{exact:true}).inputValue(),'square');
+  assert.equal(await page.getByLabel('Eraser pressure',{exact:true}).isChecked(),true);
+  await page.getByRole('button',{name:'Reset eraser',exact:true}).click();
   await page.getByRole('button',{name:'Select tool',exact:true}).click();
   await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Document settings',exact:true}).click();
