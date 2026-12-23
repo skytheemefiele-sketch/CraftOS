@@ -3,6 +3,7 @@ import { Activity, Camera, Music2, CircleHelp, Download, FolderOpen, Grid3X3, Ha
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { deleteScene, listScenes, loadScene, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
+import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from './skinning';
 import { archiveCloudProject, createCloudProject, createGpuRenderJob, getCloudProject, getGpuRenderJob, listCloudProjects, updateCloudProject, type CloudProject, type GpuRenderJob } from './api';
 
 function clamp(value: number, min: number, max: number) {
@@ -191,28 +192,40 @@ export default function App() {
     ctx.strokeStyle = '#7f91a8'; ctx.lineWidth = 17;
     ctx.beginPath(); ctx.moveTo(neck.x, neck.y); ctx.lineTo(hip.x, hip.y); ctx.stroke();
     ctx.fillStyle = '#dce6f1'; ctx.beginPath(); ctx.arc(head.x, head.y, unit * 0.105, 0, Math.PI * 2); ctx.fill();
-    const fkBone = (id:string) => rig.bones.find(b=>b.id===id)!;
-    const drawFkChain = (baseStart:{x:number;y:number}, firstId:string, secondId:string, color:string) => {
-      const first=fkBone(firstId), second=fkBone(secondId);
-      const start={x:baseStart.x+(first.pivot?.x??0)*unit,y:baseStart.y+(first.pivot?.y??0)*unit};
-      const joint={x:start.x+Math.cos(first.angle)*first.length*unit,y:start.y+Math.sin(first.angle)*first.length*unit};
-      const childOrigin={x:joint.x+(second.pivot?.x??0)*unit,y:joint.y+(second.pivot?.y??0)*unit};
-      const childWorldAngle=first.angle+second.angle;const tip={x:childOrigin.x+Math.cos(childWorldAngle)*second.length*unit,y:childOrigin.y+Math.sin(childWorldAngle)*second.length*unit};
-      ctx.strokeStyle=color;ctx.lineWidth=9;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(start.x,start.y);ctx.lineTo(joint.x,joint.y);ctx.lineTo(childOrigin.x,childOrigin.y);ctx.lineTo(tip.x,tip.y);ctx.stroke();
-      ctx.fillStyle='#b8c6d7';ctx.beginPath();ctx.arc(joint.x,joint.y,5,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#00e5ff';ctx.beginPath();ctx.arc(start.x,start.y,3,0,Math.PI*2);ctx.fill();
+    const defaultRig=starterRig();
+    const makePose=(id:string,start:{x:number;y:number},angle:number,length:number):SkinBoneTransform=>({id,start,angle,end:{x:start.x+Math.cos(angle)*length*unit,y:start.y+Math.sin(angle)*length*unit}});
+    const bindPoses=new Map<string,SkinBoneTransform>(),currentPoses=new Map<string,SkinBoneTransform>();
+    const addChain=(target:Map<string,SkinBoneTransform>,sourceRig:CraftRig,baseStart:{x:number;y:number},firstId:string,secondId:string,ik?:{shoulder:number;elbow:number})=>{
+      const first=sourceRig.bones.find(b=>b.id===firstId)!,second=sourceRig.bones.find(b=>b.id===secondId)!;
+      const firstAngle=ik?.shoulder??first.angle;
+      const firstStart={x:baseStart.x+(first.pivot?.x??0)*unit,y:baseStart.y+(first.pivot?.y??0)*unit};
+      const firstPose=makePose(firstId,firstStart,firstAngle,first.length);
+      const secondStart={x:firstPose.end.x+(second.pivot?.x??0)*unit,y:firstPose.end.y+(second.pivot?.y??0)*unit};
+      const secondAngle=ik?.elbow??firstAngle+second.angle;
+      target.set(firstId,firstPose);target.set(secondId,makePose(secondId,secondStart,secondAngle,second.length));
     };
-    drawFkChain({x:root.x-unit*.12,y:root.y-unit*.13},'left-upper','left-fore','#52647a');
-    drawFkChain(hip,'left-thigh','left-shin','#7f91a8');
-    drawFkChain(hip,'right-thigh','right-shin','#7f91a8');
-    ctx.beginPath(); ctx.moveTo(root.x+unit*0.12, root.y-unit*0.13); ctx.lineTo(root.x+unit*0.29, root.y+unit*0.03); ctx.stroke();
-
-    ctx.lineWidth = 13;
-    ctx.strokeStyle = effectMode==='neon' ? '#ff4fd8' : '#00e5ff';
-    ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(elbow.x, elbow.y); ctx.stroke();
-    ctx.lineWidth = 10;
-    ctx.strokeStyle = effectMode==='neon' ? '#00e5ff' : '#ffb800';
-    ctx.beginPath(); ctx.moveTo(elbow.x, elbow.y); ctx.lineTo(end.x, end.y); ctx.stroke();
+    const bindRoot={x:defaultRig.root.x*w,y:defaultRig.root.y*h},bindHip={x:bindRoot.x,y:bindRoot.y+unit*.36};
+    const currentHip={x:root.x,y:root.y+unit*.36};
+    const bindIK=solveTwoBoneIK(defaultRig.root,defaultRig.target,defaultRig.bones[0].length,defaultRig.bones[1].length,defaultRig.bend??1);
+    addChain(bindPoses,defaultRig,{x:bindRoot.x-unit*.12,y:bindRoot.y-unit*.13},'left-upper','left-fore');
+    addChain(bindPoses,defaultRig,bindHip,'left-thigh','left-shin');
+    addChain(bindPoses,defaultRig,bindHip,'right-thigh','right-shin');
+    addChain(bindPoses,defaultRig,bindRoot,'upper','fore',bindIK);
+    addChain(currentPoses,rig,{x:root.x-unit*.12,y:root.y-unit*.13},'left-upper','left-fore');
+    addChain(currentPoses,rig,currentHip,'left-thigh','left-shin');
+    addChain(currentPoses,rig,currentHip,'right-thigh','right-shin');
+    addChain(currentPoses,rig,root,'upper','fore',angles);
+    const drawSkinnedChain=(firstId:string,secondId:string,color:string)=>{
+      const first=bindPoses.get(firstId),second=bindPoses.get(secondId);if(!first||!second)return;
+      const mesh=buildWeightedLimbMesh(first,second,unit*.009),points=deformSkinMesh(mesh,currentPoses);
+      ctx.fillStyle=color;ctx.strokeStyle='rgba(10,16,25,.42)';ctx.lineWidth=1;
+      for(const triangle of mesh.triangles){ctx.beginPath();ctx.moveTo(points[triangle[0]].x,points[triangle[0]].y);ctx.lineTo(points[triangle[1]].x,points[triangle[1]].y);ctx.lineTo(points[triangle[2]].x,points[triangle[2]].y);ctx.closePath();ctx.fill();ctx.stroke();}
+    };
+    drawSkinnedChain('left-upper','left-fore','#52647a');
+    drawSkinnedChain('left-thigh','left-shin','#7f91a8');
+    drawSkinnedChain('right-thigh','right-shin','#7f91a8');
+    ctx.strokeStyle='#7f91a8';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(root.x+unit*.12,root.y-unit*.13);ctx.lineTo(root.x+unit*.29,root.y+unit*.03);ctx.stroke();
+    drawSkinnedChain('upper','fore',effectMode==='neon'?'#ff4fd8':'#00e5ff');
 
     ctx.restore();
     for (const [point, radius, fill] of [[root, 8, '#f4f7fb'], [elbow, 7, '#00e5ff'], [end, 6, '#ffb800']] as const) {
