@@ -54,9 +54,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-06 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add document setup: width, height, aspect ratio, frame rate, duration/frame range, background colour/transparency and units.
-- Status: **PARTIAL**
-- Implementation evidence: src/App.tsx now exposes document width, height, background colour and a pixel-dimension/aspect display; timeline controls expose FPS, duration and work area; transparent PNG is an export option. Missing full document setup semantics (for example explicit background transparency as a document property and unit handling); persistence/browser acceptance remains pending.
-- Regression/acceptance evidence: code committed; CI and browser acceptance pending.
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: src/App.tsx exposes width, height, aspect ratio, pixel units, FPS, duration/work area, background colour and a document-level transparent-stage toggle. src/rig.ts persists backgroundColor/backgroundTransparent; scene hydration, autosave, redraw and reset/new-project paths are wired.
+- Regression/acceptance evidence: background transparency integration assertions added; CI #569 passed. Browser create/edit/save/reopen/export acceptance remains pending.
 
 ### P0-07 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add New, Open, Save, Save As / Duplicate, and Recover Autosave semantics. New must not mean Reset Rig.
@@ -613,3 +613,11 @@ No criterion is marked complete by this file's creation. Record each status tran
 - The earlier #547/#550/#558 attempts exposed conditional inspector JSX closure defects; those were corrected before #559. Run #559 is the first green CI for this implementation batch.
 - This establishes automated build/test acceptance only. Browser/mobile/stylus and actual create-save-reopen interaction evidence remains outstanding, so criteria remain IMPLEMENTED / UNVERIFIED rather than VERIFIED.
 - Empty-rig runtime safety was additionally hardened: the legacy IK calculation now uses a safe zero-angle fallback unless at least two bones exist, with a source-integration regression assertion.
+
+
+## Document setup completion — CI run #569
+- Added document-level transparent-stage state, persisted it with the scene, restored it on open, and wired canvas redraw and autosave dependencies. The setting is separate from the transparent-PNG export option.
+- Project settings now expose dimensions, aspect ratio, pixel units, background colour and transparent stage; timeline exposes FPS, duration and work area.
+- Added source integration assertions for transparent-stage persistence and rendering.
+- GitHub Actions [run #569](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51325477437) passed on code/test head `b08b93c529a480e031cc6d31fa4d07e11238f38b`: server syntax, all automated tests, TypeScript typecheck and production build.
+- Browser/device acceptance is still pending; P0-06 remains IMPLEMENTED / UNVERIFIED, not VERIFIED.
