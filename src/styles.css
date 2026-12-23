@@ -63,3 +63,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .group-card .layer-select{cursor:default}
 .layer-edit select{min-width:65px;max-width:110px;background:#101722;border:1px solid #344354;border-radius:4px;color:#cbd7e5;padding:4px;font-size:9px}
 @media(max-width:850px){.timeline-head{align-items:flex-start;flex-direction:column;gap:8px}.timeline-actions{justify-content:flex-start}.timeline{overflow-x:auto}.timeline-foot{justify-content:flex-start}}
+
+.studio-help{position:fixed;z-index:30;top:64px;right:12px;width:min(360px,calc(100vw - 24px));padding:16px;background:#151d29;color:#e4eaf2;border:1px solid #39495b;border-radius:10px;box-shadow:0 12px 32px #0008;font-size:13px;line-height:1.5}
+.studio-help>button{float:right}
+.studio-help p{margin:10px 0 0}
