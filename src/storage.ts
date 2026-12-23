@@ -159,9 +159,12 @@ export async function deleteProject(id: string): Promise<void> {
   const db = await openDb();
   try {
     await new Promise<void>((resolve, reject) => {
-      const tx = db.transaction([STORE, ANIMATION_STORE], 'readwrite');
+      const tx = db.transaction([STORE, ANIMATION_STORE, RECOVERY_STORE], 'readwrite');
       tx.objectStore(STORE).delete(id);
       tx.objectStore(ANIMATION_STORE).delete(id);
+      const recovery = tx.objectStore(RECOVERY_STORE);
+      const snapshots = recovery.getAll();
+      snapshots.onsuccess = () => (snapshots.result as RecoverySnapshot[]).filter(item=>item.projectId===id).forEach(item=>recovery.delete(item.id));
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Project delete failed'));
       tx.onabort = () => reject(tx.error ?? new Error('Project delete interrupted'));
