@@ -84,33 +84,33 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-11 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add shaft-distance hit-testing for bones, plus separate joint hit regions and clear selected-state visuals.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Bone hit testing measures distance to the shaft and endpoints in canvas pixels; selected bone visuals exist. Separate joint-region and touch acceptance still need checking.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-12 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Never route an unsuccessful object/bone selection to root/IK target movement.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Object Select and Rig Select have distinct active tools; a missed rig hit clears selectedBoneId. Browser interaction and pose/root regression acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-13 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Implement real Hand/Pan with viewport translation; add zoom-at-pointer and fit-stage.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Hand tool and space-pan update viewportPan; wheel zoom uses zoomAtPoint and Fit stage resets zoom and pan. Browser interaction acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-14 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Separate stage camera transform from document-space coordinates so panning/zooming never modifies the art.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Viewport pan and zoom are separate state from document artwork; screenToDocument and zoomAtPoint are used. Verify coordinate round trips and browser interaction.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-15 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add touch-friendly hit targets, pointer capture/cancel handling and stylus/mouse fallbacks.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Pointer capture, pointer cancellation cleanup, pinch zoom and mouse pressure fallback are present. Touch target sizing and real stylus/device acceptance remain unverified.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-16 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Make shortcuts and tooltips discoverable; show the active tool name and cursor intent.
@@ -120,15 +120,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-17 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Replace the fixed Rig inspector heading with a contextual Properties inspector.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Inspector heading is Properties, not Rig. Browser acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-18 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Inspector must follow active tool and selection. It must not display rig settings by default when Draw or another tool is active.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Blank rigs hide rig-only panels and show document properties. Full contextual switching for every active tool and selection is not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-19 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Define four context tabs inspired by Animate: Tool, Object, Frame, Document.
@@ -174,15 +174,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-26 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Timeline is active: selected layer/cel/key properties, exposure duration, interpolation and frame operations.
-- Status: **IMPLEMENTED / UNVERIFIED**
-- Implementation evidence: src/App.tsx now changes the inspector heading to Properties, hides starter-rig placeholders and rig-only panels when the document has no bones, and displays document properties/help with an optional Add a rig action.
+- Status: **PARTIAL**
+- Implementation evidence: Inspector heading and blank-document properties are implemented, but this criterion specifically requires selected layer/cel/key properties, exposure duration, interpolation and frame operations. Timeline-specific acceptance is not established by the inspector heading change.
 - Regression/acceptance evidence: code committed; CI and browser acceptance pending.
 
 ### P0-27 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When no object is selected and no tool properties exist: show document properties/help, not a random rig inspector.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Empty-rig documents show document properties and an optional Add a rig action; no-selection behavior in documents containing rigs still needs work.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-28 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Preserve per-tool settings when switching tools and persist brush presets per user/project.
@@ -192,9 +192,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-01 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush tool with pressure-sensitive variable width, pressure curve and fixed-width fallback.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Pointer pressure is recorded and pressureWidth is used for stroke rendering, with a mouse fallback of 0.5. Configurable pressure curve and stylus acceptance remain to be checked.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P1-02 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Pencil tool with editable centreline and thickness.
@@ -282,9 +282,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-16 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Separate Rig Setup from Rig Pose/Animate modes.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Setup and Pose phase buttons set distinct rig modes and active tools. Browser workflow acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P1-17 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Add bone by click-drag; child bone begins at an existing joint; branch can begin at any joint.
@@ -354,9 +354,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-28 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Preserve a no-rig state indefinitely; rigging is optional.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Blank rig factory and normalization preserve empty bones; blank project initialization and no-rig inspector guards are present. Browser persistence acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P2-01 — P2 — Artwork binding and deformation
 - Requirement: Bind selected drawing layers to selected skeleton; never require preset character data.
@@ -629,3 +629,9 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Added regression assertions for the tool wiring, Create-hub blank entry, inspector New local project entry, and direct-route fallback/preset logic.
 - GitHub Actions [run #577](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51325802905) passed on code head `8f388124c7f2958b917bd5b9f145100f2f1abeff`; [run #579](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51325985384) passed on test head `304281f03ea657c4e63a911877663764b4f145c5`. Server syntax, automated tests, typecheck and production build passed.
 - P0-08–10 remain IMPLEMENTED / UNVERIFIED until browser interaction and direct URL acceptance are performed. P0-07 remains PARTIAL.
+
+
+## Source-review batch: workspace and tool evidence
+- Reconciled P0-11–15, P0-17–18, P0-27, P1-01, P1-16 and P1-28 against the current App.tsx, viewport.ts and rig.ts. These are provisional classifications, not verified closures.
+- Corrected P0-26: the blank-document inspector is not evidence of timeline-specific properties.
+- CI #589 failed typecheck on the image-transform inspector; corrected nested object closure in commit 3d583bb39d331556395f49426de1364c9caca768. CI #591 was queued/in progress at time of review; no pass claimed.
