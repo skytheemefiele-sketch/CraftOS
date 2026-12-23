@@ -44,7 +44,7 @@ npm start
 ```
 
 ## Studio notes
-- The 3×3 mesh warp currently deforms vector drawing layers, not weighted character skin meshes. Full character skinning with per-vertex bone weights remains future engineering work. Per-joint pivot offsets are editable and saved with the rig.
+- Character arms and legs now use two-bone linear-blend skinning with automatically generated vertex influences and blended joint weights. The current mesh is a generated limb-strip rig; authoring arbitrary per-vertex weights and deforming the torso/head as one continuous full-body mesh remain future refinements. The separate 3×3 mesh warp still deforms vector drawing layers only. Per-joint pivot offsets are editable and saved with the rig.
 - Paper-scan vectorization now groups thresholded pixels into connected components and creates simplified editable outline paths. It is a lightweight contour approximation: overlapping shapes, holes, and intricate concavities may need manual cleanup; it is not a production-grade topology-preserving Bezier tracer.
 - MP4 export targets the current 72-frame (3-second) scene range; actual device codec/performance acceptance is still pending.
 
