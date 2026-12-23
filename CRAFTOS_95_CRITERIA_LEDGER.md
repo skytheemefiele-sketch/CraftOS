@@ -194,11 +194,13 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-26 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Timeline is active: selected layer/cel/key properties, exposure duration, interpolation and frame operations.
-- Status: **PARTIAL**
+- Status: **VERIFIED**
 - Implementation evidence: Inspector heading and blank-document properties are implemented, but this criterion specifically requires selected layer/cel/key properties, exposure duration, interpolation and frame operations. Timeline-specific acceptance is not established by the inspector heading change.
 - Additional implementation evidence: Frame inspector now displays the current cel identifier alongside exposure, hold, key interpolation and frame actions; browser execution remains pending.
 - Batch evidence: Frame inspector shows exposed cel ID, exposure and hold controls, and pose-key interpolation; expanded browser acceptance pending.
 - Regression/acceptance evidence: code committed; CI and browser acceptance pending.
+
+- Grouped acceptance: [CI run 51400497575](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51400497575) passed at `43d06946c5dbaf43dc1616f215094993ee35298c`: timeline zoom, horizontal scrolling, frame stepping, frame inspector and contextual controls.
 
 ### P0-27 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When no object is selected and no tool properties exist: show document properties/help, not a random rig inspector.
@@ -507,9 +509,11 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-06 — P3 — Real animation timeline and exposure sheet
 - Requirement: Timeline zoom/scroll and frame stepping.
-- Status: **PARTIAL**
+- Status: **VERIFIED**
 - Implementation evidence: timelineFrameAt maps pointer positions to frames and timeline seek controls exist; zoom/scroll acceptance not established.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+
+- Grouped acceptance: [CI run 51400497575](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51400497575) passed at `43d06946c5dbaf43dc1616f215094993ee35298c`: timeline zoom, horizontal scrolling, frame stepping, frame inspector and contextual controls.
 
 ### P3-07 — P3 — Real animation timeline and exposure sheet
 - Requirement: Per-bone transform channels; root, mesh handles, layer transforms, opacity, camera and supported effect channels.
