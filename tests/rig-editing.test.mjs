@@ -45,7 +45,7 @@ test('translation moves a selected branch only once and respects locked bones',(
 });
 
 test('joint movement propagates through descendants without moving unrelated branches',()=>{
- const input=[bone('root'),bone('child','root'),bone('grandchild','child'),{...bone('base','root'),parentJoint:'start'},bone('other')];
+ const input=[bone('root'),{...bone('child','root'),start:{x:.4,y:.5},end:{x:.6,y:.7}},{...bone('grandchild','child'),start:{x:.6,y:.7},end:{x:.8,y:.9}},{...bone('base','root'),parentJoint:'start'},bone('other')];
  const moved=moveRigJoint(input,'root','end',{x:.6,y:.7});
  for(const i of [1,2]){
   assert.ok(Math.abs(moved[i].start.x-input[i].start.x-.2)<1e-8);
