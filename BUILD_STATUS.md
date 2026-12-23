@@ -47,3 +47,11 @@ Per BUILD_POLICY.md, defer user/device acceptance until the integrated feature s
 - Added [CRAFT_MOTION_BIG_THREE_AUDIT.md](./CRAFT_MOTION_BIG_THREE_AUDIT.md), comparing official Moho, Toon Boom Harmony Premium and Adobe Animate documentation with the current Craft Motion source.
 - Audit confirmed P0 defects: new scenes default to Hero rather than blank; Select falls through to preset root/IK movement when no custom-bone endpoint is hit; View has no pan transform and also falls through to rig movement; inspector is permanently rig-focused instead of tool/selection-contextual.
 - The audit records missing drawing/editing tools, exposure-sheet workflow, brush properties, deformation tools and acceptance tests. This is a documented backlog; those features are not claimed as fixed by the audit commit.
+
+
+## Expanded research synthesis (2026-12-23)
+
+- Added [CRAFT_MOTION_RESEARCH_BACKLOG.md](./CRAFT_MOTION_RESEARCH_BACKLOG.md), consolidating both uploaded nine-page research reports into a detailed engineering reference.
+- The new document captures Moho, Harmony Premium and Animate tool/workflow families; the Craft Motion project, drawing, selection, inspector, layer, rigging, binding, mesh, timeline, audio, camera, effects, import/export and collaboration findings; adopt/adapt/defer/avoid decisions; and acceptance/test requirements.
+- This is a documentation/backlog update only. It does not mark any newly listed capability as implemented, runtime-verified or device-accepted.
+- Continue to follow [BUILD_POLICY.md](./BUILD_POLICY.md): finish the integrated engineering scope before the single consolidated user/device acceptance cycle.
