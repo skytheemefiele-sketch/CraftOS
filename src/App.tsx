@@ -1249,7 +1249,7 @@ export default function App() {
         return;
       }
       if(event.altKey)return;
-      if(event.code==='Space'&&!event.repeat){event.preventDefault();togglePlayback();}
+      if(event.key.toLowerCase()==='k'&&!event.repeat){event.preventDefault();togglePlayback();}
       else if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();seekFrame(currentFrame+(event.key==='ArrowLeft'?-1:1));}
       else if(event.key.toLowerCase()==='v')setActiveTool('select');
       else if(event.key.toLowerCase()==='b')setActiveTool('draw');
@@ -1418,7 +1418,7 @@ export default function App() {
         <div className="top-actions"><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
       </header>
 
-      {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Select strokes with Select or Lasso; use Nodes to edit paths. Setup creates bones, Pose moves them. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · Space play/pause when not editing a field · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
+      {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Select strokes with Select or Lasso; use Nodes to edit paths. Setup creates bones, Pose moves them. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · K play/pause · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
       <section className="workspace">
         <aside className="left-rail">
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
