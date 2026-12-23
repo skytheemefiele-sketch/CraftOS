@@ -263,3 +263,99 @@ export function sampleStrokeAtDistance(points:DrawingPoint[],distance:number):Dr
   }
   return {...points[points.length-1]};
 }
+
+
+/** Move a single vector node and translate its absolute Bézier handles with it. */
+export function moveStrokeNode<T extends DrawingPoint>(points:T[],index:number,position:Vec2):T[] {
+  if(!points[index])throw new Error('Node index is outside the stroke');
+  if(!Number.isFinite(position.x)||!Number.isFinite(position.y))throw new Error('Node position must be finite');
+  const source=points[index],dx=position.x-source.x,dy=position.y-source.y;
+  return points.map((point,i)=>i!==index?{...point}:({...point,...position,...(point.handleIn?{handleIn:{x:point.handleIn.x+dx,y:point.handleIn.y+dy}}:{}),...(point.handleOut?{handleOut:{x:point.handleOut.x+dx,y:point.handleOut.y+dy}}:{})}));
+}
+
+/** Delete an interior vector node while retaining the minimum two-point stroke. */
+export function deleteStrokeNode<T extends DrawingPoint>(points:T[],index:number):T[] {
+  if(!Number.isInteger(index)||index<0||index>=points.length)throw new Error('Node index is outside the stroke');
+  if(points.length<=2)return points.map(point=>({...point}));
+  return points.filter((_,i)=>i!==index).map(point=>({...point}));
+}
+
+/** Set or remove one absolute Bézier handle on a vector node. */
+export function setStrokeNodeHandle<T extends DrawingPoint>(points:T[],index:number,handle:'in'|'out',position:Vec2|null):T[] {
+  if(!points[index])throw new Error('Node index is outside the stroke');
+  if(position&&(!Number.isFinite(position.x)||!Number.isFinite(position.y)))throw new Error('Handle position must be finite');
+  return points.map((point,i)=>{
+    if(i!==index)return {...point};
+    const next={...point};
+    if(handle==='in'){if(position)next.handleIn={...position};else delete next.handleIn;}
+    else {if(position)next.handleOut={...position};else delete next.handleOut;}
+    return next as T;
+  });
+}
+
+/** Toggle a node between a smooth symmetric tangent and a sharp corner. */
+export function toggleSmoothStrokeNode<T extends DrawingPoint>(points:T[],index:number):T[] {
+  if(index<=0||index>=points.length-1)throw new Error('Only interior nodes can be smoothed');
+  return points[index].handleIn||points[index].handleOut?clearNodeHandles(points,index):setSmoothNodeHandles(points,index);
+}
+
+/** Reverse a path and swap incoming/outgoing handles so its curve is unchanged. */
+export function reverseStrokeDirection<T extends DrawingPoint>(points:T[]):T[] {
+  return [...points].reverse().map(point=>({...point,handleIn:point.handleOut?{...point.handleOut}:undefined,handleOut:point.handleIn?{...point.handleIn}:undefined}));
+}
+
+/** Join two strokes at their nearest endpoints, reversing either path as needed. */
+export function joinStrokes<T extends DrawingPoint>(first:T[],second:T[],maxGap=0.02):T[]|null {
+  if(!first.length||!second.length||!Number.isFinite(maxGap)||maxGap<0)return null;
+  const candidates=[
+    {a:first,b:second,reverseA:false,reverseB:false},
+    {a:first,b:reverseStrokeDirection(second),reverseA:false,reverseB:true},
+    {a:reverseStrokeDirection(first),b:second,reverseA:true,reverseB:false},
+    {a:reverseStrokeDirection(first),b:reverseStrokeDirection(second),reverseA:true,reverseB:true}
+  ];
+  let best:{a:T[];b:T[];gap:number}|null=null;
+  for(const candidate of candidates){const a=candidate.a[aLen(candidate.a)-1],b=candidate.b[0],gap=Math.hypot(a.x-b.x,a.y-b.y);if(!best||gap<best.gap)best={a:candidate.a,b:candidate.b,gap};}
+  if(!best||best.gap>maxGap)return null;
+  const merged=[...best.a.map(point=>({...point})),...best.b.slice(best.gap<1e-9?1:0).map(point=>({...point}))];
+  return merged as T[];
+}
+function aLen<T>(items:T[]):number{return items.length;}
+
+/** Cubic Bézier point at a clamped parameter value. */
+export function cubicBezierPoint(start:Vec2,control1:Vec2,control2:Vec2,end:Vec2,t:number):Vec2 {
+  const u=Math.max(0,Math.min(1,t)),v=1-u;
+  return {x:v*v*v*start.x+3*v*v*u*control1.x+3*v*u*u*control2.x+u*u*u*end.x,y:v*v*v*start.y+3*v*v*u*control1.y+3*v*u*u*control2.y+u*u*u*end.y};
+}
+
+/** Total polyline arc length in document units. */
+export function strokeLength(points:Vec2[]):number {
+  let length=0;for(let i=1;i<points.length;i++)length+=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);return length;
+}
+
+/** Extend a stroke by projecting its final direction by a requested distance. */
+export function extendStroke<T extends DrawingPoint>(points:T[],distance:number):T[] {
+  if(points.length<2)throw new Error('At least two nodes are required to extend a stroke');
+  if(!Number.isFinite(distance)||distance<0)throw new Error('Extension distance must be non-negative and finite');
+  const previous=points[points.length-2],last=points[points.length-1],length=Math.hypot(last.x-previous.x,last.y-previous.y);
+  if(length===0||distance===0)return points.map(point=>({...point}));
+  return [...points.map(point=>({...point})),{...last,x:last.x+(last.x-previous.x)/length*distance,y:last.y+(last.y-previous.y)/length*distance,handleIn:undefined,handleOut:undefined} as T];
+}
+
+/** Trim a polyline to an arc-length interval without changing the original. */
+export function trimStroke<T extends DrawingPoint>(points:T[],startDistance:number,endDistance:number):T[] {
+  const total=strokeLength(points);
+  if(!Number.isFinite(startDistance)||!Number.isFinite(endDistance)||startDistance<0||endDistance<startDistance)throw new Error('Invalid trim interval');
+  if(!points.length||startDistance>=total)return [];
+  const end=Math.min(total,endDistance),result:T[]=[];
+  let travelled=0;
+  const sample=(a:T,b:T,t:number)=>({...a,x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,pressure:(a.pressure??0.5)+((b.pressure??0.5)-(a.pressure??0.5))*t} as T);
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],segment=Math.hypot(b.x-a.x,b.y-a.y),segmentEnd=travelled+segment;
+    if(segment>0&&segmentEnd>=startDistance&&travelled<=end){
+      const from=Math.max(0,(startDistance-travelled)/segment),to=Math.min(1,(end-travelled)/segment);
+      if(to>=from){const p=sample(a,b,from),q=sample(a,b,to);if(!result.length||Math.hypot(result[result.length-1].x-p.x,result[result.length-1].y-p.y)>1e-9)result.push(p);if(Math.hypot(result[result.length-1].x-q.x,result[result.length-1].y-q.y)>1e-9)result.push(q);}
+    }
+    travelled=segmentEnd;if(travelled>=end)break;
+  }
+  return result;
+}
