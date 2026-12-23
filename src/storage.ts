@@ -4,7 +4,8 @@ import { assertValidAnimationDocument, type AnimationDocument } from './animatio
 const DB_NAME = 'craftos-local';
 const STORE = 'scene-chunks';
 const ANIMATION_STORE = 'animation-documents';
-const DB_VERSION = 2;
+const RECOVERY_STORE = 'recovery-snapshots';
+const DB_VERSION = 3;
 
 function openDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -13,6 +14,7 @@ function openDb(): Promise<IDBDatabase> {
       const db = request.result;
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(ANIMATION_STORE)) db.createObjectStore(ANIMATION_STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(RECOVERY_STORE)) db.createObjectStore(RECOVERY_STORE, { keyPath: 'id' });
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error ?? new Error('Could not open local project storage'));
@@ -163,6 +165,44 @@ export async function deleteProject(id: string): Promise<void> {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error ?? new Error('Project delete failed'));
       tx.onabort = () => reject(tx.error ?? new Error('Project delete interrupted'));
+    });
+  } finally { db.close(); }
+}
+
+/** Bounded recovery history, independent of the current project record. */
+export type RecoverySnapshot = { id: string; projectId: string; createdAt: number; scene: SceneChunk; document: AnimationDocument };
+export async function saveRecoverySnapshot(scene: SceneChunk, document: AnimationDocument): Promise<void> {
+  assertValidAnimationDocument(document);
+  if (scene.id !== document.id) throw new Error('Recovery identifiers do not match');
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction(RECOVERY_STORE, 'readwrite');
+      const store = tx.objectStore(RECOVERY_STORE);
+      const request = store.getAll();
+      request.onsuccess = () => {
+        const existing = (request.result as RecoverySnapshot[]).filter(item => item.projectId === scene.id).sort((a,b)=>b.createdAt-a.createdAt);
+        const now = Date.now();
+        if (!existing.length || now - existing[0].createdAt >= 60000) {
+          store.put({ id: scene.id + ':' + now, projectId: scene.id, createdAt: now, scene, document } satisfies RecoverySnapshot);
+          existing.slice(4).forEach(item => store.delete(item.id));
+        }
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('Recovery snapshot failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('Recovery snapshot interrupted'));
+    });
+  } finally { db.close(); }
+}
+
+export async function listRecoverySnapshots(projectId: string): Promise<RecoverySnapshot[]> {
+  const db = await openDb();
+  try {
+    return await new Promise<RecoverySnapshot[]>((resolve,reject) => {
+      const tx = db.transaction(RECOVERY_STORE,'readonly');
+      const request = tx.objectStore(RECOVERY_STORE).getAll();
+      request.onsuccess = () => resolve((request.result as RecoverySnapshot[]).filter(item=>item.projectId===projectId).sort((a,b)=>b.createdAt-a.createdAt));
+      request.onerror = () => reject(request.error ?? new Error('Recovery history unavailable'));
     });
   } finally { db.close(); }
 }
