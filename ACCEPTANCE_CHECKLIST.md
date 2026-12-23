@@ -1,0 +1,29 @@
+# CraftOS acceptance checklist
+Source of truth: issue #1, PR #2, CRAFT_MOTION_ENGINE_SPEC.md, CRAFT_MOTION_RESEARCH_BACKLOG.md, CRAFT_MOTION_BIG_THREE_AUDIT.md and original research documents. This ledger supplements, not replaces, those requirements.
+
+## Rules
+Statuses: Not started / Partial / Implemented / Verified / Blocked. Verified requires integrated behavior, evidence at an identified commit, and applicable acceptance checks. CI alone does not establish browser/device acceptance. External configuration is not a substitute for implemented integration; document untested provider behavior. Never mark a milestone verified with unmet requirements. Record evidence and gaps at each checkpoint.
+
+## Milestone ledger
+- M1 Engineering review: implementation and CI verified per issue #1; engineering review document is evidence.
+- M2 Core architecture: implemented, CI verified on earlier head; recheck current head and document migration/restore coverage.
+- M3 Documents/projects: implemented, CI verified on earlier head; local/cloud round-trip acceptance pending.
+- M4 Canvas/navigation: implemented, CI verified on earlier head; mobile/stylus acceptance pending.
+- M5 Drawing toolkit: implemented, CI verified on earlier head; device acceptance pending.
+- M6 Selection/vector editing: Partial. Selection, multi-select, lasso, transforms, node/Bezier editing and cutting require integrated interaction and regression evidence.
+- M7 Layers/assets: Partial. Verify create/group/reorder/lock/visibility/duplicate/blend and reusable artwork library workflows.
+- M8 Rigging: Partial. Verify setup/pose, bone authoring/editing, hierarchy, constraints, IK, mirroring and reusable rigs.
+- M9 Binding/deformation: Partial. Verify auto-binding, weight inspection/editing/painting, mesh refinement and deformation across supported artwork types.
+- M10 Timeline: Partial. Verify independent cels, blank/held exposures, track/frame operations, playback, timing, rig keys, retiming and graph editing.
+- M11 Onion/audio: Partial. Verify drawing and rig onion skin, import, waveform, scrubbing, offset and synchronized playback.
+- M12 Camera: Partial. Verify distinct camera/viewport, keyed framing, safe zones, parallax and export.
+- M13 Effects/import/export: Partial. Verify prioritized effects/compositing, supported import formats and actual output fidelity for stills, sequences and video/audio.
+- M14 Persistence/backend: Partial. Verify autosave, local/cloud sync, assets, conflict recovery, reopen and data integrity.
+- M15 Hardening: Partial. Verify responsive/mobile, accessibility, performance, memory bounds, errors, migrations and regression coverage. Record any security review requirement separately as pending.
+- M16 Final acceptance: Gated. M1–15 complete, then 30-minute interval, full automated and supported browser/device acceptance, defect fixes and reruns. Record unavailable access explicitly; do not claim device acceptance without evidence.
+
+## Evidence required per requirement
+Requirement ID and source; implementation paths; integration path; automated test and result; browser/device evidence where applicable; exact commit SHA; status and remaining gaps. Expand this ledger into individual sub-requirements as the audit proceeds.
+
+## Baseline
+Earlier CI run 51294560177 passed at 6a2e996ec1ddcd7cc1bd2fb71a1bbc883c721c80. Subsequent timeline graph, key editing and onion changes require fresh CI. Earlier results do not verify later commits. No final acceptance, merge or production deployment authorized by this ledger.
