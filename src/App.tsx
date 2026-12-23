@@ -1262,8 +1262,10 @@ export default function App() {
     const frame=Math.max(0,Math.min(graphDuration-1,Math.round(destination)));
     if(frame===currentFrame||keyframes.some(key=>key.frame===frame))return;
     setKeyframes(items=>items.map(key=>key.frame===currentFrame?{...key,frame}:key).sort((a,b)=>a.frame-b.frame));
-    setAnimationDocument(doc=>doc?{...doc,poseKeyframes:doc.poseKeyframes.map(key=>key.frame===currentFrame?{...key,frame}:key).sort((a,b)=>a.frame-b.frame)}:doc);
-    seekFrame(frame);
+    const source=snapshotCurrentDocument();
+    const updated={...source,poseKeyframes:source.poseKeyframes.map(key=>key.frame===currentFrame?{...key,frame}:key).sort((a,b)=>a.frame-b.frame)};
+    setAnimationDocument(updated);
+    seekFrame(frame,true,updated);
   };
   const changeDuration=(requested:number)=>{
     const duration=Math.max(1,Math.min(9999,Math.floor(requested)||1));
