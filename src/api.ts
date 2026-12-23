@@ -12,6 +12,8 @@ export async function authenticate(email:string,password:string,displayName?:str
  localStorage.setItem(TOKEN_KEY,result.token);return result.user;
 }
 export async function currentUser(){return apiRequest<{user:CraftUser}>('/api/me').then(r=>r.user)}
+export async function requestPasswordReset(email:string){return apiRequest<{ok:boolean}>('/api/auth/password-reset/request',{method:'POST',body:JSON.stringify({email})})}
+export async function completePasswordReset(token:string,password:string){return apiRequest<{ok:boolean}>('/api/auth/password-reset/complete',{method:'POST',body:JSON.stringify({token,password})})}
 export async function signOut(){try{await apiRequest<void>('/api/auth/logout',{method:'POST'})}finally{localStorage.removeItem(TOKEN_KEY)}}
 export type CloudProject={id:string;name:string;aspect_ratio:string;revision:number;updated_at:string};
 export async function listCloudProjects(){return apiRequest<{projects:CloudProject[]}>('/api/projects').then(r=>r.projects)}
