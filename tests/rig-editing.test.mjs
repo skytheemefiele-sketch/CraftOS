@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../src/studioLibrary.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {removeRigBone,duplicateRigBranch,mirrorRigBranch,moveRigJoint,translateRigBranches}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {removeRigBone,duplicateRigBranch,mirrorRigBranch,moveRigJoint,translateRigBranches,transformRigBranches}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const bone=(id,parentId=null)=>({id,name:id,parentId,start:{x:.2,y:.3},end:{x:.4,y:.5},length:.28,angle:0});
 const bones=[bone('root'),bone('child','root'),bone('tip','child'),bone('other')];
 test('safe deletion detaches, reparents or removes descendants',()=>{
@@ -52,4 +52,15 @@ test('joint movement propagates through descendants without moving unrelated bra
   assert.ok(Math.abs(moved[i].end.y-input[i].end.y-.2)<1e-8);
  }
  assert.deepEqual(moved[3],input[3]);assert.deepEqual(moved[4],input[4]);
+});
+
+test('rotate and scale selected branches around a shared pivot without double transforms',()=>{
+ const input=[{...bone('root'),start:{x:0,y:0},end:{x:1,y:0},length:1},
+ {...bone('child','root'),start:{x:1,y:0},end:{x:2,y:0},length:1},bone('other')];
+ const out=transformRigBranches(input,['root','child'],{x:0,y:0},Math.PI/2,2);
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8);
+ near(out[0].end.x,0);near(out[0].end.y,2);
+ near(out[1].start.x,0);near(out[1].start.y,2);near(out[1].end.y,4);
+ near(out[1].length,2);assert.deepEqual(out[2],input[2]);
+ assert.deepEqual(input[0].end,{x:1,y:0});
 });
