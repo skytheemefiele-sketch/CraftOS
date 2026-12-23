@@ -751,3 +751,13 @@ export function refineArtworkMesh(mesh: ArtworkMesh, bones: Bone2[]): ArtworkMes
   }
   return {...mesh,vertices,triangles};
 }
+
+/** Move an exposure without overwriting another cel or crossing the document boundary. */
+export function moveExposure(layer:AnimationLayer,exposureId:string,frame:number,duration:number):AnimationLayer {
+  if(layer.locked)throw new Error('Cannot edit a locked layer');
+  const exposure=layer.exposures.find(item=>item.id===exposureId);
+  if(!exposure)throw new Error('Exposure does not exist');
+  if(!Number.isInteger(frame)||frame<0||frame+exposure.hold>duration)throw new Error('Exposure is outside the timeline');
+  if(layer.exposures.some(item=>item.id!==exposureId&&frame<item.frame+item.hold&&item.frame<frame+exposure.hold))throw new Error('Exposure overlaps another cel');
+  return {...layer,exposures:layer.exposures.map(item=>item.id===exposureId?{...item,frame}:item).sort((a,b)=>a.frame-b.frame)};
+}
