@@ -1201,6 +1201,25 @@ export default function App() {
     }
     setRig(current => ({...current,target:sampleTarget(nextFrame),root:sampleRoot(nextFrame),bones:current.bones.map(bone=>({...bone,angle:animationDocument?.poseKeyframes.find(key=>key.frame===nextFrame)?.poses.find(pose=>pose.boneId===bone.id)?.angle??sampleBoneAngle(nextFrame,bone.id)}))}));
   };
+  const [graphChannel,setGraphChannel]=useState('root-x');
+  const graphKey=keyframes.find(key=>key.frame===currentFrame);
+  const graphValue=(frame:number)=>graphChannel==='root-x'?sampleRoot(frame).x:graphChannel==='root-y'?sampleRoot(frame).y:graphChannel==='target-x'?sampleTarget(frame).x:graphChannel==='target-y'?sampleTarget(frame).y:sampleBoneAngle(frame,graphChannel);
+  const graphEasingChannel=graphChannel.startsWith('root-')?'root':graphChannel.startsWith('target-')?'target':graphChannel;
+  const graphDuration=animationDocument?.durationFrames??72;
+  const graphSamples=Array.from({length:101},(_,i)=>({x:i*3,y:graphValue(i*(graphDuration-1)/100)}));
+  const graphMin=Math.min(...graphSamples.map(p=>p.y)),graphMax=Math.max(...graphSamples.map(p=>p.y));
+  const graphPoints=graphSamples.map(p=>p.x+','+(70-60*(p.y-graphMin)/Math.max(0.0001,graphMax-graphMin))).join(' ');
+  const setGraphEasing=(easing:MotionKeyframe['easing'])=>{
+    setKeyframes(items=>items.map(key=>key.frame===currentFrame?{...key,channelEasing:{...key.channelEasing,[graphEasingChannel]:easing}}:key));
+  };
+  const retimePoseKey=(destination:number)=>{
+    if(!graphKey||!Number.isFinite(destination))return;
+    const frame=Math.max(0,Math.min(graphDuration-1,Math.round(destination)));
+    if(frame===currentFrame||keyframes.some(key=>key.frame===frame))return;
+    setKeyframes(items=>items.map(key=>key.frame===currentFrame?{...key,frame}:key).sort((a,b)=>a.frame-b.frame));
+    setAnimationDocument(doc=>doc?{...doc,poseKeyframes:doc.poseKeyframes.map(key=>key.frame===currentFrame?{...key,frame}:key).sort((a,b)=>a.frame-b.frame)}:doc);
+    seekFrame(frame);
+  };
   const rippleTimeline=(insert:boolean)=>{
     const doc=animationDocument;if(!doc)return;
     const duration=Math.max(1,doc.durationFrames+(insert?1:-1));
@@ -1409,6 +1428,23 @@ export default function App() {
             <div className="track"><span className="track-name">Rig · Pose</span><div className="track-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument?.durationFrames??72)-1)));}}>{keyframes.map(key=><i key={key.frame} title={"Pose key "+key.frame} style={{position:"absolute",left:(key.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/></div></div>
             <div className="track"><span className="track-name">Camera</span><div className="track-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument?.durationFrames??72)-1)));}}>{cameraKeys.map(key=><i key={key.frame} title={'Camera '+key.frame} style={{position:'absolute',left:key.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100+'%'}}/>)}</div></div>
             {animationDocument?.layers.filter(layer=>layer.type!=='group').map(layer=><div className="track" key={layer.id}><button className="track-name exposure-layer-name" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><div className="track-lane exposure-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument.durationFrames)-1)));}}>{layer.exposures.map(exposure=><button key={exposure.id} className={'exposure-block '+(exposureAtFrame(layer,currentFrame)?.id===exposure.id?'active':'')} title={`Frame ${exposure.frame} · hold ${exposure.hold}`} style={{left:(exposure.frame/Math.max(1,animationDocument.durationFrames-1)*100)+'%',width:(Math.max(1,exposure.hold)/Math.max(1,animationDocument.durationFrames)*100)+'%'}} onClick={event=>{event.stopPropagation();setActiveLayerId(layer.id);seekFrame(exposure.frame);}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,animationDocument.durationFrames-1)*100)+'%'}}/></div></div>)}
+            <div className="audio-track" aria-label="Pose curve editor">
+              <div className="selection-actions"><strong>Pose curve</strong>
+                <select aria-label="Curve channel" value={graphChannel} onChange={event=>setGraphChannel(event.target.value)}>
+                  <option value="root-x">Root X</option><option value="root-y">Root Y</option><option value="target-x">IK target X</option><option value="target-y">IK target Y</option>
+                  {rig.bones.map(bone=><option key={bone.id} value={bone.id}>{bone.name}</option>)}
+                </select>
+                <select aria-label="Outgoing channel easing" disabled={!graphKey} value={graphKey?.channelEasing?.[graphEasingChannel]??graphKey?.easing??'linear'} onChange={event=>setGraphEasing(event.target.value as MotionKeyframe['easing'])}>
+                  <option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option>
+                </select>
+                <label>Move pose key to <input aria-label="Move pose key to frame" type="number" min="0" max={graphDuration-1} key={currentFrame} defaultValue={currentFrame} disabled={!graphKey} onBlur={event=>{retimePoseKey(Number(event.target.value));event.target.value=String(currentFrame);}} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></label>
+              </div>
+              <svg viewBox="0 0 300 80" preserveAspectRatio="none" width="100%" height="80" role="img" aria-label="Selected channel value over time">
+                <polyline points={graphPoints} fill="none" stroke="currentColor" strokeWidth="1.5"/>
+                <line x1={currentFrame/Math.max(1,graphDuration-1)*300} x2={currentFrame/Math.max(1,graphDuration-1)*300} y1="0" y2="80" stroke="currentColor" strokeDasharray="3 3"/>
+              </svg>
+              <small>Seek to a pose key to change its outgoing easing or move it to an unoccupied frame. Root and target axes share their channel easing.</small>
+            </div>
             {audioDataUrl&&<div className="audio-track"><div className="selection-actions"><strong>Audio · {audioName}</strong><label>Offset (frames) <input aria-label="Audio offset frames" type="number" value={audioOffsetFrames} onChange={event=>setAudioOffsetFrames(Math.max(-9999,Math.min(9999,Math.round(Number(event.target.value)||0))))}/></label><button className="small-action" onClick={()=>setAudioMarkers(items=>[...items.filter(m=>m.frame!==currentFrame),{frame:currentFrame,label:'Sync '+currentFrame}].sort((a,b)=>a.frame-b.frame))}>+ Sync marker</button><button className="small-action" onClick={()=>{setAudioDataUrl(undefined);setAudioName(undefined);setAudioMarkers([]);setAudioOffsetFrames(0);}}>Remove audio</button></div>
               <div role="group" aria-label="Audio waveform and sync markers" style={{position:'relative',height:48,background:'#18202c',cursor:'crosshair'}} onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.floor(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument?.durationFrames??72)-1)));}}>
                 <svg viewBox="0 0 256 40" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true">{waveform.map((peak,i)=><line key={i} x1={i} x2={i} y1={20-peak*18} y2={20+peak*18} stroke="#00c9df" strokeWidth="0.8"/>)}</svg>
