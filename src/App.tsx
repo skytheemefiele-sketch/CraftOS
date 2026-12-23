@@ -928,7 +928,16 @@ export default function App() {
     catch { setSaved('error'); }
   };
 
-  const togglePlayback = () => { setPlaying(value=>!value); };
+  const snapshotCurrentDocument=()=>{
+    const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+    scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
+    scene.fps=animationDocument?.fps??scene.fps;
+    return mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
+  };
+  const togglePlayback = () => {
+    if(!playing)setAnimationDocument(snapshotCurrentDocument());
+    setPlaying(value=>!value);
+  };
 
   useEffect(()=>{
     let active=true;
@@ -1195,11 +1204,13 @@ export default function App() {
     if(stopPlayback){setPlaying(false);if(audioRef.current){audioRef.current.pause();audioRef.current.currentTime=Math.max(0,(nextFrame-audioOffsetFrames)/(animationDocument?.fps??24));}}setCurrentFrame(nextFrame);
     if(animationDocument){
       const template=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
-      const scene=animationDocumentFrameToScene(animationDocument,template,nextFrame);
+      const source=stopPlayback?snapshotCurrentDocument():animationDocument;
+      if(stopPlayback)setAnimationDocument(source);
+      const scene=animationDocumentFrameToScene(source,template,nextFrame);
       setStrokes(scene.drawings);setLayers(scene.layers??layers);setSelectedStrokeIndices([]);
       setRig(current=>({...current,bones:current.bones.map(bone=>({...bone,angle:scene.rig.bones.find(item=>item.id===bone.id)?.angle??bone.angle}))}));
     }
-    setRig(current => ({...current,target:sampleTarget(nextFrame),root:sampleRoot(nextFrame),bones:current.bones.map(bone=>({...bone,angle:animationDocument?.poseKeyframes.find(key=>key.frame===nextFrame)?.poses.find(pose=>pose.boneId===bone.id)?.angle??sampleBoneAngle(nextFrame,bone.id)}))}));
+    setRig(current => ({...current,target:sampleTarget(nextFrame),root:sampleRoot(nextFrame),bones:current.bones.map(bone=>({...bone,angle:sampleBoneAngle(nextFrame,bone.id)}))}));
   };
   const [poseClipboard,setPoseClipboard]=useState<MotionKeyframe|null>(null);
   const copyPoseKey=()=>{
