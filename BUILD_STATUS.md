@@ -21,6 +21,8 @@ Updated: 2026-12-23
 - Credit journal deferred balance trigger hardened for insert/update/delete.
 - CI workflow for TypeScript typecheck and Vite production build.
 
+- New artwork-first animation model primitives added in `src/animationDocument.ts`: arbitrary bone records and hierarchy operations, cycle-safe reparenting, bind-position data, influence normalization/nearest-bone initialization, per-layer cels and exposure holds. This is an internal foundation only: it is not yet connected to the studio UI, existing project persistence, or an end-to-end drawing-to-rigging workflow; do not count custom rigging as delivered.
+
 ## In progress / partial
 - Render production build (including `node --check server/index.js`, TypeScript build and Vite bundle) is live with the local/cloud project, audio, wallet, curriculum, combined project/asset storage quota and auth-throttling changes. `/healthz` reports `status: ok` and `database: connected`; `/learn` returns all six published Neon lessons. Final consolidated device/acceptance testing remains deferred.
 - Cloud project browser/list/load/create/update/archive and revision-aware updates are wired; revision conflicts are surfaced rather than overwritten. Scene JSON, drawings, reference images and imported audio can sync inside the project document, with a 12 MB request ceiling. A separate private B2 asset library now supports presigned uploads/downloads, ownership checks, object-size verification, per-user quota enforcement and cleanup of expired pending uploads. Conflict comparison/merge UI and automatic local-to-cloud reconciliation remain.
