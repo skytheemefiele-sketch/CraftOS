@@ -695,8 +695,8 @@ test('smooth-node toggle alternates between symmetric handles and sharp corners'
 test('reversing stroke direction swaps Bézier handle roles',()=>{
   const points=[{x:0,y:0,handleOut:{x:.2,y:.1}},{x:1,y:1,handleIn:{x:.8,y:.9}}];
   const reversed=advancedDrawing.reverseStrokeDirection(points);
-  assert.deepEqual(reversed[0].handleIn,{x:.8,y:.9});
-  assert.deepEqual(reversed[1].handleOut,{x:.2,y:.1});
+  assert.deepEqual(reversed[0].handleOut,{x:.8,y:.9});
+  assert.deepEqual(reversed[1].handleIn,{x:.2,y:.1});
   assert.deepEqual(points[0].handleOut,{x:.2,y:.1});
 });
 
