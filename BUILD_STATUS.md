@@ -122,3 +122,16 @@ The authorised 16-stage build has started on branch `craftos/build-2026-12-23` (
 - The fill-colour validator and regression test landed in `901e2b93de4c5a535b850d4924b668e3b0574ca9`; CI #363 passed all steps (server syntax, `npm test`, typecheck, production build).
 - The final viewport-dimension UI change and preceding engineering/build-status documentation are included in `f16cd2a743384ef00cc7f48ed652d56e2a57c01c`; CI #365 passed server syntax, tests, typecheck and production build.
 - M1–M5 implementation is now source- and CI-verified. Browser/device/stylus acceptance remains outstanding and is not implied by CI. M6–M15 remain open; M16 remains gated.
+
+
+## Milestones 6–10 implementation pass — 23 Dec 2026
+
+Work has started on the next five milestones. This is a staged implementation update, not a claim that all five milestones are complete:
+
+- **M6 — Selection/vector editing:** added vector stroke hit-testing, multi-selection by Shift-click, and drag translation of selected strokes in the live studio. Added reusable translation, rotation, scaling, point-to-segment distance, and lasso-intersection primitives with regression tests. Lasso is currently a tested model primitive, not yet a dedicated canvas gesture; point/Bezier handle editing and cutting/splitting remain outstanding.
+- **M7 — Layers/assets:** added live layer duplication and stack reordering controls; the v2 layer model now has tested reparenting with cycle protection and deep duplication of cels, meshes and strokes. Group hierarchy and reusable asset/library workflows are not yet integrated into the live studio.
+- **M8 — Rigging/bones:** the existing live studio already supports custom bone creation, endpoint editing, hierarchy selection/reparenting, deletion and pose key channels. The v2 document layer now adds tested pose-key insertion/update helpers. Full multi-chain IK, constraints, bone mirroring, reusable rig library and dedicated setup/pose mode separation remain outstanding.
+- **M9 — Binding/deformation:** the v2 model now has tested per-vertex influence painting (add/subtract), normalization, influence caps and bone-pair mirroring helpers. Existing weighted skinning primitives remain available. Interactive weight-paint canvas, mesh topology editing/refinement and deformation acceptance remain outstanding.
+- **M10 — Timeline/exposure sheet:** the v2 model now has tested independent blank/duplicate cel creation, exposure insertion/removal, held exposure lookup and frame-specific bone pose-key updates. The current studio timeline is still on the compatibility v1 runtime; v2 multi-cel editing/playback has not yet been connected to the canvas, so M10 remains open.
+
+Regression tests were added for vector hit testing/transforms/lasso, layer reparent/reorder/deep duplication, cel exposure operations, influence painting, and pose-key updates. GitHub Actions run #369 is queued for code head `d002c04d0567b4cbdb715c2da2c77db21ead3f4c`; no pass is claimed until its result is observed. PR #2 remains unmerged and no production deployment or browser/device acceptance has occurred.
