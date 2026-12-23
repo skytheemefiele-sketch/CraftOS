@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
-import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
+import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, createBlankRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { distanceToSegment, hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
@@ -28,7 +28,7 @@ function isCustomDescendant(bones: CraftRig['bones'], candidateId: string, ances
 }
 
 export default function App() {
-  const [rig, setRig] = useState<CraftRig>(() => starterRig());
+  const [rig, setRig] = useState<CraftRig>(() => createBlankRig());
   const cloudHydrationIdRef = useRef<string | null>(null);
   const backupInputRef = useRef<HTMLInputElement>(null);
   const [sceneId, setSceneId] = useState(() => location.pathname.split('/').filter(Boolean).pop() || 'scene-001');
@@ -126,7 +126,7 @@ export default function App() {
   const [selectedMeshVertex,setSelectedMeshVertex]=useState<number|null>(null);
   const [customRigBinding, setCustomRigBinding] = useState(false);
   const [zoom, setZoom] = useState(100);
-  const [showCharacter, setShowCharacter] = useState(true);
+  const [showCharacter, setShowCharacter] = useState(false);
   const [viewportPan, setViewportPan] = useState<Vec2>({x:0,y:0});
   const [currentFrame, setCurrentFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -145,7 +145,7 @@ export default function App() {
   const [gpuJobId,setGpuJobId]=useState<string|null>(null);
   const [gpuJob,setGpuJob]=useState<GpuRenderJob|null>(null);
   const [gpuBusy,setGpuBusy]=useState(false);
-  const [keyframes, setKeyframes] = useState<MotionKeyframe[]>([{ frame: 0, target: starterRig().target, root: starterRig().root, easing: 'linear' }, { frame: 72, target: { x: 0.69, y: 0.34 }, root: starterRig().root, easing: 'ease-in-out' }]);
+  const [keyframes, setKeyframes] = useState<MotionKeyframe[]>([{ frame: 0, target: createBlankRig().target, root: createBlankRig().root, easing: 'linear' }]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const scanInputRef = useRef<HTMLInputElement>(null);
@@ -697,7 +697,7 @@ export default function App() {
         setDocumentWidth(1080); setDocumentHeight(1920);
         const presetParam=new URLSearchParams(location.search).get('preset');
         const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:(presetParam==='blank'||sceneId.startsWith('scene-'))?'blank':'hero';
-        const presetRig=createRigPreset(preset==='blank'?'hero':preset);
+        const presetRig=preset==='blank'?createBlankRig(sceneId):createRigPreset(preset);
         setShowCharacter(preset!=='blank');
         setActiveTool(preset==='blank'?'draw':'select');
         setSceneName(preset==='blank'?'Blank animation':presetRig.name);
@@ -713,7 +713,7 @@ export default function App() {
         setOnionOpacity(0.32);
         setAudioDataUrl(undefined);
         setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]);
-        const initialScene=makeScene(presetRig,[],[{frame:0,target:presetRig.target,root:presetRig.root,easing:'linear'}],undefined,false,undefined,undefined,false,1,0.32,sceneId,preset==='blank'?'Blank animation':presetRig.name,[{id:'layer-ink',name:'Ink',visible:true,opacity:1}], 'none',defaultMeshPoints(),false,preset!=='blank',1080,1920);
+        const initialScene=makeScene(presetRig,[],[{frame:0,target:presetRig.target,root:presetRig.root,boneAngles:{},easing:'linear'}],undefined,false,undefined,undefined,false,1,0.32,sceneId,preset==='blank'?'Blank animation':presetRig.name,[{id:'layer-ink',name:'Ink',visible:true,opacity:1}], 'none',defaultMeshPoints(),false,preset!=='blank',1080,1920);
         setAnimationDocument(sceneToAnimationDocument(initialScene,0));
       }
       if (active) setHydrated(true);
@@ -1128,7 +1128,7 @@ export default function App() {
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
   const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
   const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await deleteProject(id); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
-  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
+  const newLocalProject = () => { const id=`scene-${crypto.randomUUID()}`; const blankRig=createBlankRig(id); setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setRig(blankRig); setSceneId(id); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:blankRig.target,root:blankRig.root,boneAngles:{},easing:'linear'}]); setAnimationDocument(null); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
 
     const duplicateLocalProject = async (id:string) => {
     try {
