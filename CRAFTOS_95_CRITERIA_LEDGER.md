@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **46 verified, 49 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **48 verified, 47 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -317,9 +317,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-17 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Add bone by click-drag; child bone begins at an existing joint; branch can begin at any joint.
-- Status: **PARTIAL**
-- Implementation evidence: Bone tool supports drawing custom bones and parent relationships; joint snapping and arbitrary branch interaction need acceptance.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Click-drag creates a bone, snapping its base to either endpoint of any visible custom bone; parent joint is recorded and restored.
+- Regression/acceptance evidence: [CI run 51407544787](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51407544787) passed unit tests, typecheck, build and Chromium acceptance at `9d13dac95290cd8e006c08f9539477b4d9c5bb62`, including joint-snapped branch creation and Shift-click multi-selection.
 
 ### P1-18 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Bone Select, Translate, Rotate, Scale and Manipulate/pose tools with distinct documented behaviour.
@@ -335,9 +335,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-20 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Selecting a bone by clicking anywhere on its shaft; Shift-click multi-select; click blank space to deselect.
-- Status: **PARTIAL**
-- Implementation evidence: Rig Select shaft hit-testing and blank deselection exist; Shift-click multi-selection not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Shaft and joint hit testing, blank-space deselection, Shift-click toggle and multi-selection highlighting are integrated in the rig viewport and hierarchy.
+- Regression/acceptance evidence: [CI run 51407544787](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51407544787) passed unit tests, typecheck, build and Chromium acceptance at `9d13dac95290cd8e006c08f9539477b4d9c5bb62`, including joint-snapped branch creation and Shift-click multi-selection.
 
 ### P1-21 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Branch and chain manipulation with correct parent-child propagation.
