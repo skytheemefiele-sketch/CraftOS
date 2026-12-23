@@ -330,6 +330,35 @@ export default function App() {
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
     ctx.shadowBlur = 0;
     }
+    // A blank document has no visible starter rig, but its artwork must still render.
+    if (!showCharacter) {
+      const drawBlankStroke = (points: Vec2[], color: string, width: number) => {
+        if (points.length < 2) return;
+        ctx.beginPath();
+        points.forEach((point,index) => {
+          const x=point.x*w,y=point.y*h;
+          if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+        });
+        ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+      };
+      strokes.forEach(stroke => {
+        const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));
+        if(layer?.visible===false)return;
+        ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
+        ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
+        drawBlankStroke(stroke.points,stroke.color,stroke.width);
+        ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+      });
+      if(activeStroke){
+        const layer=layers.find(item=>item.id===activeLayerId);
+        if(layer?.visible!==false){
+          ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
+          ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
+          drawBlankStroke(activeStroke,drawColor,drawWidth);
+          ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+        }
+      }
+    }
   }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter]);
 
   useEffect(() => {
