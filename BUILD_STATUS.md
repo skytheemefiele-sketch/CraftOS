@@ -73,7 +73,7 @@ The authorised 16-stage build has started on branch `craftos/build-2026-12-23` (
 
 ### Verification state for this branch
 - The branch has not been merged or deployed.
-- Main-branch CI was green before this branch. No CI run has yet appeared for the current PR head, so these edits are not yet TypeScript/build-verified.
+- Main-branch CI was green before this branch. GitHub Actions run #324 is now in progress for the current PR head; the verify job has started, but the typecheck/build steps have not yet completed.
 - No browser interaction, local/cloud save round-trip, export, or device acceptance has been performed for these changes.
 - The original uploaded research DOCX files were not retrievable through the Project Files lookup in this run. Their contents remain an outstanding source-review item; do not treat the repository summaries as a substitute.
 - The build's remaining milestones are still open. The gated final acceptance stage has not started.
