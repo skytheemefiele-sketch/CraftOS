@@ -239,8 +239,11 @@ export function validateAnimationDocument(value: unknown): string[] {
       inspect?.(item, itemPath);
     });
   };
-  const inspectArray = (owner: Record<string, any>, key: string, path: string, inspect?: (items: unknown[], path: string) => void) => {
-    if (owner[key] === undefined) return;
+  const inspectArray = (owner: Record<string, any>, key: string, path: string, inspect?: (items: unknown[], path: string) => void, required = false) => {
+    if (owner[key] === undefined) {
+      if (required) shapeErrors.push(`${path}.${key}: expected an array`);
+      return;
+    }
     if (!Array.isArray(owner[key])) {
       shapeErrors.push(`${path}.${key}: expected an array`);
       return;
@@ -257,7 +260,7 @@ export function validateAnimationDocument(value: unknown): string[] {
       inspectArray(cel, 'meshes', celPath, (meshes, meshesPath) => inspectRecords(meshes, meshesPath, (mesh, meshPath) => {
         inspectArray(mesh, 'vertices', meshPath, (vertices, verticesPath) => inspectRecords(vertices, verticesPath, (vertex, vertexPath) => {
           inspectArray(vertex, 'influences', vertexPath, (influences, influencesPath) => inspectRecords(influences, influencesPath));
-        }));
+        }), true);
         inspectArray(mesh, 'triangles', meshPath, triangles => {
           triangles.forEach((triangle, index) => {
             if (!Array.isArray(triangle) || triangle.length !== 3 || triangle.some(value => !Number.isInteger(value))) {
