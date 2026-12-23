@@ -54,6 +54,10 @@ test('blank studio route and new-project action use the empty-rig model', () => 
   assert.match(appSource, /activeTool==='rig-select'\|\|activeTool==='pose'/);
   assert.match(appSource, /activeTool==='pose'/);
   assert.match(appSource, /aria-label="Rig select tool"/);
+  assert.match(appSource, /Fit stage/);
+  assert.match(appSource, /Math\.min\(hit\.start,hit\.end\)<26/);
+  assert.match(appSource, /hit\.shaft<12/);
+  assert.match(appSource, /empty-space clicks must never fall through to moving the preset IK rig/);
   assert.match(appSource, /rig\.bones\.length===0&&<div className="inspector-section"><div className="section-title">DOCUMENT PROPERTIES/);
 });
 
