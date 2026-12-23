@@ -46,7 +46,7 @@ export default function App() {
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'rig-select' | 'pose' | 'lasso' | 'marquee' | 'eyedropper' | 'node' | 'cut' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'weight' | 'bone'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'rig-select' | 'pose' | 'lasso' | 'marquee' | 'eyedropper' | 'node' | 'cut' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'polyline' | 'polygon' | 'freeform' | 'fill' | 'eraser' | 'mesh' | 'weight' | 'bone'>('select');
   const [showConnections,setShowConnections]=useState(false);
   const [propertyTab,setPropertyTab]=useState<'Tool'|'Object'|'Frame'|'Document'>('Tool');
   useEffect(()=>{setPropertyTab('Tool');},[activeTool]);
@@ -140,6 +140,7 @@ export default function App() {
   const setBrushOpacity=(opacity:number)=>updateBrush({opacity}),setPressureGamma=(gamma:number)=>updateBrush({gamma}),setTaperStart=(start:number)=>updateBrush({start}),setTaperEnd=(end:number)=>updateBrush({end}),setBrushPreset=(preset:BrushSettings['preset'])=>updateBrush({preset});
   const [activeStroke, setActiveStroke] = useState<Array<Vec2 & {pressure?:number}> | null>(null);
   const drawingStartRef = useRef<Vec2 | null>(null);
+  const shapeDraftRef = useRef<Vec2[]>([]);
   const [boneDraftStart, setBoneDraftStart] = useState<Vec2 | null>(null);
   const [boneDraftEnd, setBoneDraftEnd] = useState<Vec2 | null>(null);
   const [rigMode,setRigMode]=useState<'setup'|'pose'>('setup');
@@ -828,7 +829,18 @@ export default function App() {
 
   const warpPoint = (point:Vec2):Vec2 => { const gx=clamp(point.x*2,0,2), gy=clamp(point.y*2,0,2); const col=Math.min(1,Math.floor(gx)), row=Math.min(1,Math.floor(gy)); const u=gx-col, v=gy-row; const a=meshPoints[row*3+col], b=meshPoints[row*3+col+1], c=meshPoints[(row+1)*3+col], d=meshPoints[(row+1)*3+col+1]; return {x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+(1-u)*v*c.x+u*v*d.x,y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+(1-u)*v*c.y+u*v*d.y}; };
 
+  const finishMultiShape = () => {
+    const points=shapeDraftRef.current;
+    if((activeTool!=='polyline'&&activeTool!=='polygon')||points.length<(activeTool==='polygon'?3:2)||isLayerLocked(activeLayerId))return;
+    const finished=activeTool==='polygon'?[...points,{...points[0]}]:points;
+    setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);
+    setStrokes(items=>[...items,{points:finished,color:drawColor,width:documentBrushWidth(drawWidth,zoom,brush.sizeSpace),opacity:brushOpacity,tip:brush.tip,texture:brush.texture,layerId:activeLayerId}]);
+    shapeDraftRef.current=[];setActiveStroke(null);
+  };
+  useEffect(()=>{shapeDraftRef.current=[];setActiveStroke(null);},[activeTool]);
   const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
+    if(activeTool==='polyline'||activeTool==='polygon')return;
+    if(activeTool==='freeform'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     if(pinchRef.current){pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});const pair=[...pointersRef.current.values()].slice(0,2);if(pair.length===2){const distance=Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y));const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};const nextZoom=clamp(pinchRef.current.zoom*distance/pinchRef.current.distance,25,400);const rect=canvasRef.current?.getBoundingClientRect();if(rect){const anchored=zoomAtPoint(rect,pinchRef.current.center.x,pinchRef.current.center.y,pinchRef.current.zoom,nextZoom,pinchRef.current.pan);setViewportPan({x:anchored.x+center.x-pinchRef.current.center.x,y:anchored.y+center.y-pinchRef.current.center.y});}setZoom(nextZoom);}return;}
     if((activeTool==='hand' || spacePanRef.current) && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
     if(poseDragRef.current){
@@ -1034,6 +1046,8 @@ export default function App() {
     if(pointersRef.current.size>=2){const pair=[...pointersRef.current.values()].slice(0,2);const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};pinchRef.current={distance:Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y)),zoom,center,pan:viewportPan};setActiveStroke(null);drawingStartRef.current=null;dragRef.current=false;panDragRef.current=null;return;}
     if(activeTool==='hand' || spacePanRef.current){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
     const point=canvasPoint(event);
+    if(activeTool==='polyline'||activeTool==='polygon'){if(point&&!isLayerLocked(activeLayerId)){shapeDraftRef.current=[...shapeDraftRef.current,point];setActiveStroke(shapeDraftRef.current);}return;}
+    if(activeTool==='freeform'){if(point&&!isLayerLocked(activeLayerId)){drawingStartRef.current=point;setActiveStroke([point]);}return;}
     if(activeTool==='node'){
       if(!point||isLayerLocked(activeLayerId))return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const candidates=strokes.flatMap((stroke,strokeIndex)=>(stroke.layerId??layers[0]?.id)!==activeLayerId?[]:stroke.points.map((item,pointIndex)=>({strokeIndex,pointIndex,distance:Math.hypot((item.x-point.x)*w,(item.y-point.y)*h)})));
@@ -1755,6 +1769,7 @@ export default function App() {
           <button className={activeTool === 'line' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('line');setPlaying(false);}} title="Line tool" aria-label="Line tool"><Minus size={19}/><small>Line</small></button>
           <button className={activeTool === 'rectangle' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('rectangle');setPlaying(false);}} title="Rectangle tool" aria-label="Rectangle tool"><Square size={19}/><small>Rect</small></button>
           <button className={activeTool === 'ellipse' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('ellipse');setPlaying(false);}} title="Ellipse tool" aria-label="Ellipse tool"><Circle size={19}/><small>Ellipse</small></button>
+          {(['polyline','polygon','freeform'] as const).map(tool=><button key={tool} className={activeTool===tool?'rail-button active':'rail-button'} onClick={()=>{setActiveTool(tool);setPlaying(false);}} aria-label={tool+' tool'} title={tool+' tool'}><Activity size={19}/><small>{tool}</small></button>)}
           <button className={activeTool === 'eraser' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('eraser');setPlaying(false);}} title="Stroke eraser tool" aria-label="Stroke eraser tool"><Eraser size={19}/><small>Eraser</small></button>
           <button className={activeTool === 'eyedropper' ? 'rail-button active' : 'rail-button'} onClick={()=>{setActiveTool('eyedropper');setPlaying(false);}} title="Sample artwork colour" aria-label="Eyedropper tool"><Circle size={19}/><small>Sample</small></button>
           <button className={activeTool === 'fill' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('fill');setPlaying(false);}} title="Fill closed shape tool" aria-label="Fill closed shape tool"><PaintBucket size={19}/><small>Fill</small></button>
@@ -1844,7 +1859,8 @@ export default function App() {
                   }
                   setBoneDraftStart(null);setBoneDraftEnd(null);return;
                 }
-                const completed=activeStroke;
+                if(activeTool==='polyline'||activeTool==='polygon')return;
+                const completed=activeTool==='freeform'&&activeStroke&&activeStroke.length>=3?[...activeStroke,{...activeStroke[0]}]:activeStroke;
                 if(activeTool==='marquee'&&marqueeStart&&completed&&completed.length>=2){
                   const end=completed[1],rect={left:Math.min(marqueeStart.x,end.x),right:Math.max(marqueeStart.x,end.x),top:Math.min(marqueeStart.y,end.y),bottom:Math.max(marqueeStart.y,end.y)};
                   setSelectedStrokeIndices(strokes.map((stroke,index)=>({stroke,index})).filter(({stroke})=>(stroke.layerId??layers[0]?.id)===activeLayerId&&strokeIntersectsRect(stroke.points,rect)).map(({index})=>index));
@@ -1859,6 +1875,7 @@ export default function App() {
               onWheel={event=>{event.preventDefault();const next=clamp(zoom*Math.exp(-event.deltaY*0.001),25,400);setViewportPan(zoomAtPoint(event.currentTarget.getBoundingClientRect(),event.clientX,event.clientY,zoom,next,viewportPan));setZoom(next);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
+            {(activeTool==='polyline'||activeTool==='polygon')&&<div><button onClick={finishMultiShape} aria-label="Finish shape">Finish shape</button><button onClick={()=>{shapeDraftRef.current=[];setActiveStroke(null);}} aria-label="Cancel shape">Cancel shape</button></div>}
             <div className="canvas-hint"><span className="hint-key">{activeTool==='rig-select'?'RIG SELECT':activeTool==='pose'?'POSE':activeTool==='node'?'POINT EDIT':activeTool==='cut'?'CUT':activeTool==='lasso'?'LASSO':activeTool==='mesh'?'MESH':activeTool==='weight'?'WEIGHTS':activeTool==='draw'?'BRUSH':activeTool==='pencil'?'PENCIL':activeTool==='sketch'?'SKETCH':activeTool==='line'?'LINE':activeTool==='rectangle'?'RECTANGLE':activeTool==='ellipse'?'ELLIPSE':activeTool==='eyedropper'?'SAMPLE':activeTool==='marquee'?'MARQUEE':activeTool==='fill'?'FILL':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':activeTool==='eraser'?'ERASER':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?'Draw directly on the canvas':(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse')?'Drag to define the shape':activeTool==='eraser'?(eraserMode==='segment'?'Drag across a stroke to erase the touched segment':'Drag across a stroke to erase the whole vector stroke'):activeTool==='eyedropper'?'Tap a vector stroke to sample its colour':activeTool==='marquee'?'Drag a rectangle to select intersecting strokes':activeTool==='fill'?'Tap inside a closed shape on the active layer to fill it':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select or drag artwork · empty space clears selection':activeTool==='rig-select'?'Select a bone shaft or drag a joint':activeTool==='pose'?'Drag a bone to rotate its pose':activeTool==='node'?'Select, insert or drag vector points':activeTool==='lasso'?'Draw around artwork to select it':activeTool==='mesh'?'Drag mesh vertices to reshape the selected artwork':activeTool==='weight'?'Paint weights on the mesh for the selected bone':'Use the active tool on the stage'}</div>
             {cameraPreview&&safeZones&&!exporting&&<div aria-hidden="true" style={{position:'absolute',inset:'10%',border:'1px dashed rgba(255,255,255,.55)',pointerEvents:'none'}}/>}
             <div className="zoom-control"><button onClick={()=>setZoom(v=>clamp(v-10,25,400))}>−</button><span>{zoom}%</span><button onClick={()=>setZoom(v=>clamp(v+10,25,400))}>+</button></div>
