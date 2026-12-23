@@ -1024,8 +1024,8 @@ export default function App() {
       try{
         const response=await fetch(audioDataUrl);
         const decoded=await context.decodeAudioData(await response.arrayBuffer());
-        const samples=decoded.getChannelData(0),bins=256,step=Math.max(1,Math.floor(samples.length/bins));
-        const peaks=Array.from({length:bins},(_,i)=>{let peak=0;for(let j=i*step;j<Math.min(samples.length,(i+1)*step);j++)peak=Math.max(peak,Math.abs(samples[j]));return peak;});
+        const samples=decoded.getChannelData(0),bins=256;
+        const peaks=Array.from({length:bins},(_,i)=>{let peak=0;const start=Math.floor(i*samples.length/bins),end=Math.floor((i+1)*samples.length/bins);for(let j=start;j<end;j++)peak=Math.max(peak,Math.abs(samples[j]));return peak;});
         if(active){setWaveform(peaks);setAudioDuration(decoded.duration);}
       }catch{if(active)setCloudError('Audio waveform could not be decoded.');}
       finally{void context.close();}
@@ -1340,7 +1340,7 @@ export default function App() {
   const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, boneAngles: Object.fromEntries(rig.bones.map(bone=>[bone.id,bone.angle])), easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
   const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
   const seekFrame = (frame: number,stopPlayback=true,exportSource?:AnimationDocument) => {
-    const duration=animationDocument?.durationFrames??73;
+    const duration=exportSource?.durationFrames??animationDocument?.durationFrames??73;
     const nextFrame=Math.max(0,Math.min(duration-1,Math.floor(frame)));
     if(stopPlayback){setPlaying(false);const audio=audioRef.current;if(audio){audio.pause();audioStartedRef.current=false;const time=Math.max(0,(nextFrame-audioOffsetFrames)/(animationDocument?.fps??24));if(Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,time);}}setCurrentFrame(nextFrame);
     if(animationDocument){
@@ -1434,7 +1434,8 @@ export default function App() {
   };
   const rippleTimeline=(insert:boolean)=>{
     const doc=snapshotCurrentDocument();
-    const duration=Math.max(1,doc.durationFrames+(insert?1:-1));
+    const duration=Math.max(1,Math.min(9999,doc.durationFrames+(insert?1:-1)));
+    if(duration===doc.durationFrames)return;
     const frame=currentFrame;
     const nextLayers=doc.layers.map(layer=>{
       if(layer.type==='group')return layer;
@@ -1454,7 +1455,7 @@ export default function App() {
     const nextCamera=cameraKeys.filter(k=>insert||k.frame!==frame).map(k=>({...k,frame:shiftFrame(k.frame)})).filter(k=>k.frame>=0&&k.frame<duration);
     const updated={...doc,durationFrames:duration,layers:nextLayers,poseKeyframes:nextPose,loop:{...doc.loop,start:Math.min(doc.loop.start,duration-1),end:Math.min(duration-1,Math.max(0,doc.loop.end+(insert?1:-1)))}};
     setAnimationDocument(updated);
-    if(nextKeys.length)setKeyframes(nextKeys);
+    setKeyframes(nextKeys.length?nextKeys:[{frame:0,target:{...rig.target},root:{...rig.root},boneAngles:Object.fromEntries(rig.bones.map(bone=>[bone.id,bone.angle])),easing:'linear'}]);
     setCameraKeys(nextCamera.length?nextCamera:[{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]);
     setAudioMarkers(items=>items.filter(m=>insert||m.frame!==frame).map(m=>({...m,frame:shiftFrame(m.frame)})).filter(m=>m.frame>=0&&m.frame<duration));
     const target=Math.min(frame,duration-1);
