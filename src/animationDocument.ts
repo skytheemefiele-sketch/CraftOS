@@ -30,7 +30,7 @@ export type CelExposure = { id: string; frame: number; sourceCelId: string; hold
 export type DrawingCel = {
   id: string;
   layerId: string;
-  strokes: Array<{ id: string; points: Array<Vec2 & { pressure?: number; time?: number }>; color: string; width: number; tool: 'brush' | 'eraser'; fillColor?: string }>;
+  strokes: Array<{ id: string; points: Array<Vec2 & { pressure?: number; time?: number; handleIn?: Vec2; handleOut?: Vec2 }>; color: string; width: number; tool: 'brush' | 'eraser'; fillColor?: string }>;
   meshes: ArtworkMesh[];
 };
 export type AnimationLayer = {
