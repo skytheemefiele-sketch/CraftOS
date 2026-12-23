@@ -21,6 +21,10 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - P4 camera/export/polish: 11
 - Initial state: all 95 **UNVERIFIED** pending criterion-level source and acceptance review.
 
+## Latest integrated CI evidence
+
+- Commit `6c55276921134ed29f00cc5747e30d68cb993b47`: [CraftOS CI run 51361423133](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51361423133) succeeded: 117/117 Node tests, TypeScript, build and Chromium workspace acceptance. Browser coverage includes blank creation, inspector tabs, pan/zoom, local recovery, direct routes, selection and tool contexts. This is not full acceptance of all 95 criteria; retain criterion-specific status until all required behaviors are verified.
+
 ## Criterion register
 ### P0-01 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add Blank Animation as the first and default Create option.
