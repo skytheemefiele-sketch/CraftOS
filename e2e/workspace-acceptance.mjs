@@ -268,7 +268,9 @@ try {
   const bounds=await libraryStage.boundingBox(); assert.ok(bounds);
   await page.mouse.move(bounds.x+bounds.width*.35,bounds.y+bounds.height*.4);
   await page.mouse.down();
+  await page.getByText('Drag to the end joint, then release to create the bone',{exact:false}).waitFor();
   await page.mouse.move(bounds.x+bounds.width*.55,bounds.y+bounds.height*.5,{steps:8});
+  await page.waitForTimeout(150);
   await page.mouse.up();
   await page.getByLabel('Library asset name',{exact:true}).fill('Acceptance rig');
   await page.getByRole('button',{name:'Save custom rig',exact:true}).click();
@@ -288,7 +290,9 @@ try {
   await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
   await page.mouse.move(bounds.x+bounds.width*.3,bounds.y+bounds.height*.3);
   await page.mouse.down();
+  await page.getByText('Drag to the end joint, then release to create the bone',{exact:false}).waitFor();
   await page.mouse.move(bounds.x+bounds.width*.5,bounds.y+bounds.height*.4,{steps:8});
+  await page.waitForTimeout(150);
   await page.mouse.up();
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
   await page.getByRole('button',{name:'Bind 3×3 mesh',exact:true}).click();
