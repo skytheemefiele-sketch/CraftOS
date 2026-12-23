@@ -577,10 +577,19 @@ export default function App() {
       layers.forEach(stackLayer=>{
         drawRasterLayer(stackLayer);
         strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
-        const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));
-        if(layer?.visible===false)return;
-        ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
-        ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
+        const layer=stackLayer;
+        let visible=layer.visible,opacity=clamp(layer.opacity,0,1),blendMode=layer.blendMode??'normal';
+        let parentId=animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??null;
+        const visited=new Set<string>();
+        while(parentId&&!visited.has(parentId)){
+          visited.add(parentId);const parent=animationDocument?.layers.find(item=>item.id===parentId);if(!parent)break;
+          visible=visible&&parent.visible;opacity*=clamp(parent.opacity,0,1);
+          if(parent.blendMode!=='normal')blendMode=parent.blendMode;
+          parentId=parent.parentId;
+        }
+        if(!visible)return;
+        ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;
+        ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';
         drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor);
         ctx.restore();
       });
