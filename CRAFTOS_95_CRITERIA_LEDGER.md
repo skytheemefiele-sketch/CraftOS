@@ -60,8 +60,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-07 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add New, Open, Save, Save As / Duplicate, and Recover Autosave semantics. New must not mean Reset Rig.
-- Status: **PARTIAL**
-- Implementation evidence: src/App.tsx exposes New local project, Open local, Save project, local duplicate and automatic IndexedDB autosave; portable backup/restore is also present. A complete explicit local Save As and user-facing recovery/autosave version-selection flow still needs implementation/acceptance.
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: src/App.tsx exposes New local project, Open local, Save project, local duplicate and automatic IndexedDB autosave; portable backup/restore is also present. Explicit Save As and recovery history now create separate copies. IndexedDB retains up to five snapshots per project, at most one per minute; project deletion removes its snapshots. Browser acceptance is pending.
 - Regression/acceptance evidence: source integration tests added; CI #579 passed. Browser interaction/route acceptance remains pending.
 
 ### P0-08 — P0 — Fix the product's basic workspace model before adding more features
@@ -695,3 +695,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 ## Workspace acceptance batch 2
 - P0-08, P0-10, P0-13, P0-17 and P0-19 marked verified against [CI run 51339584596](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51339584596). Browser tests exercise new local project, distinct tool selection, pan/zoom/fit, Properties heading and four context tabs. Added visible local project controls and corrected settings overlay.
 - Recount of all 95 criterion statuses: **10 verified, 18 implemented/unverified, 67 partial, 0 not implemented; 85 open**. Five additional closures, not ten.
+
+## Recovery history batch
+- P0-07: implementation added for bounded recovery snapshots, recovery as a separate project copy, and Save As. Browser acceptance added; CI not yet confirmed. P4-11 still requires migration acceptance.
+- Recovery commits: 7e96b31, e808da5, c634ca2, abece20. No verified closure claimed.
+- Recount: {"VERIFIED":10,"IMPLEMENTED / UNVERIFIED":19,"PARTIAL":66}.
