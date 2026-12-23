@@ -411,7 +411,7 @@ export function createAnimationDocument(name = 'Untitled animation', width = 192
  */
 export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): AnimationDocument {
   const durationFrames = Math.max(1, scene.durationFrames || 72);
-  const sourceLayers = scene.layers?.length ? scene.layers : [{ id: 'layer-ink', name: 'Ink', visible: true, opacity: 1 }];
+  const sourceLayers:SceneLayer[] = scene.layers?.length ? scene.layers : [{ id: 'layer-ink', name: 'Ink', visible: true, opacity: 1 }];
   const layers: AnimationLayer[] = sourceLayers.map(layer => {
     const celId = `cel-${scene.id}-${layer.id}`;
     return {
