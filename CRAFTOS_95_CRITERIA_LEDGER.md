@@ -90,10 +90,10 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-11 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add shaft-distance hit-testing for bones, plus separate joint hit regions and clear selected-state visuals.
-- Status: **PARTIAL**
-- Implementation evidence: Bone hit testing measures distance to the shaft and endpoints in canvas pixels; selected bone visuals exist. Separate joint-region and touch acceptance still need checking.
+- Status: **VERIFIED**
+- Implementation evidence: Shaft-distance hit testing and separate pointer-specific joint radii prioritize joints; selected bones are highlighted in the canvas.
 - Additional implementation evidence: Joint candidates now take priority over shafts within pointer-specific hit radii; device acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Regression/acceptance evidence: [CI run 51391344077](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51391344077) passed with Chromium shaft and joint selection checks on 7ca42203f6a3da75228608ac7c4b2b3a776b0746. Physical touch-device acceptance is tracked separately under P0-15.
 
 ### P0-12 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Never route an unsuccessful object/bone selection to root/IK target movement.
