@@ -249,4 +249,40 @@ try {
   await timeline.getByRole('button',{name:'Clear exposure',exact:true}).click();
   assert.equal(await timeline.locator('.exposure-block[title^="Frame 2 "]').count(),0);
   console.log('P3-02: create, duplicate, hold, move and clear layer cels');
+
+  // Camera controls and reusable rig library: exercise real UI, not just helpers.
+  await page.goto(base+'/motion/library-acceptance?preset=blank');
+  const stage=page.locator('canvas.rig-canvas');
+  await stage.waitFor();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByLabel('Camera Zoom',{exact:true}).fill('1.5');
+  await page.getByRole('button',{name:'Key camera',exact:true}).click();
+  await page.getByRole('button',{name:'Hide guides',exact:true}).click();
+  await page.getByRole('button',{name:'Show guides',exact:true}).click();
+  await page.getByRole('button',{name:'Camera preview',exact:true}).click();
+  await page.getByText(/CAMERA PREVIEW/).waitFor();
+  await page.getByRole('button',{name:'Camera preview',exact:true}).click();
+  assert.equal(await page.getByLabel('Camera Zoom',{exact:true}).inputValue(),'1.5');
+  console.log('P4-01: camera key, zoom, guides and preview controls');
+  await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  const bounds=await stage.boundingBox(); assert.ok(bounds);
+  await page.mouse.move(bounds.x+bounds.width*.35,bounds.y+bounds.height*.4);
+  await page.mouse.down();
+  await page.mouse.move(bounds.x+bounds.width*.55,bounds.y+bounds.height*.5,{steps:8});
+  await page.mouse.up();
+  await page.getByLabel('Library asset name',{exact:true}).fill('Acceptance rig');
+  await page.getByRole('button',{name:'Save custom rig',exact:true}).click();
+  const entry=page.locator('.selection-actions').filter({hasText:'Acceptance rig · rig'});
+  await entry.waitFor();
+  await page.reload(); await stage.waitFor();
+  await entry.waitFor();
+  await entry.getByRole('button',{name:'Insert',exact:true}).click();
+  await page.getByText('BONE HIERARCHY',{exact:false}).waitFor();
+  await entry.getByRole('button',{name:'Remove',exact:true}).click();
+  await entry.waitFor({state:'detached'});
+  console.log('P1-27: save rig, reload library, insert and remove');
+  await page.getByRole('button',{name:'Weight paint tool',exact:true}).count().then(async count=>{
+    if(count) await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
+  });
+
 } finally { await browser.close(); }
