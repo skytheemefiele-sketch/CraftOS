@@ -159,6 +159,8 @@ export default function App() {
   const pinchRef = useRef<{distance:number;zoom:number;center:Vec2;pan:Vec2}|null>(null);
   const meshDragRef = useRef<number | null>(null);
   const customBoneDragRef = useRef<{id:string;part:'start'|'end';offset:Vec2}|null>(null);
+  const posedBonesRef = useRef<Map<string,{start:Vec2;end:Vec2}>>(new Map());
+  const poseDragRef = useRef<{id:string;pivot:Vec2;initialPointerAngle:number;initialBoneAngle:number}|null>(null);
   const strokeDragRef=useRef<{start:Vec2;indices:number[];original:SceneChunk['drawings']}|null>(null);
   const nodeDragRef=useRef<{strokeIndex:number;pointIndex:number;handle?:'in'|'out'}|null>(null);
   const selectedCustomBone = rig.bones.find(bone => bone.id === selectedBoneId && bone.start && bone.end);
@@ -533,14 +535,18 @@ export default function App() {
     drawSkinnedChain('right-thigh','right-shin','#7f91a8');
     ctx.strokeStyle='#7f91a8';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(root.x+unit*.12,root.y-unit*.13);ctx.lineTo(root.x+unit*.29,root.y+unit*.03);ctx.stroke();
     drawSkinnedChain('upper','fore',effectMode==='neon'?'#ff4fd8':'#00e5ff');
-    if(!exporting&&!cameraPreview)customBones.forEach(bone=>{
+    if(!exporting&&!cameraPreview){
+      posedBonesRef.current=new Map();
+      customBones.forEach(bone=>{
       const pose=resolveCustomPose(bone.id);if(!pose)return;
+      posedBonesRef.current.set(bone.id,{start:{x:pose.start.x/w,y:pose.start.y/h},end:{x:pose.end.x/w,y:pose.end.y/h}});
       ctx.strokeStyle=bone.id===selectedBoneId?'#ffb800':'#00e5ff';
       ctx.lineWidth=bone.id===selectedBoneId?6:4;ctx.lineCap='round';
       ctx.beginPath();ctx.moveTo(pose.start.x,pose.start.y);ctx.lineTo(pose.end.x,pose.end.y);ctx.stroke();
       for(const p of [pose.start,pose.end]){ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#f4f7fb';ctx.fill();}
       ctx.fillStyle='#dce6f1';ctx.font='10px ui-monospace, monospace';ctx.fillText(bone.name,pose.end.x+7,pose.end.y-7);
-    });
+      });
+    }
     if (!exporting&&!cameraPreview&&activeTool === 'bone' && boneDraftStart && boneDraftEnd) {
       ctx.strokeStyle='#ffb800'; ctx.setLineDash([5,4]); ctx.lineWidth=3;
       ctx.beginPath(); ctx.moveTo(boneDraftStart.x*w,boneDraftStart.y*h); ctx.lineTo(boneDraftEnd.x*w,boneDraftEnd.y*h); ctx.stroke(); ctx.setLineDash([]);
@@ -769,6 +775,19 @@ export default function App() {
   const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
     if(pinchRef.current){pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});const pair=[...pointersRef.current.values()].slice(0,2);if(pair.length===2){const distance=Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y));const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};const nextZoom=clamp(pinchRef.current.zoom*distance/pinchRef.current.distance,25,400);const rect=canvasRef.current?.getBoundingClientRect();if(rect){const anchored=zoomAtPoint(rect,pinchRef.current.center.x,pinchRef.current.center.y,pinchRef.current.zoom,nextZoom,pinchRef.current.pan);setViewportPan({x:anchored.x+center.x-pinchRef.current.center.x,y:anchored.y+center.y-pinchRef.current.center.y});}setZoom(nextZoom);}return;}
     if((activeTool==='hand' || spacePanRef.current) && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
+    if(poseDragRef.current){
+      const point=canvasPoint(event),drag=poseDragRef.current,canvas=canvasRef.current;
+      if(point&&canvas){
+        const angle=Math.atan2((point.y-drag.pivot.y)*canvas.clientHeight,(point.x-drag.pivot.x)*canvas.clientWidth);
+        const delta=Math.atan2(Math.sin(angle-drag.initialPointerAngle),Math.cos(angle-drag.initialPointerAngle));
+        setRig(current=>({...current,bones:current.bones.map(bone=>{
+          if(bone.id!==drag.id)return bone;
+          const next=drag.initialBoneAngle+delta;
+          return {...bone,angle:bone.constraint?clamp(next,bone.constraint.min,bone.constraint.max):Math.atan2(Math.sin(next),Math.cos(next))};
+        })}));
+      }
+      return;
+    }
     if(customBoneDragRef.current){const point=canvasPoint(event);const drag=customBoneDragRef.current;if(point)setRig(current=>({...current,bones:current.bones.map(bone=>{if(bone.id!==drag.id||!bone.start||!bone.end)return bone;const next={x:clamp(point.x-drag.offset.x,0.01,0.99),y:clamp(point.y-drag.offset.y,0.01,0.99)};if(drag.part==='start'){const dx=next.x-bone.start.x,dy=next.y-bone.start.y;return {...bone,start:next,end:{x:clamp(bone.end.x+dx,0.01,0.99),y:clamp(bone.end.y+dy,0.01,0.99)}};}const length=Math.hypot(next.x-bone.start.x,next.y-bone.start.y);return {...bone,end:next,length:Math.max(0.02,Math.min(0.8,length))};})}));return;}
     if(activeTool==='node'&&nodeDragRef.current){const point=canvasPoint(event),drag=nodeDragRef.current;if(point)setStrokes(items=>items.map((stroke,index)=>index!==drag.strokeIndex?stroke:{...stroke,points:stroke.points.map((item,pointIndex)=>{if(pointIndex!==drag.pointIndex)return item;if(drag.handle==='in')return {...item,handleIn:point};if(drag.handle==='out')return {...item,handleOut:point};const dx=point.x-item.x,dy=point.y-item.y;return {...item,...point,...(item.handleIn?{handleIn:{x:item.handleIn.x+dx,y:item.handleIn.y+dy}}:{}),...(item.handleOut?{handleOut:{x:item.handleOut.x+dx,y:item.handleOut.y+dy}}:{})};})}));return;}
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
@@ -920,7 +939,7 @@ export default function App() {
       if(index===undefined)return;const stroke=strokes[index],parts=splitStrokeAtPoint(stroke.points,point,tolerance);if(!parts)return;
       setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items.slice(0,index),{...stroke,points:parts[0]},{...stroke,points:parts[1]},...items.slice(index+1)]);setSelectedStrokeIndices([]);setSelectedNode(null);return;
     }
-    if(activeTool==='bone'){if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
+    if(activeTool==='bone'){if(rigMode==='setup'&&point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
     if(activeTool==='lasso'){if(point&&!layers.find(layer=>layer.id===activeLayerId)?.locked){setSelectedStrokeIndices([]);setActiveStroke([point]);}return;}
     if(activeTool==='weight'){if(point)paintWeightAt(point);return;}
     if(activeTool==='mesh'){
@@ -937,10 +956,18 @@ export default function App() {
     if(activeTool==='select'&&point){
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);
-      const candidates=rig.bones.filter(b=>b.start&&b.end).map(b=>({bone:b,start:distance(point,b.start!),end:distance(point,b.end!)})).sort((a,b)=>Math.min(a.start,a.end)-Math.min(b.start,b.end));
+      const candidates=rig.bones.filter(b=>b.start&&b.end).map(b=>{
+        const posed=rigMode==='pose'?posedBonesRef.current.get(b.id):undefined;
+        return {bone:b,start:distance(point,posed?.start??b.start!),end:distance(point,posed?.end??b.end!)};
+      }).sort((a,b)=>Math.min(a.start,a.end)-Math.min(b.start,b.end));
       const hit=candidates[0];
       if(hit&&Math.min(hit.start,hit.end)<26){
         setSelectedBoneId(hit.bone.id);
+        if(rigMode==='pose'){
+          const pivot=posedBonesRef.current.get(hit.bone.id)?.start??hit.bone.start!;
+          if(distance(point,pivot)>1)poseDragRef.current={id:hit.bone.id,pivot,initialPointerAngle:Math.atan2((point.y-pivot.y)*h,(point.x-pivot.x)*w),initialBoneAngle:hit.bone.angle};
+          return;
+        }
         const part=hit.start<hit.end?'start':'end',anchor=part==='start'?hit.bone.start!:hit.bone.end!;
         customBoneDragRef.current={id:hit.bone.id,part,offset:{x:point.x-anchor.x,y:point.y-anchor.y}};
         return;
@@ -1514,14 +1541,14 @@ export default function App() {
           <button className={activeTool === 'fill' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('fill');setPlaying(false);}} aria-label="Fill closed shape tool"><PaintBucket size={19}/><small>Fill</small></button>
           <button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
           <button className={activeTool === 'weight' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('weight');setPlaying(false);}} aria-label="Weight paint tool"><PaintBucket size={19}/><small>Weights</small></button>
-          <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
+          <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setRigMode('setup');setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
           <div className="rail-spacer"/>
           <button className="rail-button" onClick={reset} aria-label="Reset rig"><RotateCcw size={18}/><small>Reset</small></button>
         </aside>
 
         <section className="studio">
           <div className="studio-toolbar">
-            <div className="phase-tabs"><button className={rigMode==='setup'?'phase active':'phase'} onClick={()=>{setRigMode('setup');setPlaying(false);setActiveTool('bone');}}>01 Setup</button><button className={rigMode==='pose'?'phase active':'phase'} onClick={()=>{setRigMode('pose');setPlaying(false);setActiveTool('select');}}>02 Pose</button><button className={cameraPreview?"phase active":"phase"} onClick={()=>{setPlaying(false);setCameraPreview(value=>!value);}}>Camera preview</button></div>
+            <div className="phase-tabs"><button className={rigMode==='setup'?'phase active':'phase'} onClick={()=>{setRigMode('setup');setPlaying(false);setActiveTool('bone');}}>01 Setup</button><button className={rigMode==='pose'?'phase active':'phase'} onClick={()=>{setRigMode('pose');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);setActiveTool('select');}}>02 Pose</button><button className={cameraPreview?"phase active":"phase"} onClick={()=>{setPlaying(false);setCameraPreview(value=>!value);}}>Camera preview</button></div>
             <div className="toolbar-right">
               <span className="fps-pill">{animationDocument?.fps??24} FPS</span>
               <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button>
@@ -1561,6 +1588,7 @@ export default function App() {
               onPointerUp={event=>{
                 pointersRef.current.delete(event.pointerId);if(pointersRef.current.size<2)pinchRef.current=null;
                 dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;strokeDragRef.current=null;nodeDragRef.current=null;
+                if(poseDragRef.current){poseDragRef.current=null;return;}
                 if(customBoneDragRef.current){customBoneDragRef.current=null;return;}
                 if(activeTool==='bone'){
                   if(boneDraftStart&&boneDraftEnd){
@@ -1585,7 +1613,7 @@ export default function App() {
                 drawingStartRef.current=null;
                 setActiveStroke(null);
               }}
-              onPointerCancel={event=>{pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
+              onPointerCancel={event=>{pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;poseDragRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
               onWheel={event=>{event.preventDefault();const next=clamp(zoom*Math.exp(-event.deltaY*0.001),25,400);setViewportPan(zoomAtPoint(event.currentTarget.getBoundingClientRect(),event.clientX,event.clientY,zoom,next,viewportPan));setZoom(next);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
