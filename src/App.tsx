@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
-import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
+import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
@@ -66,6 +66,7 @@ export default function App() {
   const [rigMode,setRigMode]=useState<'setup'|'pose'>('setup');
   const [library,setLibrary]=useState<LibraryEntry[]>([]);
   const [libraryName,setLibraryName]=useState('Untitled asset');
+  useEffect(()=>{try{setLibrary(readLibrary());}catch{ /* Library can be refreshed from the inspector. */ }},[]);
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
   const [selectedStrokeIndices,setSelectedStrokeIndices]=useState<number[]>([]);
   const [selectedNode,setSelectedNode]=useState<{strokeIndex:number;pointIndex:number}|null>(null);
@@ -1090,6 +1091,17 @@ export default function App() {
     const nextLayer={...layer,exposures:layer.exposures.map(item=>item.id===exposure.id?{...item,hold:Math.min(maximum,Math.max(1,Math.floor(hold)))}:item)};
     setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item)});
   };
+  const shiftTimelineExposure=(delta:number)=>{
+    if(!animationDocument)return;
+    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);
+    const exposure=layer?exposureAtFrame(layer,currentFrame):null;
+    if(!layer||!exposure)return;
+    try{
+      const moved=moveExposure(layer,exposure.id,exposure.frame+delta,animationDocument.durationFrames);
+      setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?moved:item)});
+      setCurrentFrame(exposure.frame+delta);setPlaying(false);
+    }catch(error){setCloudError(error instanceof Error?error.message:'Could not move exposure');}
+  };
   const removeTimelineExposure=()=>{
     if(!animationDocument)return;
     const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer||layer.locked)return;
@@ -1208,7 +1220,7 @@ export default function App() {
                 <button className="small-action" onClick={createTimelineCel} disabled={!animationDocument}>+ Blank cel</button>
                 <button className="small-action" onClick={duplicateTimelineCel} disabled={!animationDocument||!animationDocument.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Duplicate cel</button>
                 <button className="small-action" onClick={removeTimelineExposure} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Clear exposure</button>
-                <label className="mini-range-label">Hold <input className="mini-range" aria-label="Cel exposure hold frames" type="number" min="1" max="999" value={animationDocument?.layers.find(layer=>layer.id===activeLayerId)?exposureAtFrame(animationDocument.layers.find(layer=>layer.id===activeLayerId)!,currentFrame)?.hold??1:1} onChange={event=>setCelHold(Number(event.target.value)||1)}/></label>
+                <button className="small-action" onClick={()=>shiftTimelineExposure(-1)} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Cel −1f</button><button className="small-action" onClick={()=>shiftTimelineExposure(1)} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Cel +1f</button><label className="mini-range-label">Hold <input className="mini-range" aria-label="Cel exposure hold frames" type="number" min="1" max="999" value={animationDocument?.layers.find(layer=>layer.id===activeLayerId)?exposureAtFrame(animationDocument.layers.find(layer=>layer.id===activeLayerId)!,currentFrame)?.hold??1:1} onChange={event=>setCelHold(Number(event.target.value)||1)}/></label>
                 <button className="small-action" onClick={addKeyframe}>+ Pose key</button><button className="small-action" onClick={deleteKeyframe} disabled={!keyframes.some(key=>key.frame===currentFrame)||keyframes.length<=1}>Delete key</button>
               </div>
             </div>
