@@ -751,7 +751,7 @@ export default function App() {
 
   const fillAt = (point: Vec2) => {
     const layer = layers.find(item => item.id === activeLayerId);
-    if (!layer || layer.locked || !layer.visible) return;
+    if (!layer || isLayerLocked(layer.id) || !layer.visible) return;
     const targetIndex = [...strokes].map((stroke, index) => ({ stroke, index })).reverse().find(({ stroke }) =>
       (stroke.layerId ?? layers[0]?.id) === activeLayerId && stroke.points.length >= 4 &&
       Math.hypot(stroke.points[0].x - stroke.points[stroke.points.length - 1].x, stroke.points[0].y - stroke.points[stroke.points.length - 1].y) < 0.02 &&
@@ -766,7 +766,7 @@ export default function App() {
     const canvas=canvasRef.current;if(!canvas)return;
     const w=canvas.clientWidth,h=canvas.clientHeight,radius=Math.max(8,drawWidth*2.5);
     const distanceToSegment=(p:Vec2,a:Vec2,b:Vec2)=>{const dx=(b.x-a.x)*w,dy=(b.y-a.y)*h,px=(p.x-a.x)*w,py=(p.y-a.y)*h,t=clamp((px*dx+py*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(px-t*dx,py-t*dy);};
-    const next=strokes.filter(stroke=>{const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));if(layer?.locked)return true;const limit=radius+stroke.width/2;if(stroke.points.length===1)return Math.hypot((point.x-stroke.points[0].x)*w,(point.y-stroke.points[0].y)*h)>limit;for(let i=1;i<stroke.points.length;i++)if(distanceToSegment(point,stroke.points[i-1],stroke.points[i])<=limit)return false;return true;});
+    const next=strokes.filter(stroke=>{const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));if(isLayerLocked(layer?.id))return true;const limit=radius+stroke.width/2;if(stroke.points.length===1)return Math.hypot((point.x-stroke.points[0].x)*w,(point.y-stroke.points[0].y)*h)>limit;for(let i=1;i<stroke.points.length;i++)if(distanceToSegment(point,stroke.points[i-1],stroke.points[i])<=limit)return false;return true;});
     if(next.length!==strokes.length){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(next);}
   };
 
@@ -797,7 +797,7 @@ export default function App() {
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
-    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);const sample={...point,pressure};setActiveStroke(points=>points?[...points,sample]:[sample]);}return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);const sample={...point,pressure};setActiveStroke(points=>points?[...points,sample]:[sample]);}return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
     // but empty-space clicks must never fall through to moving the preset IK rig.
     if (activeTool === 'select') return;
@@ -821,6 +821,18 @@ export default function App() {
     setStrokes(items=>items.map((stroke,index)=>!selectedStrokeIndices.includes(index)?stroke:{...stroke,points:operation.startsWith('rotate')?rotateStroke(stroke.points,operation==='rotate-left'?-Math.PI/12:Math.PI/12,origin):scaleStroke(stroke.points,operation==='scale-up'?1.1:.9,operation==='scale-up'?1.1:.9,origin)}));
   };
   const deleteSelectedStrokes=()=>{if(!selectedStrokeIndices.length)return;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>items.filter((_,index)=>!selectedStrokeIndices.includes(index)));setSelectedStrokeIndices([]);};
+  const isLayerLocked=(id:string|undefined):boolean=>{
+    const seen=new Set<string>();
+    let cursor=id;
+    while(cursor&&!seen.has(cursor)){
+      seen.add(cursor);
+      const layer=animationDocument?.layers.find(item=>item.id===cursor)??layers.find(item=>item.id===cursor);
+      if(!layer)break;
+      if(layer.locked)return true;
+      cursor='parentId' in layer?layer.parentId??undefined:undefined;
+    }
+    return false;
+  };
   const createLayerGroup=()=>{
     const base=animationDocument??sceneToAnimationDocument(makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),currentFrame);
     const id='group-'+crypto.randomUUID();
@@ -888,7 +900,7 @@ export default function App() {
   const refineActiveMesh=()=>{
     const base=animationDocument;if(!base)return;
     const layer=base.layers.find(item=>item.id===activeLayerId);
-    if(!layer||layer.locked)return;
+    if(!layer||isLayerLocked(layer.id))return;
     const exposure=exposureAtFrame(layer,currentFrame);
     const cel=layer.cels.find(item=>item.id===exposure?.sourceCelId);
     const mesh=cel?.meshes[cel.meshes.length-1];if(!mesh)return;
@@ -918,7 +930,7 @@ export default function App() {
     if(activeTool==='hand' || spacePanRef.current){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
     const point=canvasPoint(event);
     if(activeTool==='node'){
-      if(!point||layers.find(layer=>layer.id===activeLayerId)?.locked)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
+      if(!point||isLayerLocked(activeLayerId))return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const candidates=strokes.flatMap((stroke,strokeIndex)=>(stroke.layerId??layers[0]?.id)!==activeLayerId?[]:stroke.points.map((item,pointIndex)=>({strokeIndex,pointIndex,distance:Math.hypot((item.x-point.x)*w,(item.y-point.y)*h)})));
       const handles=strokes.flatMap((stroke,strokeIndex)=>(stroke.layerId??layers[0]?.id)!==activeLayerId?[]:stroke.points.flatMap((item,pointIndex)=>[
         ...(item.handleIn?[{strokeIndex,pointIndex,handle:'in' as const,distance:Math.hypot((item.handleIn.x-point.x)*w,(item.handleIn.y-point.y)*h)}]:[]),
@@ -934,13 +946,13 @@ export default function App() {
       }return;
     }
     if(activeTool==='cut'){
-      if(!point||layers.find(layer=>layer.id===activeLayerId)?.locked)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight,tolerance=12/Math.max(1,Math.min(w,h)*(zoom/100));
+      if(!point||isLayerLocked(activeLayerId))return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight,tolerance=12/Math.max(1,Math.min(w,h)*(zoom/100));
       const index=[...strokes.keys()].reverse().find(candidate=>(strokes[candidate].layerId??layers[0]?.id)===activeLayerId&&!!splitStrokeAtPoint(strokes[candidate].points,point,tolerance));
       if(index===undefined)return;const stroke=strokes[index],parts=splitStrokeAtPoint(stroke.points,point,tolerance);if(!parts)return;
       setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items.slice(0,index),{...stroke,points:parts[0]},{...stroke,points:parts[1]},...items.slice(index+1)]);setSelectedStrokeIndices([]);setSelectedNode(null);return;
     }
     if(activeTool==='bone'){if(rigMode==='setup'&&point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
-    if(activeTool==='lasso'){if(point&&!layers.find(layer=>layer.id===activeLayerId)?.locked){setSelectedStrokeIndices([]);setActiveStroke([point]);}return;}
+    if(activeTool==='lasso'){if(point&&!isLayerLocked(activeLayerId)){setSelectedStrokeIndices([]);setActiveStroke([point]);}return;}
     if(activeTool==='weight'){if(point)paintWeightAt(point);return;}
     if(activeTool==='mesh'){
       if(!point)return;
@@ -951,8 +963,8 @@ export default function App() {
     }
     if(activeTool==='eraser'){if(point)eraseAt(point);return;}
     if(activeTool==='fill'){if(point)fillAt(point);return;}
-    if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){if(layers.find(layer=>layer.id===activeLayerId)?.locked||!point)return;drawingStartRef.current=point;setActiveStroke(shapePoints(activeTool,point,point));return;}
-    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);setActiveStroke([{...point,pressure}]);}return;}
+    if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){if(isLayerLocked(activeLayerId)||!point)return;drawingStartRef.current=point;setActiveStroke(shapePoints(activeTool,point,point));return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);setActiveStroke([{...point,pressure}]);}return;}
     if(activeTool==='select'&&point){
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);
@@ -974,7 +986,7 @@ export default function App() {
       }
     }
     if(point){
-      if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;
+      if(isLayerLocked(activeLayerId))return;
       const canvas=event.currentTarget,w=canvas.clientWidth,h=canvas.clientHeight;
       const tolerance=10/Math.max(1,Math.min(w,h)*(zoom/100));
       const hitIndex=[...strokes.keys()].reverse().find(index=>strokes[index].layerId===activeLayerId&&hitTestStroke(point,strokes[index].points,tolerance));
@@ -1460,7 +1472,7 @@ export default function App() {
     if(!animationDocument)return;
     const source=snapshotCurrentDocument();
     const layer=source.layers.find(item=>item.id===activeLayerId);if(!layer||layer.type==='group')return;
-    if(layer.locked){setCloudError('Unlock this layer before creating a cel.');return;}
+    if(isLayerLocked(layer.id)){setCloudError('Unlock this layer before creating a cel.');return;}
     try{
       const nextLayer=createBlankCel(layer,currentFrame,1);
       const next={...source,layers:source.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:currentFrame};
@@ -1485,7 +1497,7 @@ export default function App() {
     if(!animationDocument)return;
     const source=snapshotCurrentDocument();
     const layer=source.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
-    if(!layer||!exposure||layer.locked)return;
+    if(!layer||!exposure||isLayerLocked(layer.id))return;
     const nextFrame=layer.exposures.filter(item=>item.frame>exposure.frame).reduce((next,item)=>Math.min(next,item.frame),source.durationFrames);
     const maximum=Math.max(1,nextFrame-exposure.frame);
     const nextLayer={...layer,exposures:layer.exposures.map(item=>item.id===exposure.id?{...item,hold:Math.min(maximum,Math.max(1,Math.floor(hold)))}:item)};
@@ -1508,7 +1520,7 @@ export default function App() {
   const removeTimelineExposure=()=>{
     if(!animationDocument)return;
     const source=snapshotCurrentDocument();
-    const layer=source.layers.find(item=>item.id===activeLayerId);if(!layer||layer.locked)return;
+    const layer=source.layers.find(item=>item.id===activeLayerId);if(!layer||isLayerLocked(layer.id))return;
     const nextLayer=removeExposure(layer,currentFrame);
     setAnimationDocument({...source,layers:source.layers.map(item=>item.id===layer.id?nextLayer:item)});
     setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
@@ -1681,7 +1693,7 @@ export default function App() {
           <div className="inspector-section selection-tools"><div className="section-title">VECTOR SELECTION <span>{selectedStrokeIndices.length} SELECTED</span></div><div className="selection-actions"><button className="small-action" disabled={!selectedStrokeIndices.length} onClick={()=>transformSelectedStrokes('rotate-left')}>↶ 15°</button><button className="small-action" disabled={!selectedStrokeIndices.length} onClick={()=>transformSelectedStrokes('rotate-right')}>↷ 15°</button><button className="small-action" disabled={!selectedStrokeIndices.length} onClick={()=>transformSelectedStrokes('scale-down')}>− Scale</button><button className="small-action" disabled={!selectedStrokeIndices.length} onClick={()=>transformSelectedStrokes('scale-up')}>+ Scale</button><button className="small-action delete-project" disabled={!selectedStrokeIndices.length} onClick={deleteSelectedStrokes}>Delete</button></div></div>
           {selectedNode&&<div className="inspector-section"><div className="section-title">BEZIER NODE <span>CURVE HANDLES</span></div><div className="selection-actions"><button className="small-action" onClick={()=>{const selected=selectedNode;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>items.map((stroke,index)=>index===selected.strokeIndex?{...stroke,points:setSmoothNodeHandles(stroke.points,selected.pointIndex)}:stroke));}}>Smooth handles</button><button className="small-action" onClick={()=>{const selected=selectedNode;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>items.map((stroke,index)=>index===selected.strokeIndex?{...stroke,points:clearNodeHandles(stroke.points,selected.pointIndex)}:stroke));}}>Clear handles</button></div><span className="mini-range-label">Drag the cyan control points to reshape the curve.</span></div>}
           <div className="inspector-section"><div className="section-title">STUDIO LIBRARY</div><input aria-label="Library asset name" value={libraryName} onChange={event=>setLibraryName(event.target.value)}/><div className="selection-actions"><button className="small-action" onClick={()=>saveLibraryEntry('artwork')}>Save layer artwork</button><button className="small-action" onClick={()=>saveLibraryEntry('rig')}>Save custom rig</button><button className="small-action" onClick={()=>{try{setLibrary(readLibrary());}catch(error){setCloudError(error instanceof Error?error.message:'Library unavailable');}}}>Refresh library</button></div>{library.map(entry=><div key={entry.id} className="selection-actions"><span>{entry.name} · {entry.kind}</span><button className="small-action" onClick={()=>insertLibraryEntry(entry)}>Insert</button><button className="small-action" onClick={()=>deleteLibraryEntry(entry.id)}>Remove</button></div>)}</div>
-          <div className="inspector-section weight-tools"><div className="section-title">SKIN WEIGHTS</div><div className="selection-actions"><button className="small-action" onClick={bindActiveLayerMesh}>Bind 3×3 mesh</button><button className="small-action" onClick={refineActiveMesh} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!layer.locked&&!!layer.cels.find(cel=>cel.id===exposureAtFrame(layer,currentFrame)?.sourceCelId)?.meshes.length)}>Refine mesh</button><select aria-label="Weight paint bone" value={selectedBoneId??''} onChange={event=>setSelectedBoneId(event.target.value||null)}><option value="">Select bone</option>{rig.bones.filter(bone=>bone.start&&bone.end).map(bone=><option key={bone.id} value={bone.id}>{bone.name}</option>)}</select></div><div className="selection-actions"><label className="mini-range-label">Amount <input className="mini-range" type="range" min="0.05" max="1" step="0.05" value={weightAmount} onChange={event=>setWeightAmount(Number(event.target.value))}/></label><select aria-label="Weight paint mode" value={weightMode} onChange={event=>setWeightMode(event.target.value as 'add'|'subtract')}><option value="add">Add weight</option><option value="subtract">Subtract</option></select><span className="mini-range-label">{selectedMeshVertex===null?'No vertex':'Vertex '+selectedMeshVertex}</span></div></div>
+          <div className="inspector-section weight-tools"><div className="section-title">SKIN WEIGHTS</div><div className="selection-actions"><button className="small-action" onClick={bindActiveLayerMesh}>Bind 3×3 mesh</button><button className="small-action" onClick={refineActiveMesh} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!isLayerLocked(layer.id)&&!!layer.cels.find(cel=>cel.id===exposureAtFrame(layer,currentFrame)?.sourceCelId)?.meshes.length)}>Refine mesh</button><select aria-label="Weight paint bone" value={selectedBoneId??''} onChange={event=>setSelectedBoneId(event.target.value||null)}><option value="">Select bone</option>{rig.bones.filter(bone=>bone.start&&bone.end).map(bone=><option key={bone.id} value={bone.id}>{bone.name}</option>)}</select></div><div className="selection-actions"><label className="mini-range-label">Amount <input className="mini-range" type="range" min="0.05" max="1" step="0.05" value={weightAmount} onChange={event=>setWeightAmount(Number(event.target.value))}/></label><select aria-label="Weight paint mode" value={weightMode} onChange={event=>setWeightMode(event.target.value as 'add'|'subtract')}><option value="add">Add weight</option><option value="subtract">Subtract</option></select><span className="mini-range-label">{selectedMeshVertex===null?'No vertex':'Vertex '+selectedMeshVertex}</span></div></div>
           <div className="inspector-section layer-stack"><div className="section-title">LAYER STACK <span><button className="small-action" onClick={addLayer}>＋ Add</button><button className="small-action" onClick={duplicateActiveLayer} title="Duplicate active layer">Copy</button><button className="small-action" onClick={createLayerGroup} title="Create layer group">Group</button></span></div>
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
               <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" title="Move layer up" aria-label="Move layer up" onClick={()=>moveLayer(layer.id,-1)}>↑</button><button className="small-action" title="Move layer down" aria-label="Move layer down" onClick={()=>moveLayer(layer.id,1)}>↓</button><button className="small-action" aria-label={layer.locked?'Unlock layer':'Lock layer'} title={layer.locked?'Unlock layer':'Lock layer'} onClick={()=>updateLayer(layer.id,{locked:!layer.locked})}>{layer.locked?<Lock size={13}/>:<Unlock size={13}/>}</button><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
@@ -1690,7 +1702,7 @@ export default function App() {
               {layer.imageDataUrl&&<div className="layer-edit">{(['x','y','scale','rotation'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' image '+field} type="number" step={field==='rotation'?1:0.05} value={(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0})[field]} onChange={event=>updateLayer(layer.id,{imageTransform:{...(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0}),[field]:Number(event.target.value)}})}/></label>)}</div>}
               <div className="layer-edit swap-edit"><input aria-label={layer.name+' swap group'} placeholder="Swap group (optional)" value={layer.swapGroup??''} onChange={event=>updateLayer(layer.id,{swapGroup:event.target.value||undefined})}/><input aria-label={layer.name+' swap option'} placeholder="Option name" value={layer.swapOption??''} onChange={event=>updateLayer(layer.id,{swapOption:event.target.value||undefined})}/><select aria-label={layer.name+' parent group'} value={animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??''} onChange={event=>setLayerGroup(layer.id,event.target.value||null)}><option value="">Root</option>{animationDocument?.layers.filter(item=>item.type==='group').map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></div>
             </div>)}
-            {animationDocument?.layers.filter(layer=>layer.type==='group').map(group=><div className="layer-card group-card" key={group.id}><div className="layer-head"><input aria-label="Group name" className="layer-select" value={group.name} onChange={event=>setAnimationDocument(current=>current?{...current,layers:current.layers.map(layer=>layer.id===group.id?{...layer,name:event.target.value}:layer)}:current)}/><span className="layer-visible">{animationDocument.layers.filter(layer=>layer.parentId===group.id).length} children</span><button className="small-action" onClick={()=>setAnimationDocument(current=>current?{...current,layers:current.layers.map(layer=>layer.id===group.id?{...layer,visible:!layer.visible}:layer)}:current)}>{group.visible?"Hide":"Show"}</button><button className="small-action" onClick={()=>setAnimationDocument(current=>current?{...current,layers:current.layers.filter(layer=>layer.id!==group.id).map(layer=>layer.parentId===group.id?{...layer,parentId:group.parentId??null}:layer)}:current)} title="Remove group">×</button></div><label className="pivot-control">Parent group <select aria-label={group.name+" parent group"} value={group.parentId??""} onChange={event=>setLayerGroup(group.id,event.target.value||null)}><option value="">Root</option>{animationDocument.layers.filter(item=>item.type==="group"&&item.id!==group.id).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="pivot-control">Group opacity <input aria-label={group.name+" opacity"} type="range" min="0" max="1" step="0.05" value={group.opacity} onChange={event=>setAnimationDocument(current=>current?{...current,layers:current.layers.map(layer=>layer.id===group.id?{...layer,opacity:Number(event.target.value)}:layer)}:current)}/></label></div>)}
+            {animationDocument?.layers.filter(layer=>layer.type==='group').map(group=><div className="layer-card group-card" key={group.id}><div className="layer-head"><input aria-label="Group name" className="layer-select" value={group.name} onChange={event=>setAnimationDocument(current=>current?{...current,layers:current.layers.map(layer=>layer.id===group.id?{...layer,name:event.target.value}:layer)}:current)}/><span className="layer-visible">{animationDocument.layers.filter(layer=>layer.parentId===group.id).length} children</span><button className="small-action" onClick={()=>setAnimationDocument(current=>current?{...current,layers:current.layers.map(layer=>layer.id===group.id?{...layer,visible:!layer.visible}:layer)}:current)}>{group.visible?"Hide":"Show"}</button><button className="small-action" onClick={()=>setAnimationDocument(current=>current?{...current,layers:current.layers.filter(layer=>layer.id!==group.id).map(layer=>layer.parentId===group.id?{...layer,parentId:group.parentId??null}:layer)}:current)} title="Remove group">×</button></div><button className="small-action" onClick={()=>setAnimationDocument(current=>current?{...current,layers:current.layers.map(layer=>layer.id===group.id?{...layer,locked:!layer.locked}:layer)}:current)}>{group.locked?"Unlock group":"Lock group"}</button><label className="pivot-control">Parent group <select aria-label={group.name+" parent group"} value={group.parentId??""} onChange={event=>setLayerGroup(group.id,event.target.value||null)}><option value="">Root</option>{animationDocument.layers.filter(item=>item.type==="group"&&item.id!==group.id).map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label><label className="pivot-control">Group opacity <input aria-label={group.name+" opacity"} type="range" min="0" max="1" step="0.05" value={group.opacity} onChange={event=>setAnimationDocument(current=>current?{...current,layers:current.layers.map(layer=>layer.id===group.id?{...layer,opacity:Number(event.target.value)}:layer)}:current)}/></label></div>)}
             {Array.from(new Set(layers.map(layer=>layer.swapGroup).filter((value):value is string=>!!value))).map(group=>{const options=layers.filter(layer=>layer.swapGroup===group).map(layer=>layer.swapOption).filter((value):value is string=>!!value);return <div className="property" key={group}><span>Swap · {group}</span><select aria-label={'Swap '+group} value={layers.find(layer=>layer.swapGroup===group&&layer.visible)?.swapOption??options[0]??''} onChange={event=>setSwapOption(group,event.target.value)}>{Array.from(new Set(options)).map(option=><option key={option} value={option}>{option}</option>)}</select></div>;})}
           </div>
           <div className="inspector-section"><div className="section-title">FK LIMB POSE <span>6 JOINTS</span></div>{[['left-upper','Left upper arm'],['left-fore','Left forearm'],['left-thigh','Left thigh'],['left-shin','Left shin'],['right-thigh','Right thigh'],['right-shin','Right shin']].map(([id,label])=>{const bone=rig.bones.find(item=>item.id===id);return bone?<div className="property fk-property" key={id}><span>{label} · {Math.round(bone.angle*180/Math.PI)}° · {bone.length.toFixed(2)}L</span><input className="bone-slider" aria-label={`${label} angle`} type="range" min="-3.14" max="3.14" step="0.03" value={bone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,angle:Number(event.target.value)}:item)}))}/><input className="bone-slider length-slider" aria-label={`${label} length`} type="range" min="0.06" max="0.42" step="0.01" value={bone.length} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,length:Number(event.target.value)}:item)}))}/><label className="pivot-control">Pivot X <input aria-label={`${label} pivot x`} type="range" min="-0.15" max="0.15" step="0.01" value={bone.pivot?.x??0} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,pivot:{...(item.pivot??{x:0,y:0}),x:Number(event.target.value)}}:item)}))}/></label><label className="pivot-control">Y <input aria-label={`${label} pivot y`} type="range" min="-0.15" max="0.15" step="0.01" value={bone.pivot?.y??0} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,pivot:{...(item.pivot??{x:0,y:0}),y:Number(event.target.value)}}:item)}))}/></label><label className="channel-ease">Curve <select aria-label={`${label} easing`} value={keyframes.find(key=>key.frame===currentFrame)?.channelEasing?.[id]??keyframes.find(key=>key.frame===currentFrame)?.easing??'linear'} onChange={event=>setKeyframes(items=>items.map(key=>key.frame===currentFrame?{...key,channelEasing:{...key.channelEasing,[id]:event.target.value as MotionKeyframe['easing']}}:key))}><option value="hold">Hold / stepped</option><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option></select></label></div>:null})}</div><div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Upper arm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[0].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===0?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Forearm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[1].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===1?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Bend direction</span><button className="small-action" onClick={()=>setRig(current=>({...current,bend:current.bend===-1?1:-1}))}>{rig.bend===-1?'Reverse':'Forward'}</button></div><div className="property"><span>Root pivot X / Y</span><strong>{rig.root.x.toFixed(2)} / {rig.root.y.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
