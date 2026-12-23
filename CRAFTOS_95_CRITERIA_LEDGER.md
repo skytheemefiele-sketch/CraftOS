@@ -264,8 +264,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-13 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Zoom-independent brush cursor and configurable screen-space/document-space brush sizing.
-- Status: **UNVERIFIED**
-- Implementation evidence: Viewport zoom and brush width controls exist; screen-space cursor and selectable sizing mode need targeted review.
+- Status: **PARTIAL**
+- Implementation evidence: Brush width and viewport zoom are implemented; selectable sizing modes and a zoom-independent brush cursor were not found in the inspected UI.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-14 — P1 — Bring drawing up to a credible animation-studio baseline
@@ -366,14 +366,14 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-02 — P2 — Artwork binding and deformation
 - Requirement: Explicit bind-pose capture and reset/rebind workflow.
-- Status: **UNVERIFIED**
-- Implementation evidence: Binding and refinement controls exist; explicit bind-pose capture/reset/rebind workflow requires targeted review.
+- Status: **PARTIAL**
+- Implementation evidence: Binding uses a captured mesh and bone data, and the UI exposes bind/unbind. An explicit bind-pose capture/reset/rebind workflow is not established.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-03 — P2 — Artwork binding and deformation
 - Requirement: Separate layer binding (rigid follow) from point/mesh binding (deform).
-- Status: **UNVERIFIED**
-- Implementation evidence: Mesh binding exists; distinct rigid layer binding versus deforming point binding requires targeted review.
+- Status: **PARTIAL**
+- Implementation evidence: Custom rig binding and weighted mesh binding exist. Distinct rigid layer-follow controls versus deforming point binding require verification.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-04 — P2 — Artwork binding and deformation
@@ -420,33 +420,33 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-11 — P2 — Artwork binding and deformation
 - Requirement: Pins/handles, joint falloff and local mesh constraints.
-- Status: **UNVERIFIED**
-- Implementation evidence: Bone constraints and mesh controls exist; pins, joint falloff and local mesh constraints require targeted review.
+- Status: **NOT IMPLEMENTED**
+- Implementation evidence: No dedicated pin, joint-falloff or local mesh-constraint editing workflow was found in the inspected UI; bone angular constraints are a different feature.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-12 — P2 — Artwork binding and deformation
 - Requirement: Corrective shapes for shoulders, elbows, wrists, hips, knees and face.
-- Status: **UNVERIFIED**
-- Implementation evidence: Corrective shapes require targeted source and UI review.
+- Status: **NOT IMPLEMENTED**
+- Implementation evidence: No corrective-shape authoring or evaluation workflow was found in the inspected application or deformation model.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-13 — P2 — Artwork binding and deformation
 - Requirement: Bone, curve, envelope and free-form deformation modes, with mode-specific properties.
-- Status: **UNVERIFIED**
-- Implementation evidence: Mesh and bone deformation exist; curve, envelope and free-form modes require targeted review.
+- Status: **PARTIAL**
+- Implementation evidence: Bone-driven mesh deformation exists. Separate curve, envelope and free-form modes with mode-specific controls were not found.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-14 — P2 — Artwork binding and deformation
 - Requirement: Raster/image-layer binding and deformation.
-- Status: **UNVERIFIED**
-- Implementation evidence: Image layers and mesh binding code exist, but raster deformation end-to-end has not been established by this source review.
+- Status: **PARTIAL**
+- Implementation evidence: Image layers and mesh binding are present; raster pixel deformation end-to-end has not been demonstrated.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-15 — P2 — Artwork binding and deformation
 - Requirement: Unbind without losing original art; validate references and topology before save/export.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Custom rig unbind toggle and document validation helpers exist; preservation of original artwork and topology validation at save/export need verification.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P3-01 — P3 — Real animation timeline and exposure sheet
 - Requirement: Replace the fixed single rig track with a multi-layer timeline/dopesheet.
@@ -552,8 +552,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-05 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Real-time playback with performance diagnostics.
-- Status: **UNVERIFIED**
-- Implementation evidence: Playback timing helpers exist; performance diagnostics and real-time acceptance require targeted review.
+- Status: **PARTIAL**
+- Implementation evidence: Playback uses performance.now and playbackFrame; dedicated performance diagnostics and real-time performance acceptance are not established.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-06 — P4 — Scene, camera, compositing, export and polish
@@ -564,8 +564,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-07 — P4 — Scene, camera, compositing, export and polish
 - Requirement: GIF/WebP export where supported.
-- Status: **UNVERIFIED**
-- Implementation evidence: PNG and video export exist; GIF/WebP export requires targeted review.
+- Status: **NOT IMPLEMENTED**
+- Implementation evidence: PNG and video export actions exist; no GIF or animated WebP export action was found in the inspected UI. WebP is accepted as an image import.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-08 — P4 — Scene, camera, compositing, export and polish
@@ -645,3 +645,7 @@ No criterion is marked complete by this file's creation. Record each status tran
 
 ## Additional source triage
 - Workspace, drawing and rig controls were reviewed against App.tsx and document helpers. Remaining UNVERIFIED entries explicitly need targeted review; no criterion is closed solely on this triage.
+
+## Register triage totals
+- 95 criteria: 22 IMPLEMENTED / UNVERIFIED; 68 PARTIAL; 5 NOT IMPLEMENTED.
+- These are source-review classifications, not verified completion. No criterion is closed without its required acceptance evidence.
