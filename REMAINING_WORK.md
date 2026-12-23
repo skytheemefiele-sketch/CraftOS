@@ -53,3 +53,9 @@ Commit 66e0c446c5d6828d26f54579dbec0cfde1079bc5 preserves the final frame at non
 - The single `verify` job passed dependency installation, `node --check server/index.js`, `npm test`, `npm run typecheck`, and `npm run build`.
 - This supersedes the earlier note that CI for the timeline/mobile continuation was pending. It verifies the automated pipeline at this exact commit, not integrated browser/device workflows or the complete M6–M15 acceptance criteria.
 - M6–M15 remain open pending requirement-level integrated verification and gap closure. M16 remains gated; do not start its 30-minute wait until implementation milestones are actually complete. No browser/device acceptance, merge or production deployment is claimed.
+
+## CI verification refresh — 23 December 2026 (run #512)
+- GitHub Actions run [#512](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51319269168) completed successfully on branch `craftos/build-2026-12-23`, head `4b203f33089e50266f7e87f28085e6d2faacf7ed`.
+- The `verify` job completed successfully: dependency installation, server syntax check, `npm test`, `npm run typecheck`, and `npm run build` all passed.
+- This confirms the automated checks for that exact head only. It does not establish browser/device acceptance or complete the integrated acceptance criteria for M6–M15.
+- M6–M15 remain open; M16 remains gated until all implementation milestones are genuinely complete and the 30-minute post-build interval has elapsed. No merge or deployment is authorised.
