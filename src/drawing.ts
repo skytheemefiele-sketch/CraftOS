@@ -83,7 +83,19 @@ export function scaleStroke<T extends DrawingPoint>(points:T[], scaleX:number, s
 }
 
 /** Return indices of strokes wholly or partly intersecting a lasso polygon. */
-export function lassoStrokeIndices(strokes:Vec2[][],polygon:Vec2[]):number[] {
+export function lassoStrokeIndices(strokes:Vec2[][],polygon:Vec2[]):number[]{
   if(polygon.length<3)return [];
-  return strokes.flatMap((points,index)=>points.some(point=>isPointInPolygon(point,polygon))||polygon.some(point=>hitTestStroke(point,points,1e-4))?[index]:[]);
+  const intersects=(a:Vec2,b:Vec2,c:Vec2,d:Vec2)=>{
+    const cross=(p:Vec2,q:Vec2,r:Vec2)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
+    const on=(p:Vec2,q:Vec2,r:Vec2)=>Math.min(p.x,r.x)-1e-9<=q.x&&q.x<=Math.max(p.x,r.x)+1e-9&&Math.min(p.y,r.y)-1e-9<=q.y&&q.y<=Math.max(p.y,r.y)+1e-9;
+    const abC=cross(a,b,c),abD=cross(a,b,d),cdA=cross(c,d,a),cdB=cross(c,d,b);
+    return (abC===0&&on(a,c,b))||(abD===0&&on(a,d,b))||(cdA===0&&on(c,a,d))||(cdB===0&&on(c,b,d))||((abC>0)!==(abD>0)&&(cdA>0)!==(cdB>0));
+  };
+  return strokes.flatMap((points,index)=>{
+    if(points.some(point=>isPointInPolygon(point,polygon))||polygon.some(point=>hitTestStroke(point,points,1e-4)))return [index];
+    for(let strokeIndex=1;strokeIndex<points.length;strokeIndex++)for(let edge=0;edge<polygon.length;edge++){
+      if(intersects(points[strokeIndex-1],points[strokeIndex],polygon[edge],polygon[(edge+1)%polygon.length]))return [index];
+    }
+    return [];
+  });
 }
