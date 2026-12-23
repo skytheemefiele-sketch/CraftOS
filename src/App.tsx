@@ -1922,7 +1922,7 @@ export default function App() {
                 drawingStartRef.current=null;
                 setActiveStroke(null);
               }}
-              onPointerCancel={event=>{strokeDragRef.current=null;nodeDragRef.current=null;setMarqueeStart(null);pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;poseDragRef.current=null;rigTranslateRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
+              onPointerCancel={event=>{strokeDragRef.current=null;nodeDragRef.current=null;setMarqueeStart(null);pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;poseDragRef.current=null;rigTranslateRef.current=null;rigAffineRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
               onWheel={event=>{event.preventDefault();const next=clamp(zoom*Math.exp(-event.deltaY*0.001),25,400);setViewportPan(zoomAtPoint(event.currentTarget.getBoundingClientRect(),event.clientX,event.clientY,zoom,next,viewportPan));setZoom(next);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
