@@ -62,7 +62,7 @@ test('blank studio route and new-project action use the empty-rig model', () => 
   assert.match(appSource, /zoomAtPoint\(rect/);
   assert.match(appSource, /event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
   assert.match(appSource, /onPointerCancel=/);
-  assert.match(appSource, /event\.pointerType==='mouse'\?0\.5:\(event\.pressure\|\|0\.5\)/);
+  assert.match(appSource, /event\.pointerType==='mouse'\?0\.5:Math\.pow\(event\.pressure\|\|0\.5,pressureGamma\)/);
   assert.match(appSource, /canvas-hint/);
   assert.match(appSource, /Keyboard: V select/);
   assert.match(appSource, /rig\.bones\.length===0&&<div className="inspector-section"><div className="section-title">DOCUMENT PROPERTIES/);
@@ -862,4 +862,11 @@ test('properties inspector exposes contextual tool, object, frame and document c
   assert.match(appSource,/onClick=\{createTimelineCel\}/);
   assert.match(appSource,/onClick=\{duplicateTimelineCel\}/);
   assert.match(appSource,/onClick=\{removeTimelineExposure\}/);
+});
+
+test('brush opacity and pressure controls connect to drawing and document serialization',()=>{
+  for(const label of ['Brush opacity','Pressure curve','Start taper','End taper','Brush preview']) assert.ok(appSource.includes(label));
+  assert.match(appSource,/opacity:brushOpacity/);
+  assert.match(appSource,/taperStroke\(/);
+  assert.match(appSource,/ctx\.globalAlpha\*=clamp\(strokeOpacity/);
 });
