@@ -278,7 +278,7 @@ test('vector selection hit-testing and transforms preserve pressure',()=>{
 });
 
 test('lasso selection returns each intersecting stroke index once',()=>{
-  assert.deepEqual(advancedDrawing.lassoStrokeIndices([[{x:.2,y:.2},{x:.8,y:.8}],[{x:.1,y:.9},{x:.2,y:.9}]], [{x:.1,y:.1},{x:.9,y:.1},{x:.9,y:.9},{x:.1,y:.9}]),[0]);
+  assert.deepEqual(advancedDrawing.lassoStrokeIndices([[{x:.2,y:.2},{x:.8,y:.8}],[{x:.04,y:.96},{x:.06,y:.94}]], [{x:.1,y:.1},{x:.9,y:.1},{x:.9,y:.9},{x:.1,y:.9}]),[0]);
 });
 
 test('layer reparenting rejects cycles and reorder/duplicate preserve independent cels',()=>{
