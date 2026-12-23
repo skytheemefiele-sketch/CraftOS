@@ -181,21 +181,6 @@ export default function App() {
     if(activeStroke) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); paintStroke(activeStroke,drawColor,drawWidth); ctx.globalAlpha=1; } }
     if(activeTool==='mesh'){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
-    // User-authored bones are overlaid on the creator's own artwork.
-    rig.bones.filter(bone => bone.start && bone.end).forEach(bone => {
-      const start = { x: bone.start!.x * w, y: bone.start!.y * h };
-      const end = { x: bone.end!.x * w, y: bone.end!.y * h };
-      ctx.strokeStyle = bone.id === selectedBoneId ? '#ffb800' : '#00e5ff';
-      ctx.lineWidth = bone.id === selectedBoneId ? 6 : 4;
-      ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(start.x,start.y); ctx.lineTo(end.x,end.y); ctx.stroke();
-      for (const p of [start,end]) { ctx.beginPath(); ctx.arc(p.x,p.y,5,0,Math.PI*2); ctx.fillStyle='#f4f7fb'; ctx.fill(); }
-      ctx.fillStyle='#dce6f1'; ctx.font='10px ui-monospace, monospace'; ctx.fillText(bone.name,end.x+7,end.y-7);
-    });
-    if (activeTool === 'bone' && boneDraftStart) {
-      ctx.strokeStyle='#ffb800'; ctx.setLineDash([5,4]); ctx.lineWidth=3;
-      ctx.beginPath(); ctx.moveTo(boneDraftStart.x*w,boneDraftStart.y*h); ctx.lineTo(target.x,target.y); ctx.stroke(); ctx.setLineDash([]);
-    }
-
     // Simple full-body character blockout around the editable IK arm.
     const unit = scale;
     const neck = { x: root.x, y: root.y - unit * 0.15 };
@@ -243,6 +228,22 @@ export default function App() {
     drawSkinnedChain('right-thigh','right-shin','#7f91a8');
     ctx.strokeStyle='#7f91a8';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(root.x+unit*.12,root.y-unit*.13);ctx.lineTo(root.x+unit*.29,root.y+unit*.03);ctx.stroke();
     drawSkinnedChain('upper','fore',effectMode==='neon'?'#ff4fd8':'#00e5ff');
+    // User-authored bones are overlaid on the creator's own artwork.
+    rig.bones.filter(bone => bone.start && bone.end).forEach(bone => {
+      const start = { x: bone.start!.x * w, y: bone.start!.y * h };
+      const end = { x: bone.end!.x * w, y: bone.end!.y * h };
+      ctx.strokeStyle = bone.id === selectedBoneId ? '#ffb800' : '#00e5ff';
+      ctx.lineWidth = bone.id === selectedBoneId ? 6 : 4;
+      ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(start.x,start.y); ctx.lineTo(end.x,end.y); ctx.stroke();
+      for (const p of [start,end]) { ctx.beginPath(); ctx.arc(p.x,p.y,5,0,Math.PI*2); ctx.fillStyle='#f4f7fb'; ctx.fill(); }
+      ctx.fillStyle='#dce6f1'; ctx.font='10px ui-monospace, monospace'; ctx.fillText(bone.name,end.x+7,end.y-7);
+    });
+    if (activeTool === 'bone' && boneDraftStart) {
+      ctx.strokeStyle='#ffb800'; ctx.setLineDash([5,4]); ctx.lineWidth=3;
+      ctx.beginPath(); ctx.moveTo(boneDraftStart.x*w,boneDraftStart.y*h); ctx.lineTo(target.x,target.y); ctx.stroke(); ctx.setLineDash([]);
+    }
+
+
 
     ctx.restore();
     for (const [point, radius, fill] of [[root, 8, '#f4f7fb'], [elbow, 7, '#00e5ff'], [end, 6, '#ffb800']] as const) {
