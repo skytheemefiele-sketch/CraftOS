@@ -284,6 +284,10 @@ try {
   await page.mouse.click(boneBox.x+boneBox.width*.35,boneBox.y+boneBox.height*.4);
   await page.getByLabel('Custom bone name',{exact:true}).waitFor();
   console.log('P0-11: shaft and joint selection on a custom bone');
+  for(const mode of ['Translate','Rotate','Scale','Select']){
+    const tool=page.getByRole('button',{name:mode+' bones',exact:true});
+    await tool.click();assert.equal(await tool.getAttribute('aria-pressed'),'true');
+  }
   const originalBoneName=await page.getByLabel('Custom bone name',{exact:true}).inputValue();
   await page.getByLabel('Bone colour',{exact:true}).fill('#33aa77');
   await page.getByRole('button',{name:'Duplicate branch',exact:true}).click();
