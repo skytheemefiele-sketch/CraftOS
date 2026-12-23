@@ -80,3 +80,10 @@ Commit 66e0c446c5d6828d26f54579dbec0cfde1079bc5 preserves the final frame at non
 - GitHub Actions run [#519](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51321063247) failed in `npm test`: 63/64 passed. The new lasso regression cases passed. The failure was a pre-existing exact floating-point equality in the bone-segment distance test (`0.19999999999999996` compared with `0.2`), not the lasso implementation.
 - Corrected that test to use a 1e-12 numeric tolerance in commit [76dbe46](https://github.com/skytheemefiele-sketch/CraftOS/commit/76dbe46d36c47e09bbadab69204d97103bd88056). A fresh CI run on the corrected head is required; no green result is claimed.
 - The lasso-specific tests passed in run #519, but the overall test suite did not. Typecheck and production build were skipped after the test failure.
+
+
+## CI regression correction — 23 December 2026 (run 4)
+- Inspected PR head before changes: `b8c9fb9e5e61e87eba4419f47fe7612a38f6a4ee`. GitHub Actions run [#522](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51321284461) failed in `npm test`: 73/74 passed. The failing assertion compared a floating-point segment distance to `0.2` using strict equality; actual was `0.19999999999999996`. Syntax passed; typecheck and build were skipped.
+- Corrected the remaining strict comparison to a 1e-12 tolerance in `tests/scene-document.test.mjs`. Commit: [b2bc16e](https://github.com/skytheemefiele-sketch/CraftOS/commit/b2bc16ea5cffded11a546113209d999cea78780d).
+- A fresh workflow lookup for the corrected head returned no run at this checkpoint. The fix is committed but **not yet CI-verified**; do not infer a pass.
+- M6–M15 remain partial pending integrated acceptance. M16 remains gated. No merge or deployment.
