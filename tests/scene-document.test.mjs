@@ -571,6 +571,7 @@ test('lasso intersection handles outside-to-outside crossings and near-collinear
   const almostBoundary=[{x:0.1,y:0.2+1e-12},{x:0.9,y:0.2+1e-12}];
   assert.deepEqual(advancedDrawing.lassoStrokeIndices([almostBoundary],box),[0]);
   assert.deepEqual(advancedDrawing.lassoStrokeIndices([[{x:0.05,y:0.05},{x:0.1,y:0.1}]],box),[]);
+  assert.deepEqual(advancedDrawing.lassoStrokeIndices([[{x:0.05,y:0.2},{x:0.15,y:0.2}]],box),[]);
 });
 
 test('bone shaft hit testing measures the full segment, including interior points',()=>{
