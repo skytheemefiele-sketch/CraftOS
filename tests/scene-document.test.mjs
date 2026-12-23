@@ -23,6 +23,17 @@ test('new blank scene can persist hidden starter-character visibility', () => {
   assert.equal(scene.name, 'Blank animation');
 });
 
+const appSource = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
+
+test('blank studio route and new-project action use the empty-rig model', () => {
+  assert.match(appSource, /useState<CraftRig>\(\(\) => createBlankRig\(\)\)/);
+  assert.match(appSource, /preset==='blank'\?createBlankRig\(sceneId\):createRigPreset\(preset\)/);
+  assert.match(appSource, /const blankRig=createBlankRig\(id\)/);
+  assert.match(appSource, /name:'Drawing 1'/);
+  assert.match(appSource, /rig\.bones\.length>=2&&<div className="inspector-section"><div className="section-title">INVERSE KINEMATICS/);
+  assert.match(appSource, /rig\.bones\.length===0&&<div className="inspector-section"><div className="section-title">DOCUMENT PROPERTIES/);
+});
+
 test('blank rig factory creates an empty rig with no starter bones', () => {
   const blank = sceneModel.createBlankRig('blank-project');
   assert.equal(blank.id, 'blank-project');
