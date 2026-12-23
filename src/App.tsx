@@ -1571,7 +1571,7 @@ export default function App() {
             <div className="phase-tabs"><button className={rigMode==='setup'?'phase active':'phase'} onClick={()=>{setRigMode('setup');setPlaying(false);setActiveTool('bone');}}>01 Setup</button><button className={rigMode==='pose'?'phase active':'phase'} onClick={()=>{setRigMode('pose');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);setActiveTool('pose');}}>02 Pose</button><button className={cameraPreview?"phase active":"phase"} onClick={()=>{setPlaying(false);setCameraPreview(value=>!value);}}>Camera preview</button></div>
             <div className="toolbar-right">
               <span className="fps-pill">{animationDocument?.fps??24} FPS</span>
-              <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button>
+              <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button><button className="small-action" onClick={()=>{setZoom(100);setViewportPan({x:0,y:0});}}>Fit stage</button>
               <button className="small-action" onClick={()=>setShowGrid(v=>!v)}>{showGrid?'Hide grid':'Show grid'}</button>
               <button className="small-action" onClick={()=>setOnionSkin(v=>!v)}>{onionSkin?'Onion on':'Onion off'}</button>
               <button className="small-action" onClick={()=>scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>
