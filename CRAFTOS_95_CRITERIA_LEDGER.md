@@ -186,9 +186,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-28 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Preserve per-tool settings when switching tools and persist brush presets per user/project.
-- Status: **PARTIAL**
-- Implementation evidence: Brush, pencil and sketch settings persist independently in local storage, and eraser size persists separately. Project-specific preset storage remains outstanding.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Brush, pencil and sketch settings persist independently per user in local storage; explicit Save/Load project brushes stores the settings under the scene ID.
+- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
 
 ### P1-01 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush tool with pressure-sensitive variable width, pressure curve and fixed-width fallback.
@@ -204,9 +204,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-03 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Sketch pencil/rough pencil with quick rough-line workflow and independent settings.
-- Status: **PARTIAL**
-- Implementation evidence: Sketch tool creates a stroke with distinct width scaling. Independent persistent rough-pencil settings not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Sketch creates editable rough strokes with independent persisted width, opacity, smoothing and live stabilization settings.
+- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
 
 ### P1-04 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Eraser with stroke/segment erasing, brush presets and pressure.
@@ -252,21 +252,21 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-11 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush preview, reusable presets, import/export presets and reset-tool settings.
-- Status: **PARTIAL**
-- Implementation evidence: Ink, marker, fine and custom preset selection exists; preview and preset import/export/reset not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Brush preview, reset, validated JSON import/export and per-project save/load are wired to the editor.
+- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
 
 ### P1-12 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Adjustable stabilisation/smoothing with clear latency/lag control.
-- Status: **PARTIAL**
-- Implementation evidence: Smooth slider controls smoothStroke on stroke completion. Explicit latency/lag control not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Smoothing and live stabilization lag are adjustable independently; lag filters incoming pointer samples before stroke completion.
+- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
 
 ### P1-13 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Zoom-independent brush cursor and configurable screen-space/document-space brush sizing.
-- Status: **PARTIAL**
-- Implementation evidence: Brush width and viewport zoom are implemented; selectable sizing modes and a zoom-independent brush cursor were not found in the inspected UI.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: A zoom-aware brush cursor and screen/document-space sizing are wired to drawing and stored brush settings.
+- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
 
 ### P1-14 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Separate raster paint layers from vector drawing layers; imported images must be real editable scene layers, not just a translucent background image.
@@ -671,3 +671,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 ## Animated WebP implementation batch
 - Commits 8ec1142, 4666030 and 729caa5 add a WebP RIFF animation muxer, editor export action and container tests. CI #645 is queued; browser playback/alpha acceptance is still required.
 - Recount: 95 open; 23 implemented/unverified, 72 partial, 0 not implemented, 0 verified. P4-07 still requires browser acceptance and validation of both output formats.
+
+## Brush workflow batch
+- P0-28, P1-03, P1-11, P1-12, P1-13: implementation added; browser and device acceptance outstanding. Commits 5d1c450, d2d80da, ad10435.
+- CI #645 failed because the new WebP test imported TypeScript directly. Fixed test loading in e49652f; CI #646 passed. Latest brush CI #648 queued.
+- Recount: 95 total, 67 partial, 28 implemented/unverified, 0 not implemented, 0 verified. These five are implementation candidates, not verified closures.
