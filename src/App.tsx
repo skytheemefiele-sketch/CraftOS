@@ -67,6 +67,7 @@ export default function App() {
   const dragRef = useRef(false);
   const dragModeRef = useRef<'target' | 'root'>('target');
   const meshDragRef = useRef<number | null>(null);
+  const selectedCustomBone = rig.bones.find(bone => bone.id === selectedBoneId && bone.start && bone.end);
 
   const applyEasing = (value:number, easing:MotionKeyframe['easing']) => easing==='ease-in'?value*value:easing==='ease-out'?1-(1-value)*(1-value):easing==='ease-in-out'?(value<0.5?4*value*value*value:1-Math.pow(-2*value+2,3)/2):value;
   const sampleChannel = (frame: number, channel: 'target' | 'root'): Vec2 => {
@@ -235,7 +236,9 @@ export default function App() {
       const bindEnd = { x: bone.end!.x * w, y: bone.end!.y * h };
       const bindAngle = Math.atan2(bindEnd.y-start.y,bindEnd.x-start.x);
       const bindLength = Math.hypot(bindEnd.x-start.x,bindEnd.y-start.y);
-      const end = { x: start.x+Math.cos(bindAngle+bone.angle)*bindLength, y: start.y+Math.sin(bindAngle+bone.angle)*bindLength };
+      const baseNormalizedLength = Math.hypot(bone.end!.x-bone.start!.x,bone.end!.y-bone.start!.y);
+      const posedLength = bindLength * (baseNormalizedLength > 0 ? bone.length / baseNormalizedLength : 1);
+      const end = { x: start.x+Math.cos(bindAngle+bone.angle)*posedLength, y: start.y+Math.sin(bindAngle+bone.angle)*posedLength };
       ctx.strokeStyle = bone.id === selectedBoneId ? '#ffb800' : '#00e5ff';
       ctx.lineWidth = bone.id === selectedBoneId ? 6 : 4;
       ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(start.x,start.y); ctx.lineTo(end.x,end.y); ctx.stroke();
@@ -613,6 +616,7 @@ export default function App() {
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
           <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>{rig.bones.length} bones · full-body IK + FK</small></div></div></div>
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>{rig.bones.length} BONES</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>IK ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>IK CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left arm</span><small>FK CHAIN</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left / right legs</span><small>FK CHAINS</small></div>{rig.bones.filter(bone=>bone.start&&bone.end).map(bone=><div className="bone-row" key={bone.id}><button className="layer-select" onClick={()=>setSelectedBoneId(bone.id)}>{bone.name}</button><small>{bone.parentId?'CHILD':'ROOT'}</small><button className="small-action" onClick={()=>setRig(current=>({...current,bones:current.bones.filter(item=>item.id!==bone.id).map(item=>item.parentId===bone.id?{...item,parentId:null}:item)}))}>×</button></div>)}<button className="small-action" onClick={()=>{setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);}}>＋ Add custom bone</button></div>
+          {selectedCustomBone&&<div className="inspector-section custom-bone-editor"><div className="section-title">SELECTED BONE <span>EDIT</span></div><label className="pivot-control">Name <input aria-label="Custom bone name" value={selectedCustomBone.name} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,name:event.target.value}:bone)}))}/></label><label className="pivot-control">Rotation · {Math.round(selectedCustomBone.angle*180/Math.PI)}° <input className="bone-slider" aria-label="Custom bone rotation" type="range" min="-3.14159" max="3.14159" step="0.02" value={selectedCustomBone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,angle:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Length <input className="bone-slider" aria-label="Custom bone length" type="range" min="0.02" max="0.8" step="0.005" value={selectedCustomBone.length} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,length:Number(event.target.value)}:bone)}))}/></label></div>}
           <div className="inspector-section layer-stack"><div className="section-title">LAYER STACK <button className="small-action" onClick={addLayer}>＋ Add</button></div>
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
               <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
