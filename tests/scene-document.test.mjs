@@ -658,3 +658,74 @@ test('stroke eraser and simplifier leave caller-owned point objects untouched',(
   advancedDrawing.simplifyStroke(points,.02);
   assert.deepEqual(points,snapshot);
 });
+
+
+test('moving a vector node translates its Bézier handles without mutating source',()=>{
+  const source=[{x:0,y:0},{x:1,y:1,handleIn:{x:.8,y:.9},handleOut:{x:1.2,y:1.1}}];
+  const moved=advancedDrawing.moveStrokeNode(source,1,{x:2,y:3});
+  assert.deepEqual(moved[1],{x:2,y:3,handleIn:{x:1.8,y:2.9},handleOut:{x:2.2,y:3.1}});
+  assert.deepEqual(source[1].handleIn,{x:.8,y:.9});
+  assert.throws(()=>advancedDrawing.moveStrokeNode(source,8,{x:0,y:0}),/index/);
+});
+
+test('deleting vector nodes preserves the two-node minimum',()=>{
+  const points=[{x:0,y:0},{x:.5,y:.2},{x:1,y:0}];
+  assert.deepEqual(advancedDrawing.deleteStrokeNode(points,1),[points[0],points[2]]);
+  assert.deepEqual(advancedDrawing.deleteStrokeNode(points.slice(0,2),0),points.slice(0,2));
+  assert.throws(()=>advancedDrawing.deleteStrokeNode(points,4),/index/);
+});
+
+test('vector node handles can be independently set and cleared',()=>{
+  const points=[{x:0,y:0},{x:1,y:1}];
+  const set=advancedDrawing.setStrokeNodeHandle(points,1,'in',{x:.8,y:.9});
+  assert.deepEqual(set[1].handleIn,{x:.8,y:.9});
+  const cleared=advancedDrawing.setStrokeNodeHandle(set,1,'in',null);
+  assert.equal(cleared[1].handleIn,undefined);
+  assert.throws(()=>advancedDrawing.setStrokeNodeHandle(points,1,'out',{x:Infinity,y:0}),/finite/);
+});
+
+test('smooth-node toggle alternates between symmetric handles and sharp corners',()=>{
+  const points=[{x:0,y:0},{x:.5,y:.5},{x:1,y:0}];
+  const smooth=advancedDrawing.toggleSmoothStrokeNode(points,1);
+  assert.ok(smooth[1].handleIn&&smooth[1].handleOut);
+  assert.equal(advancedDrawing.toggleSmoothStrokeNode(smooth,1)[1].handleIn,undefined);
+  assert.throws(()=>advancedDrawing.toggleSmoothStrokeNode(points,0),/interior/);
+});
+
+test('reversing stroke direction swaps Bézier handle roles',()=>{
+  const points=[{x:0,y:0,handleOut:{x:.2,y:.1}},{x:1,y:1,handleIn:{x:.8,y:.9}}];
+  const reversed=advancedDrawing.reverseStrokeDirection(points);
+  assert.deepEqual(reversed[0].handleIn,{x:.8,y:.9});
+  assert.deepEqual(reversed[1].handleOut,{x:.2,y:.1});
+  assert.deepEqual(points[0].handleOut,{x:.2,y:.1});
+});
+
+test('joining strokes chooses nearest endpoints and respects maximum gap',()=>{
+  const joined=advancedDrawing.joinStrokes([{x:0,y:0},{x:1,y:0}],[{x:2,y:0},{x:3,y:0}],1.1);
+  assert.deepEqual(joined,[{x:0,y:0},{x:1,y:0},{x:2,y:0},{x:3,y:0}]);
+  assert.equal(advancedDrawing.joinStrokes([{x:0,y:0}],[{x:2,y:0}],.5),null);
+});
+
+test('cubic Bézier sampling clamps parameter and returns exact endpoints',()=>{
+  const p0={x:0,y:0},p1={x:0,y:1},p2={x:1,y:1},p3={x:1,y:0};
+  assert.deepEqual(advancedDrawing.cubicBezierPoint(p0,p1,p2,p3,0),p0);
+  assert.deepEqual(advancedDrawing.cubicBezierPoint(p0,p1,p2,p3,1),p3);
+  assert.deepEqual(advancedDrawing.cubicBezierPoint(p0,p1,p2,p3,2),p3);
+});
+
+test('stroke length sums segment distances',()=>{
+  assert.equal(advancedDrawing.strokeLength([{x:0,y:0},{x:3,y:0},{x:3,y:4}]),7);
+  assert.equal(advancedDrawing.strokeLength([]),0);
+});
+
+test('extending a stroke projects its final segment direction',()=>{
+  assert.deepEqual(advancedDrawing.extendStroke([{x:0,y:0},{x:1,y:0}],2),[{x:0,y:0},{x:1,y:0},{x:3,y:0,handleIn:undefined,handleOut:undefined}]);
+  assert.throws(()=>advancedDrawing.extendStroke([{x:0,y:0}],1),/two nodes/);
+});
+
+test('trimming a stroke clips exact arc-length boundaries',()=>{
+  const trimmed=advancedDrawing.trimStroke([{x:0,y:0},{x:2,y:0},{x:2,y:2}],1,3);
+  assert.deepEqual(trimmed,[{x:1,y:0,pressure:.5},{x:2,y:0,pressure:.5},{x:2,y:1,pressure:.5}]);
+  assert.deepEqual(advancedDrawing.trimStroke([{x:0,y:0},{x:1,y:0}],2,3),[]);
+  assert.throws(()=>advancedDrawing.trimStroke([],3,1),/trim interval/);
+});
