@@ -12,6 +12,7 @@ try {
   await cards.first().click();
   await page.waitForURL(/\/motion\/scene-.*preset=blank/);
   await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
   await page.getByText('This is a blank artwork-first document.',{exact:false}).waitFor();
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   console.log('P0-02: blank stage has no rig hierarchy');
