@@ -389,6 +389,9 @@ try {
     }
     return {left,right,top,bottom,width:c.width,height:c.height};
   },base64);
+  console.log('Camera defaults',await page.getByLabel('Camera Centre X',{exact:true}).inputValue(),await page.getByLabel('Camera Centre Y',{exact:true}).inputValue(),await page.getByLabel('Camera Zoom',{exact:true}).inputValue());
+  const backupPromise=page.waitForEvent('download');await page.getByRole('button',{name:'Backup project',exact:true}).click();
+  const backup=JSON.parse(await readFile(await (await backupPromise).path(),'utf8'));console.log('Camera backup',JSON.stringify({drawings:backup.drawings,meshPoints:backup.meshPoints,cameraKeys:backup.cameraKeys}).slice(0,1800));
   const before=await artworkBounds(await downloadFrame());assert.ok(before.right>before.left);
   await page.getByLabel('Camera Zoom',{exact:true}).fill('1.5');
   const after=await artworkBounds(await downloadFrame());
