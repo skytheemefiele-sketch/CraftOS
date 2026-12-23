@@ -1057,6 +1057,30 @@ export default function App() {
 
   const exportFrame = () => { const canvas=canvasRef.current; if(!canvas)return; canvas.toBlob(blob=>{setExporting(false);if(!blob){setCloudError('Could not export this frame.');return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;const base=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase();link.download=base+'-frame-'+String(currentFrame).padStart(3,'0')+'.png';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/png'); };
 
+  const exportSequence=async()=>{
+    const canvas=canvasRef.current;if(!canvas)return;
+    const total=animationDocument?.durationFrames??72;
+    if(total>240){setCloudError('PNG ZIP export is limited to 240 frames per batch.');return;}
+    const originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
+    setPlaying(false);setExporting(true);setCloudError('');
+    try{
+      const {frameArchive}=await import('./frameArchive');
+      const files:Array<{name:string;blob:Blob}>=[];
+      let bytes=0;
+      for(let frame=0;frame<total;frame++){
+        seekFrame(frame,false);
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+        const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Frame encoding failed')),'image/png'));
+        bytes+=blob.size;if(bytes>256*1024*1024)throw new Error('Sequence exceeds 256 MB; reduce duration or resolution.');
+        files.push({name:'frame-'+String(frame).padStart(5,'0')+'.png',blob});
+      }
+      const archive=await frameArchive(files),url=URL.createObjectURL(archive),link=document.createElement('a');
+      link.href=url;link.download=(sceneName||'craft-motion').replace(/[^a-z0-9-_]+/gi,'-')+'-frames.zip';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }catch(error){setCloudError(error instanceof Error?error.message:'Sequence export failed');}
+    finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);}
+  };
+
   const exportMp4 = async () => {
     const canvas=canvasRef.current;if(!canvas)return;
     const originalRig=rig,originalFrame=currentFrame,originalStrokes=strokes,totalFrames=animationDocument?.durationFrames??72,exportFps=animationDocument?.fps??24;
@@ -1284,7 +1308,8 @@ export default function App() {
               <label className="draw-setting">Ink <input type="color" value={drawColor} onChange={event=>{setDrawColor(event.target.value);setBrushPreset('custom');}}/></label>
               <label className="draw-setting">Size <input type="range" min="1" max="24" value={drawWidth} onChange={event=>{setDrawWidth(Number(event.target.value));setBrushPreset('custom');}}/></label>
               <label className="draw-setting">Smooth <input type="range" min="0" max="100" step="5" value={drawSmoothing} onChange={event=>{setDrawSmoothing(Number(event.target.value));setBrushPreset('custom');}}/></label>
-              <button className="small-action" onClick={exportFrame}><Download size={14}/> PNG</button>
+              <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
+              <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
               <button className="small-action" onClick={exportJson}>Scene JSON</button>
             </div>
