@@ -249,9 +249,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-07 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Lasso and marquee selection.
-- Status: **PARTIAL**
-- Implementation evidence: Marquee selection added alongside lasso, selecting active-layer strokes intersecting a dragged rectangle. Browser acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Marquee selection added alongside lasso, selecting active-layer strokes intersecting a dragged rectangle. Browser acceptance passed for marquee and lasso.
+- Regression/acceptance evidence: [CI run 51387914774](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51387914774) passed Chromium marquee and lasso selection of actual strokes; geometry regression tests cover selection.
 
 ### P1-08 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Transform handles for selected objects: move, rotate, scale, skew.
@@ -760,3 +760,6 @@ No criterion is marked complete by this file's creation. Record each status tran
 
 ## Camera acceptance
 - P4-01 verified: [CI run 51387914774](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51387914774) passed at 2fcb3681f20fea49ff3743fdb844af3aa6b4a1ab, including PNG output bounds for camera framing, zoom, pan and rotation.
+
+## Selection acceptance
+- P1-07 verified: marquee and lasso select actual strokes in Chromium, [CI run 51387914774](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51387914774).
