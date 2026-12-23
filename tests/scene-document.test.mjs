@@ -518,3 +518,24 @@ test('merge preserves layer edits and does not resurrect deleted pose keys', () 
   assert.equal(merged.layers[0].opacity, 0.4);
   assert.equal(merged.layers[0].blendMode, 'multiply');
 });
+
+test('portable backup restores full scene and multi-cel document under a new identity', () => {
+  const scene = sceneModel.createSceneChunk(sceneModel.starterRig());
+  scene.audioOffsetFrames = 12;
+  scene.audioMarkers = [{ frame: 5, label: 'beat' }];
+  const document = animationModel.sceneToAnimationDocument(scene, 0);
+  document.layers[0] = animationModel.createBlankCel(document.layers[0], 10);
+  const restored = animationModel.restoreProjectBackup({ format: 'craft-motion-project', version: 1, scene, document }, 'scene-new');
+  assert.equal(restored.scene.id, 'scene-new');
+  assert.equal(restored.document.id, 'scene-new');
+  assert.equal(restored.scene.audioOffsetFrames, 12);
+  assert.deepEqual(restored.scene.audioMarkers, scene.audioMarkers);
+  assert.deepEqual(restored.document.layers, document.layers);
+  assert.notEqual(scene.id, restored.scene.id);
+});
+test('portable backup rejects unsupported and mismatched documents', () => {
+  const scene = sceneModel.createSceneChunk(sceneModel.starterRig());
+  const document = animationModel.sceneToAnimationDocument(scene, 0);
+  assert.throws(() => animationModel.restoreProjectBackup({}, 'new'));
+  assert.throws(() => animationModel.restoreProjectBackup({ format: 'craft-motion-project', version: 1, scene, document: { ...document, id: 'other' } }, 'new'));
+});
