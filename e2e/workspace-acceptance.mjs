@@ -321,6 +321,19 @@ try {
   await parentJoint.selectOption('end');assert.equal(await parentJoint.inputValue(),'end');
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
   console.log('P1-17: snap a new branch to an existing joint');
+  // A bone drawn away from all existing joints must create an independent root.
+  await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  await libraryStage.scrollIntoViewIfNeeded();
+  const rootBox=await libraryStage.boundingBox();assert.ok(rootBox);
+  await page.mouse.move(rootBox.x+rootBox.width*.15,rootBox.y+rootBox.height*.72);
+  await page.mouse.down();
+  await page.mouse.move(rootBox.x+rootBox.width*.28,rootBox.y+rootBox.height*.78,{steps:8});
+  await page.mouse.up();
+  const independentName=await page.getByLabel('Custom bone name',{exact:true}).inputValue();
+  const independentRow=page.locator('.bone-row').filter({has:page.getByRole('button',{name:independentName,exact:true})});
+  await independentRow.getByText('ROOT',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Delete bone',exact:true}).click();
+  console.log('P1-22: create and remove an independent root');
   await page.getByLabel('Library asset name',{exact:true}).fill('Acceptance rig');
   await page.getByRole('button',{name:'Save custom rig',exact:true}).click();
   const entry=page.locator('.selection-actions').filter({hasText:'Acceptance rig · rig'});
