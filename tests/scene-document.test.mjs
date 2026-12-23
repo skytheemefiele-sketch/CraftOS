@@ -563,3 +563,12 @@ test('drawing on a blank frame creates only the required cel',()=>{
   assert.equal(saved.layers[0].cels.find(cel=>cel.id===exposure.sourceCelId).strokes.length,1);
   assert.deepEqual(animationModel.validateAnimationDocument(saved),[]);
 });
+
+
+test('lasso intersection handles outside-to-outside crossings and near-collinear edges',()=>{
+  const box=[{x:0.2,y:0.2},{x:0.8,y:0.2},{x:0.8,y:0.8},{x:0.2,y:0.8}];
+  assert.deepEqual(advancedDrawing.lassoStrokeIndices([[{x:0.05,y:0.5},{x:0.95,y:0.5}]],box),[0]);
+  const almostBoundary=[{x:0.1,y:0.2+1e-12},{x:0.9,y:0.2+1e-12}];
+  assert.deepEqual(advancedDrawing.lassoStrokeIndices([almostBoundary],box),[0]);
+  assert.deepEqual(advancedDrawing.lassoStrokeIndices([[{x:0.05,y:0.05},{x:0.1,y:0.1}]],box),[]);
+});
