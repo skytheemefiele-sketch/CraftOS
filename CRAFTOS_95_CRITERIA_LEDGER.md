@@ -60,27 +60,27 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-07 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add New, Open, Save, Save As / Duplicate, and Recover Autosave semantics. New must not mean Reset Rig.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: src/App.tsx exposes New local project, Open local, Save project, local duplicate and automatic IndexedDB autosave; portable backup/restore is also present. A complete explicit local Save As and user-facing recovery/autosave version-selection flow still needs implementation/acceptance.
+- Regression/acceptance evidence: source integration tests added; CI #579 passed. Browser interaction/route acceptance remains pending.
 
 ### P0-08 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Make a new local file from the inspector/project menu and from the Create page.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: src/Hub.tsx Create page offers Blank canvas; src/App.tsx local-project inspector menu exposes New local project. Source-level regression tests cover both entry points.
+- Regression/acceptance evidence: source integration tests added; CI #579 passed. Browser interaction/route acceptance remains pending.
 
 ### P0-09 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Test direct /motion/... links with no preset, with each named preset, and with an existing saved scene. A no-preset route must produce blank.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: src/App.tsx loads an existing saved scene before applying preset fallback; no-preset scene-* IDs default to blank, and hero/chibi/tall/blank query presets are handled. Source-level route regression tests added; direct browser URL acceptance pending.
+- Regression/acceptance evidence: source integration tests added; CI #579 passed. Browser interaction/route acceptance remains pending.
 
 ### P0-10 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Replace the ambiguous Select tool with explicit Object Select, Point Edit, Rig Select and Pose/Manipulate tools.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: src/App.tsx now exposes Object Select, Point Edit, Rig Select and Pose tools as distinct activeTool values and UI actions. Object Select no longer performs bone selection; Rig Select handles bone hit-testing; Pose enters selected-bone manipulation. Source integration tests added.
+- Regression/acceptance evidence: source integration tests added; CI #579 passed. Browser interaction/route acceptance remains pending.
 
 ### P0-11 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add shaft-distance hit-testing for bones, plus separate joint hit regions and clear selected-state visuals.
@@ -621,3 +621,11 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Added source integration assertions for transparent-stage persistence and rendering.
 - GitHub Actions [run #569](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51325477437) passed on code/test head `b08b93c529a480e031cc6d31fa4d07e11238f38b`: server syntax, all automated tests, TypeScript typecheck and production build.
 - Browser/device acceptance is still pending; P0-06 remains IMPLEMENTED / UNVERIFIED, not VERIFIED.
+
+
+## Workspace workflow and tool separation — CI runs #577 and #579
+- Added explicit Object Select, Rig Select, Point Edit and Pose active tools. Object selection no longer intercepts bone selection; rig selection owns bone hit testing; pose mode manipulates the selected bone. The Pose phase tab now activates the Pose tool.
+- Updated the visible tool labels and studio help text to describe the distinct workflows.
+- Added regression assertions for the tool wiring, Create-hub blank entry, inspector New local project entry, and direct-route fallback/preset logic.
+- GitHub Actions [run #577](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51325802905) passed on code head `8f388124c7f2958b917bd5b9f145100f2f1abeff`; [run #579](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51325985384) passed on test head `304281f03ea657c4e63a911877663764b4f145c5`. Server syntax, automated tests, typecheck and production build passed.
+- P0-08–10 remain IMPLEMENTED / UNVERIFIED until browser interaction and direct URL acceptance are performed. P0-07 remains PARTIAL.
