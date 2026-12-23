@@ -86,3 +86,15 @@ The branch currently contains a first-pass blank-stage entry, view-only pan with
 ## Definition of evidence
 
 A feature is not complete because a control exists or a type/model was added. Each milestone requires implementation in the actual workflow, persistence where applicable, tests at the appropriate level, and documented browser/device verification where relevant. Distinguish source-implemented, CI-verified, browser-tested, device-accepted, and externally blocked.
+
+
+## Milestones 1–5 implementation follow-up — 23 Dec 2026
+
+The first five implementation milestones have now been implemented on the build branch.
+
+- The studio persists a legacy SceneChunk for current runtime compatibility and a validated AnimationDocument v2 companion. A guarded v2-to-v1 adapter restores supported one-cel documents; it deliberately refuses multi-cel data until the later exposure-sheet milestone can render it natively. This prevents an apparent "successful" open from silently flattening animation.
+- Document settings (width/height), project create/open/duplicate/rename/clear, local/cloud project open, and local v1/v2 duplicate/delete behaviour are wired.
+- Viewport mapping and anchored zoom are isolated as pure functions and covered by tests. Pan/pinch remain distinct from selection and rig manipulation.
+- Drawing geometry, smoothing, point-in-polygon fill and pressure width are pure shared operations. The studio exposes named Ink/Marker/Fine presets and vector closed-shape fill. Raster flood fill and partial-stroke erasing are intentionally not represented as completed.
+- Automated CI #360, #361 and #362 passed on their respective heads. The latest fill-colour validator/test additions postdate #362 and need a fresh CI run. Browser/device and stylus acceptance are still outstanding.
+- This staged compatibility design keeps the working legacy renderer intact while making the v2 document contract testable. It does not claim multi-cel timeline support; that belongs to milestone 10.
