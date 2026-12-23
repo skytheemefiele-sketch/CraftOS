@@ -204,7 +204,7 @@ export default function App() {
       ctx.globalAlpha = 1;
     }
 
-    if (showGrid) {
+    if (showGrid && !exporting && !cameraPreview) {
       ctx.strokeStyle = 'rgba(151, 169, 194, .075)';
       ctx.lineWidth = 1;
       for (let x = 0; x < w; x += 28) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
@@ -215,7 +215,7 @@ export default function App() {
     const scale = Math.min(w, h);
     const root = { x: rig.root.x * w, y: rig.root.y * h };
     const target = { x: rig.target.x * w, y: rig.target.y * h };
-    if (onionSkin) {
+    if (onionSkin&&!exporting&&!cameraPreview) {
       const ghostFrames = new Set<number>();
       for(let offset=1;offset<=onionRange;offset++){ghostFrames.add(Math.max(0,currentFrame-offset));ghostFrames.add(Math.min(72,currentFrame+offset));}
       for (const ghostFrame of ghostFrames) {
@@ -331,7 +331,7 @@ export default function App() {
       }
     };
     // Onion-skin artwork from adjacent exposures without mutating the active frame.
-    if(animationDocument&&onionSkin){
+    if(animationDocument&&onionSkin&&!exporting&&!cameraPreview){
       const seen=new Set<string>();
       for(let offset=1;offset<=onionRange;offset++){
         for(const ghostFrame of [currentFrame-offset,currentFrame+offset]){
@@ -415,17 +415,17 @@ export default function App() {
       }
       if(visible){ctx.globalAlpha=opacity;ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layerId,currentFrame));ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';}
     });
-    if(selectedNode){
+    if(selectedNode&&!exporting&&!cameraPreview){
       const stroke=strokes[selectedNode.strokeIndex];
       if(stroke){ctx.save();stroke.points.forEach((point,index)=>{if(point.handleIn||point.handleOut){ctx.strokeStyle='rgba(0,229,255,.8)';ctx.lineWidth=1;for(const handle of [point.handleIn,point.handleOut])if(handle){ctx.beginPath();ctx.moveTo(point.x*w,point.y*h);ctx.lineTo(handle.x*w,handle.y*h);ctx.stroke();ctx.beginPath();ctx.arc(handle.x*w,handle.y*h,4,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();}}ctx.beginPath();ctx.arc(point.x*w,point.y*h,index===selectedNode.pointIndex?6:3.5,0,Math.PI*2);ctx.fillStyle=index===selectedNode.pointIndex?'#ffb800':'#e8f5ff';ctx.fill();ctx.strokeStyle='#121923';ctx.lineWidth=1;ctx.stroke();});ctx.restore();}
     }
-    if(selectedStrokeIndices.length){
+    if(selectedStrokeIndices.length&&!exporting&&!cameraPreview){
       const selected=strokes.filter((_,index)=>selectedStrokeIndices.includes(index));
       const points=selected.flatMap(stroke=>stroke.points);
       if(points.length){const minX=Math.min(...points.map(point=>point.x))*w,minY=Math.min(...points.map(point=>point.y))*h,maxX=Math.max(...points.map(point=>point.x))*w,maxY=Math.max(...points.map(point=>point.y))*h;ctx.save();ctx.strokeStyle='#ffb800';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(minX-5,minY-5,Math.max(10,maxX-minX+10),Math.max(10,maxY-minY+10));ctx.setLineDash([]);ctx.restore();}
     }
-    if(activeStroke) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth,undefined,meshForLayerFrame(activeLayerId,currentFrame)); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } }
-    if(activeTool==='mesh'||activeTool==='weight'){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
+    if(activeStroke&&!exporting&&!cameraPreview) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth,undefined,meshForLayerFrame(activeLayerId,currentFrame)); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } }
+    if(!exporting&&!cameraPreview&&(activeTool==='mesh'||activeTool==='weight')){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
     // Simple full-body character blockout around the editable IK arm.
     const unit = scale;
@@ -474,7 +474,7 @@ export default function App() {
     drawSkinnedChain('right-thigh','right-shin','#7f91a8');
     ctx.strokeStyle='#7f91a8';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(root.x+unit*.12,root.y-unit*.13);ctx.lineTo(root.x+unit*.29,root.y+unit*.03);ctx.stroke();
     drawSkinnedChain('upper','fore',effectMode==='neon'?'#ff4fd8':'#00e5ff');
-    customBones.forEach(bone=>{
+    if(!exporting&&!cameraPreview)customBones.forEach(bone=>{
       const pose=resolveCustomPose(bone.id);if(!pose)return;
       ctx.strokeStyle=bone.id===selectedBoneId?'#ffb800':'#00e5ff';
       ctx.lineWidth=bone.id===selectedBoneId?6:4;ctx.lineCap='round';
@@ -482,7 +482,7 @@ export default function App() {
       for(const p of [pose.start,pose.end]){ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#f4f7fb';ctx.fill();}
       ctx.fillStyle='#dce6f1';ctx.font='10px ui-monospace, monospace';ctx.fillText(bone.name,pose.end.x+7,pose.end.y-7);
     });
-    if (activeTool === 'bone' && boneDraftStart && boneDraftEnd) {
+    if (!exporting&&!cameraPreview&&activeTool === 'bone' && boneDraftStart && boneDraftEnd) {
       ctx.strokeStyle='#ffb800'; ctx.setLineDash([5,4]); ctx.lineWidth=3;
       ctx.beginPath(); ctx.moveTo(boneDraftStart.x*w,boneDraftStart.y*h); ctx.lineTo(boneDraftEnd.x*w,boneDraftEnd.y*h); ctx.stroke(); ctx.setLineDash([]);
     }
@@ -490,11 +490,12 @@ export default function App() {
 
 
     ctx.restore();
-    for (const [point, radius, fill] of [[root, 8, '#f4f7fb'], [elbow, 7, '#00e5ff'], [end, 6, '#ffb800']] as const) {
+    if(!exporting&&!cameraPreview)for (const [point, radius, fill] of [[root, 8, '#f4f7fb'], [elbow, 7, '#00e5ff'], [end, 6, '#ffb800']] as const) {
       ctx.beginPath(); ctx.arc(point.x, point.y, radius, 0, Math.PI * 2); ctx.fillStyle = fill; ctx.fill();
       ctx.lineWidth = 2; ctx.strokeStyle = '#10141d'; ctx.stroke();
     }
 
+    if(!exporting&&!cameraPreview){
     ctx.beginPath(); ctx.arc(target.x, target.y, 13, 0, Math.PI * 2);
     ctx.strokeStyle = '#f4f7fb'; ctx.lineWidth = 2; ctx.stroke();
     ctx.beginPath(); ctx.moveTo(target.x - 19, target.y); ctx.lineTo(target.x + 19, target.y);
@@ -504,6 +505,7 @@ export default function App() {
     ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
     ctx.shadowBlur = 0;
+    }
     }
     // A blank document has no visible starter rig, but its artwork must still render.
     if (!showCharacter) {
@@ -521,7 +523,7 @@ export default function App() {
         drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor);
         ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
       });
-      if(activeStroke){
+      if(activeStroke&&!exporting&&!cameraPreview){
         const layer=layers.find(item=>item.id===activeLayerId);
         if(layer?.visible!==false){
           ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
@@ -1013,7 +1015,7 @@ export default function App() {
 
   useEffect(()=>{if(!gpuJobId)return;let active=true;const poll=()=>{void getGpuRenderJob(gpuJobId).then(job=>{if(active)setGpuJob(job);}).catch(error=>{if(active)setCloudError(error instanceof Error?error.message:'Could not refresh render job');});};poll();const timer=window.setInterval(()=>{if(!gpuJob||!['succeeded','failed','cancelled'].includes(gpuJob.status))poll();},5000);return()=>{active=false;window.clearInterval(timer);};},[gpuJobId,gpuJob?.status]);
 
-  const exportFrame = () => { const canvas=canvasRef.current; if(!canvas)return; canvas.toBlob(blob=>{if(!blob){setCloudError('Could not export this frame.');return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;const base=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase();link.download=base+'-frame-'+String(currentFrame).padStart(3,'0')+'.png';link.click();URL.revokeObjectURL(url);},'image/png'); };
+  const exportFrame = () => { const canvas=canvasRef.current; if(!canvas)return; canvas.toBlob(blob=>{setExporting(false);if(!blob){setCloudError('Could not export this frame.');return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;const base=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase();link.download=base+'-frame-'+String(currentFrame).padStart(3,'0')+'.png';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/png'); };
 
   const exportMp4 = async () => {
     const canvas=canvasRef.current;if(!canvas)return;
@@ -1040,7 +1042,7 @@ export default function App() {
           const context=audioContextRef.current??new AudioContext();audioContextRef.current=context;
           const response=await fetch(audioDataUrl);decodedAudio=await context.decodeAudioData(await response.arrayBuffer());
           const frames=Math.max(1,Math.floor(decodedAudio.sampleRate*totalFrames/exportFps)),looped=context.createBuffer(decodedAudio.numberOfChannels,frames,decodedAudio.sampleRate);
-          for(let channel=0;channel<decodedAudio.numberOfChannels;channel++){const source=decodedAudio.getChannelData(channel),destination=looped.getChannelData(channel);for(let index=0;index<frames;index++)destination[index]=source[index%source.length];}
+          for(let channel=0;channel<decodedAudio.numberOfChannels;channel++){const source=decodedAudio.getChannelData(channel),destination=looped.getChannelData(channel);for(let index=0;index<frames;index++){const sourceIndex=index-Math.round(audioOffsetFrames*decodedAudio.sampleRate/exportFps);destination[index]=sourceIndex>=0&&sourceIndex<source.length?source[sourceIndex]:0;}}
           audioSource=new AudioBufferSource({codec:audioCodec,quality:new Quality('high')});output.addAudioTrack(audioSource);
           decodedAudio=looped;
         }
@@ -1103,8 +1105,8 @@ export default function App() {
     });
     recorder.start(200);
     setPlaying(true);
-    if(audioRef.current && audioDataUrl){audioRef.current.currentTime=0;void audioRef.current.play().catch(()=>setCloudError('Audio playback was blocked; video will export without the soundtrack.'));}
-    window.setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, 3000);
+    if(audioRef.current && audioDataUrl){audioRef.current.currentTime=Math.max(0,-audioOffsetFrames/(animationDocument?.fps??24));void audioRef.current.play().catch(()=>setCloudError('Audio playback was blocked; video will export without the soundtrack.'));}
+    window.setTimeout(() => { if (recorder.state !== 'inactive') recorder.stop(); }, (animationDocument?.durationFrames??72)/(animationDocument?.fps??24)*1000);
     await finished;
   };
 
