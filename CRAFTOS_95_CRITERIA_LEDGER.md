@@ -565,7 +565,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P4-07 — P4 — Scene, camera, compositing, export and polish
 - Requirement: GIF/WebP export where supported.
 - Status: **PARTIAL**
-- Implementation evidence: Animated GIF export is wired to bounded frame capture and a looping GIF89a encoder. Animated WebP export and browser output acceptance remain outstanding.
+- Implementation evidence: Animated GIF and WebP export are wired to bounded frame capture, with GIF89a and WebP RIFF/ANMF encoders. Browser output acceptance remains outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-08 — P4 — Scene, camera, compositing, export and polish
@@ -667,3 +667,7 @@ No criterion is marked complete by this file's creation. Record each status tran
 - P4-07: bounded animated GIF export and GIF container tests; animated WebP not implemented.
 - Code commits 91202d5, 6146bf3, 6562792, c6b07e1, 0e84a98, 2b119b6, 9e28541. CI acceptance pending for latest head.
 - Recount: 95 open; 23 implemented/unverified, 72 partial, 0 not implemented, 0 verified. Partial is not complete.
+
+## Animated WebP implementation batch
+- Commits 8ec1142, 4666030 and 729caa5 add a WebP RIFF animation muxer, editor export action and container tests. CI #645 is queued; browser playback/alpha acceptance is still required.
+- Recount: 95 open; 23 implemented/unverified, 72 partial, 0 not implemented, 0 verified. P4-07 still requires browser acceptance and validation of both output formats.
