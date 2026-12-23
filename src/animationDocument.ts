@@ -658,15 +658,36 @@ export function createBoundArtworkMesh(layer:AnimationLayer,frame:number,meshId:
 /** Deform an artwork point using nearby mesh vertices and their normalized bone weights. */
 export function deformPointWithArtworkMesh(point:Vec2,mesh:ArtworkMesh,bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):Vec2 {
   if(!mesh.vertices.length)return {...point};
-  const candidates=mesh.vertices.map(vertex=>({vertex,distance:Math.hypot(vertex.position.x-point.x,vertex.position.y-point.y)})).sort((a,b)=>a.distance-b.distance).slice(0,3);
-  if(candidates[0]?.distance<1e-8)return deformVertex(candidates[0].vertex.position,candidates[0].vertex.influences,bones,poses);
-  let x=0,y=0,total=0;
-  for(const candidate of candidates){
-    const spatial=1/Math.max(1e-6,candidate.distance*candidate.distance);
-    const deformed=deformVertex(candidate.vertex.position,candidate.vertex.influences,bones,poses);
-    x+=deformed.x*spatial;y+=deformed.y*spatial;total+=spatial;
+  // Interpolate vertex displacement inside a triangle, not absolute vertex
+  // positions: the bind pose must leave every artwork point unchanged.
+  for(const [ia,ib,ic] of mesh.triangles){
+    const a=mesh.vertices[ia],b=mesh.vertices[ib],c=mesh.vertices[ic];
+    if(!a||!b||!c)continue;
+    const p=a.position,q=b.position,r=c.position;
+    const denominator=(q.y-r.y)*(p.x-r.x)+(r.x-q.x)*(p.y-r.y);
+    if(Math.abs(denominator)<1e-12)continue;
+    const u=((q.y-r.y)*(point.x-r.x)+(r.x-q.x)*(point.y-r.y))/denominator;
+    const v=((r.y-p.y)*(point.x-r.x)+(p.x-r.x)*(point.y-r.y))/denominator;
+    const w=1-u-v;
+    if(u< -1e-8||v< -1e-8||w< -1e-8)continue;
+    const result={...point};
+    for(const [vertex,weight] of [[a,u],[b,v],[c,w]] as const){
+      const posed=deformVertex(vertex.position,vertex.influences,bones,poses);
+      result.x+=(posed.x-vertex.position.x)*weight;
+      result.y+=(posed.y-vertex.position.y)*weight;
+    }
+    return result;
   }
-  return total?{x:x/total,y:y/total}:{...point};
+  // Outside the mesh, blend nearby displacements rather than snapping the
+  // artwork to mesh vertices. This also handles meshes without triangles.
+  const candidates=mesh.vertices.map(vertex=>({vertex,distance:Math.hypot(vertex.position.x-point.x,vertex.position.y-point.y)})).sort((a,b)=>a.distance-b.distance).slice(0,3);
+  let dx=0,dy=0,total=0;
+  for(const {vertex,distance} of candidates){
+    const weight=1/Math.max(1e-12,distance*distance);
+    const posed=deformVertex(vertex.position,vertex.influences,bones,poses);
+    dx+=(posed.x-vertex.position.x)*weight;dy+=(posed.y-vertex.position.y)*weight;total+=weight;
+  }
+  return total?{x:point.x+dx/total,y:point.y+dy/total}:{...point};
 }
 function deformVertex(position:Vec2,influences:VertexInfluence[],bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):Vec2 {
   let x=0,y=0,total=0;
