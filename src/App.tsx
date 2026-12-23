@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock } from 'lucide-react';
+import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { deleteScene, listScenes, loadScene, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -8,6 +8,26 @@ import { archiveCloudProject, createCloudProject, createGpuRenderJob, getCloudPr
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
+}
+
+function shapePoints(tool: 'line' | 'rectangle' | 'ellipse', start: Vec2, end: Vec2): Vec2[] {
+  if (tool === 'line') return [start, end];
+  const left = Math.min(start.x, end.x), right = Math.max(start.x, end.x);
+  const top = Math.min(start.y, end.y), bottom = Math.max(start.y, end.y);
+  if (tool === 'rectangle') return [{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom},{x:left,y:top}];
+  const cx = (left + right) / 2, cy = (top + bottom) / 2;
+  const rx = Math.max((right-left)/2, 0.001), ry = Math.max((bottom-top)/2, 0.001);
+  return Array.from({length:49}, (_,index) => { const angle=index/48*Math.PI*2; return {x:cx+Math.cos(angle)*rx,y:cy+Math.sin(angle)*ry}; });
+}
+
+function smoothStroke(points: Vec2[], amount: number): Vec2[] {
+  if (amount <= 0 || points.length < 3) return points;
+  const radius = Math.max(1, Math.round(amount / 25));
+  return points.map((point,index) => {
+    if (index===0 || index===points.length-1) return point;
+    const slice=points.slice(Math.max(0,index-radius),Math.min(points.length,index+radius+1));
+    return {x:slice.reduce((sum,p)=>sum+p.x,0)/slice.length,y:slice.reduce((sum,p)=>sum+p.y,0)/slice.length};
+  });
 }
 
 function isCustomDescendant(bones: CraftRig['bones'], candidateId: string, ancestorId: string): boolean {
@@ -28,7 +48,7 @@ export default function App() {
   const [sceneName, setSceneName] = useState('Untitled scene');
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw' | 'eraser' | 'mesh' | 'bone'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'eraser' | 'mesh' | 'bone'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
   const [onionRange, setOnionRange] = useState(1);
@@ -48,7 +68,9 @@ export default function App() {
   const [strokeRedo,setStrokeRedo] = useState<{points:Vec2[];color:string;width:number}[][]>([]);
   const [drawColor,setDrawColor] = useState('#ff5ca8');
   const [drawWidth,setDrawWidth] = useState(3);
+  const [drawSmoothing,setDrawSmoothing] = useState(25);
   const [activeStroke, setActiveStroke] = useState<Vec2[] | null>(null);
+  const drawingStartRef = useRef<Vec2 | null>(null);
   const [boneDraftStart, setBoneDraftStart] = useState<Vec2 | null>(null);
   const [boneDraftEnd, setBoneDraftEnd] = useState<Vec2 | null>(null);
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
@@ -135,8 +157,11 @@ export default function App() {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#10141d';
     ctx.fillRect(0, 0, w, h);
-    // Workspace pan changes the view only; document coordinates remain stable.
-    ctx.translate(viewportPan.x, viewportPan.y);
+    // Pan and zoom are viewport-only transforms; document coordinates remain stable.
+    const viewScale=zoom/100;
+    ctx.translate(viewportPan.x+w/2*(1-viewScale),viewportPan.y+h/2*(1-viewScale));
+    ctx.scale(viewScale,viewScale);
+    ctx.translate(-w/2,-h/2);
 
     if (backgroundImage && imageRef.current?.complete) {
       ctx.globalAlpha = 0.42;
@@ -159,7 +184,7 @@ export default function App() {
     }
 
     if (showCharacter) {
-    const scale = Math.min(w, h) * (zoom / 100);
+    const scale = Math.min(w, h);
     const root = { x: rig.root.x * w, y: rig.root.y * h };
     const target = { x: rig.target.x * w, y: rig.target.y * h };
     if (onionSkin) {
@@ -416,7 +441,7 @@ export default function App() {
         setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]);
       } else {
         const presetParam=new URLSearchParams(location.search).get('preset');
-        const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:presetParam==='blank'?'blank':'hero';
+        const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:(presetParam==='blank'||sceneId.startsWith('scene-'))?'blank':'hero';
         const presetRig=createRigPreset(preset==='blank'?'hero':preset);
         setShowCharacter(preset!=='blank');
         setActiveTool(preset==='blank'?'draw':'select');
@@ -447,7 +472,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter]);
 
-  const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left-viewportPan.x)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top-viewportPan.y)/rect.height,0.01,0.99)}; };
+  const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); const scale=zoom/100; const offsetX=rect.width/2*(1-scale),offsetY=rect.height/2*(1-scale); return {x:clamp((event.clientX-rect.left-viewportPan.x-offsetX)/(rect.width*scale),0.01,0.99),y:clamp((event.clientY-rect.top-viewportPan.y-offsetY)/(rect.height*scale),0.01,0.99)}; };
 
   const eraseAt = (point:Vec2) => {
     const canvas=canvasRef.current;if(!canvas)return;
@@ -465,7 +490,8 @@ export default function App() {
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
-    if(activeTool==='draw'){const point=canvasPoint(event);if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
+    if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
     // but empty-space clicks must never fall through to moving the preset IK rig.
     if (activeTool === 'select') return;
@@ -492,7 +518,8 @@ export default function App() {
       meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);return;
     }
     if(activeTool==='eraser'){if(point)eraseAt(point);return;}
-    if(activeTool==='draw'){if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point)setActiveStroke([point]);return;}
+    if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){if(layers.find(layer=>layer.id===activeLayerId)?.locked||!point)return;drawingStartRef.current=point;setActiveStroke(shapePoints(activeTool,point,point));return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point)setActiveStroke([point]);return;}
     if(activeTool==='select'&&point){
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);
@@ -577,7 +604,7 @@ export default function App() {
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
   const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
   const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await deleteScene(id); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
-  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled scene'); setLocalPanel(false); };
+  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled animation'); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined); setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]); setViewportPan({x:0,y:0}); setZoom(100); };
 
   const refreshCloudProjects = async () => { setCloudBusy(true); setCloudError(''); try { setCloudProjects(await listCloudProjects()); } catch (error) { setCloudError(error instanceof Error ? error.message : 'Could not load cloud projects'); } finally { setCloudBusy(false); } };
   const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); setSceneName(project.name); setShowCharacter(scene.showCharacter ?? true); setRig(normalizeRig(scene.rig)); setCustomRigBinding(scene.customRigBinding ?? false); setStrokes(scene.drawings ?? []); const restoredLayers=scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id); setStrokeUndo([]); setStrokeRedo([]); setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setGlowEnabled(scene.glowEnabled ?? false); setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')); setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()); setOnionRange(scene.onionRange ?? 1); setOnionOpacity(scene.onionOpacity ?? 0.32); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
@@ -721,7 +748,12 @@ export default function App() {
         <aside className="left-rail">
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
           <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><Move size={19}/><small>View</small></button>
-          <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Freehand drawing tool"><Pencil size={19}/><small>Draw</small></button>
+          <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Brush tool"><Pencil size={19}/><small>Brush</small></button>
+          <button className={activeTool === 'pencil' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('pencil');setPlaying(false);}} aria-label="Pencil tool"><Minus size={19}/><small>Pencil</small></button>
+          <button className={activeTool === 'sketch' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('sketch');setPlaying(false);}} aria-label="Sketch tool"><Activity size={19}/><small>Sketch</small></button>
+          <button className={activeTool === 'line' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('line');setPlaying(false);}} aria-label="Line tool"><Minus size={19}/><small>Line</small></button>
+          <button className={activeTool === 'rectangle' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('rectangle');setPlaying(false);}} aria-label="Rectangle tool"><Square size={19}/><small>Rect</small></button>
+          <button className={activeTool === 'ellipse' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('ellipse');setPlaying(false);}} aria-label="Ellipse tool"><Circle size={19}/><small>Ellipse</small></button>
           <button className={activeTool === 'eraser' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('eraser');setPlaying(false);}} aria-label="Stroke eraser tool"><Eraser size={19}/><small>Eraser</small></button>
           <button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
           <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
@@ -749,7 +781,8 @@ export default function App() {
               {gpuJob?.output_url&&<a className="small-action" href={gpuJob.output_url} target="_blank" rel="noreferrer">Open rendered video</a>}
               <button className="small-action" onClick={exportVideo} disabled={exporting}>{exporting?'Recording…':'Export video'}</button>
               <label className="draw-setting">Ink <input type="color" value={drawColor} onChange={event=>setDrawColor(event.target.value)}/></label>
-              <label className="draw-setting">Size <input type="range" min="1" max="12" value={drawWidth} onChange={event=>setDrawWidth(Number(event.target.value))}/></label>
+              <label className="draw-setting">Size <input type="range" min="1" max="24" value={drawWidth} onChange={event=>setDrawWidth(Number(event.target.value))}/></label>
+              <label className="draw-setting">Smooth <input type="range" min="0" max="100" step="5" value={drawSmoothing} onChange={event=>setDrawSmoothing(Number(event.target.value))}/></label>
               <button className="small-action" onClick={exportFrame}><Download size={14}/> PNG</button>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
               <button className="small-action" onClick={exportJson}>Scene JSON</button>
@@ -781,14 +814,16 @@ export default function App() {
                   setBoneDraftStart(null);setBoneDraftEnd(null);return;
                 }
                 const completed=activeStroke;
-                if(completed&&completed.length>1){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:completed,color:drawColor,width:drawWidth,layerId:activeLayerId}]);}
+                if(completed&&completed.length>1){const points=(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?smoothStroke(completed,drawSmoothing):completed;const width=activeTool==='pencil'?Math.max(1,drawWidth*0.65):activeTool==='sketch'?Math.max(1,drawWidth*0.8):drawWidth;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points,color:drawColor,width,layerId:activeLayerId}]);}
+                drawingStartRef.current=null;
                 setActiveStroke(null);
               }}
-              onPointerCancel={()=>{dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;setActiveStroke(null);}}
+              onPointerCancel={()=>{dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
+              onWheel={event=>{event.preventDefault();setZoom(value=>clamp(value*Math.exp(-event.deltaY*0.001),25,400));}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
-            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':activeTool==='eraser'?'ERASER':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':activeTool==='draw'?'Draw directly on the canvas':activeTool==='eraser'?'Drag across a stroke to erase the touched vector stroke':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · empty space does not move the rig':'Drag root pivot to move character · target to pose arm'}</div>
-            <div className="zoom-control"><button onClick={()=>setZoom(v=>clamp(v-10,70,130))}>−</button><span>{zoom}%</span><button onClick={()=>setZoom(v=>clamp(v+10,70,130))}>+</button></div>
+            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'BRUSH':activeTool==='pencil'?'PENCIL':activeTool==='sketch'?'SKETCH':activeTool==='line'?'LINE':activeTool==='rectangle'?'RECTANGLE':activeTool==='ellipse'?'ELLIPSE':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':activeTool==='eraser'?'ERASER':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?'Draw directly on the canvas':(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse')?'Drag to define the shape':activeTool==='eraser'?'Drag across a stroke to erase the touched vector stroke':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · empty space does not move the rig':'Drag root pivot to move character · target to pose arm'}</div>
+            <div className="zoom-control"><button onClick={()=>setZoom(v=>clamp(v-10,25,400))}>−</button><span>{zoom}%</span><button onClick={()=>setZoom(v=>clamp(v+10,25,400))}>+</button></div>
           </div>
 
           <div className="timeline">
