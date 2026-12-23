@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Move, Pencil, Play, RotateCcw, Save, Sparkles } from 'lucide-react';
+import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { deleteScene, listScenes, loadScene, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -453,7 +453,7 @@ export default function App() {
     const canvas=canvasRef.current;if(!canvas)return;
     const w=canvas.clientWidth,h=canvas.clientHeight,radius=Math.max(8,drawWidth*2.5);
     const distanceToSegment=(p:Vec2,a:Vec2,b:Vec2)=>{const dx=(b.x-a.x)*w,dy=(b.y-a.y)*h,px=(p.x-a.x)*w,py=(p.y-a.y)*h,t=clamp((px*dx+py*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(px-t*dx,py-t*dy);};
-    const next=strokes.filter(stroke=>{const limit=radius+stroke.width/2;if(stroke.points.length===1)return Math.hypot((point.x-stroke.points[0].x)*w,(point.y-stroke.points[0].y)*h)>limit;for(let i=1;i<stroke.points.length;i++)if(distanceToSegment(point,stroke.points[i-1],stroke.points[i])<=limit)return false;return true;});
+    const next=strokes.filter(stroke=>{const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));if(layer?.locked)return true;const limit=radius+stroke.width/2;if(stroke.points.length===1)return Math.hypot((point.x-stroke.points[0].x)*w,(point.y-stroke.points[0].y)*h)>limit;for(let i=1;i<stroke.points.length;i++)if(distanceToSegment(point,stroke.points[i-1],stroke.points[i])<=limit)return false;return true;});
     if(next.length!==strokes.length){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(next);}
   };
 
@@ -465,7 +465,7 @@ export default function App() {
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
-    if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
+    if(activeTool==='draw'){const point=canvasPoint(event);if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
     // but empty-space clicks must never fall through to moving the preset IK rig.
     if (activeTool === 'select') return;
@@ -492,7 +492,7 @@ export default function App() {
       meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);return;
     }
     if(activeTool==='eraser'){if(point)eraseAt(point);return;}
-    if(activeTool==='draw'){if(point)setActiveStroke([point]);return;}
+    if(activeTool==='draw'){if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point)setActiveStroke([point]);return;}
     if(activeTool==='select'&&point){
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);
@@ -541,7 +541,7 @@ export default function App() {
     } catch { setSaved('error'); }
   };
 
-  const addLayer = () => { const id='layer-'+crypto.randomUUID(); setLayers(items=>[...items,{id,name:'Layer '+(items.length+1),visible:true,opacity:1,blendMode:'normal'}]); setActiveLayerId(id); };
+  const addLayer = () => { const id='layer-'+crypto.randomUUID(); setLayers(items=>[...items,{id,name:'Layer '+(items.length+1),visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId(id); };
   const updateLayer = (id:string, patch:Partial<SceneLayer>) => setLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer));
   const removeLayer = (id:string) => { if(layers.length<2)return; const fallback=layers.find(layer=>layer.id!==id)!; setLayers(items=>items.filter(layer=>layer.id!==id)); setStrokes(items=>items.filter(stroke=>stroke.layerId!==id)); if(activeLayerId===id)setActiveLayerId(fallback.id); };
   const setSwapOption = (group:string, option:string) => { setLayers(items=>items.map(layer=>layer.swapGroup===group?{...layer,visible:layer.swapOption===option}:layer)); };
@@ -806,7 +806,7 @@ export default function App() {
           {selectedCustomBone&&<div className="inspector-section custom-bone-editor"><div className="section-title">SELECTED BONE <span>EDIT</span></div><label className="pivot-control">Name <input aria-label="Custom bone name" value={selectedCustomBone.name} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,name:event.target.value}:bone)}))}/></label><label className="pivot-control">Rotation · {Math.round(selectedCustomBone.angle*180/Math.PI)}° <input className="bone-slider" aria-label="Custom bone rotation" type="range" min="-3.14159" max="3.14159" step="0.02" value={selectedCustomBone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,angle:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Length <input className="bone-slider" aria-label="Custom bone length" type="range" min="0.02" max="0.8" step="0.005" value={selectedCustomBone.length} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,length:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Parent <select aria-label="Custom bone parent" value={selectedCustomBone.parentId??''} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,parentId:event.target.value||null}:bone)}))}><option value="">Root bone</option>{rig.bones.filter(bone=>bone.start&&bone.end&&bone.id!==selectedCustomBone.id&&!isCustomDescendant(rig.bones,bone.id,selectedCustomBone.id)).map(bone=><option key={bone.id} value={bone.id}>{bone.name}</option>)}</select></label></div>}
           <div className="inspector-section layer-stack"><div className="section-title">LAYER STACK <button className="small-action" onClick={addLayer}>＋ Add</button></div>
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
-              <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
+              <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" aria-label={layer.locked?'Unlock layer':'Lock layer'} title={layer.locked?'Unlock layer':'Lock layer'} onClick={()=>updateLayer(layer.id,{locked:!layer.locked})}>{layer.locked?<Lock size={13}/>:<Unlock size={13}/>}</button><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
               <div className="layer-edit"><input aria-label="Layer name" value={layer.name} onChange={event=>updateLayer(layer.id,{name:event.target.value})}/><label>Opacity <input aria-label={layer.name+' opacity'} type="range" min="0" max="1" step="0.05" value={layer.opacity} onChange={event=>updateLayer(layer.id,{opacity:Number(event.target.value)})}/></label><label>Blend <select aria-label={layer.name+' blend mode'} value={layer.blendMode??'normal'} onChange={event=>updateLayer(layer.id,{blendMode:event.target.value as NonNullable<SceneLayer['blendMode']>})}><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="add">Add</option><option value="overlay">Overlay</option></select></label></div>
               <div className="layer-edit swap-edit"><input aria-label={layer.name+' swap group'} placeholder="Swap group (optional)" value={layer.swapGroup??''} onChange={event=>updateLayer(layer.id,{swapGroup:event.target.value||undefined})}/><input aria-label={layer.name+' swap option'} placeholder="Option name" value={layer.swapOption??''} onChange={event=>updateLayer(layer.id,{swapOption:event.target.value||undefined})}/></div>
             </div>)}
