@@ -118,6 +118,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Status: **PARTIAL**
 - Implementation evidence: Help panel lists keyboard shortcuts and canvas hints identify several tools. Complete tooltip and cursor-intent coverage not established.
 - Additional implementation evidence: Viewport now displays the active tool name; complete shortcut and cursor coverage remains unverified.
+- Additional implementation evidence: Active-tool labels, tool-specific cursor intent and mesh/weight/lasso hints are now present; full shortcut and device acceptance remains pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-17 — P0 — Fix the product's basic workspace model before adding more features
@@ -175,12 +176,14 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: When Mesh is active: mesh resolution, add/subdivide, vertex/edge/face mode, selected vertex weights, brush radius/strength and weight operations.
 - Status: **PARTIAL**
 - Implementation evidence: Mesh and weight tools expose bind, refine, bone selection and add/subtract weight controls. Full vertex/edge/face modes and brush radius not established.
+- Additional implementation evidence: Weight Paint now has an adjustable screen-space brush radius and applies distance falloff to all vertices in range; vertex/edge/face selection modes and acceptance remain open.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-26 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Timeline is active: selected layer/cel/key properties, exposure duration, interpolation and frame operations.
 - Status: **PARTIAL**
 - Implementation evidence: Inspector heading and blank-document properties are implemented, but this criterion specifically requires selected layer/cel/key properties, exposure duration, interpolation and frame operations. Timeline-specific acceptance is not established by the inspector heading change.
+- Additional implementation evidence: Frame inspector now displays the current cel identifier alongside exposure, hold, key interpolation and frame actions; browser execution remains pending.
 - Regression/acceptance evidence: code committed; CI and browser acceptance pending.
 
 ### P0-27 — P0 — Fix the product's basic workspace model before adding more features
@@ -188,6 +191,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Status: **PARTIAL**
 - Implementation evidence: Empty-rig documents show document properties and an optional Add a rig action; no-selection behavior in documents containing rigs still needs work.
 - Additional implementation evidence: Empty object/rig selection now offers document properties and a document settings link; browser acceptance added, execution pending.
+- Additional implementation evidence: Unified duplicate empty-selection panels into one contextual document-properties fallback, including Pose; browser acceptance expanded.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-28 — P0 — Fix the product's basic workspace model before adding more features
