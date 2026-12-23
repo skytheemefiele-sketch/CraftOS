@@ -416,6 +416,13 @@ try {
   await drag(.25,.25,.75,.75);
   await page.getByText('1 SELECTED',{exact:true}).waitFor();
   await page.getByLabel('Selection left',{exact:true}).waitFor();
+  await page.getByLabel('Selection left',{exact:true}).fill('0.3');
+  await page.getByLabel('Selection left',{exact:true}).press('Tab');
+  assert.ok(Math.abs(Number(await page.getByLabel('Selection left',{exact:true}).inputValue())-.3)<.005);
+  await page.getByLabel('Snap movement to 5% grid').check();
+  await drag(.35,.35,.43,.35);
+  const snapped=Number(await page.getByLabel('Selection left',{exact:true}).inputValue());
+  assert.ok(Math.abs(snapped*20-Math.round(snapped*20))<.1,'selection movement snaps to grid');
   await page.getByRole('button',{name:'Skew',exact:true}).click();
   await page.getByRole('button',{name:'↶ 15°',exact:true}).click();
   await page.getByRole('button',{name:'Fill closed shape tool',exact:true}).click();
