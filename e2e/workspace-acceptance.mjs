@@ -214,5 +214,17 @@ try {
   assert.equal(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.15');
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
   assert.equal(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.65');
+  // Portable preset round trip through the real download and file input.
+  const downloadPromise=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Export brush preset',exact:true}).click();
+  const presetDownload=await downloadPromise;
+  const presetPath=await presetDownload.path();
+  assert.ok(presetPath);
+  await page.getByRole('button',{name:'Reset brush',exact:true}).click();
+  await page.locator('input[type="file"][accept=".json,application/json"]').setInputFiles(presetPath);
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Brush spacing"]')?.value==='0.65');
+  assert.equal(await page.getByLabel('Brush tip',{exact:true}).inputValue(),'square');
+  assert.equal(await page.getByLabel('Live stabilization lag',{exact:true}).inputValue(),'0.45');
+  console.log('P1-11: exported and reimported brush preset');
   console.log('P0-28/P1-03/P1-11/P1-12/P1-13: independent settings, preset restore, lag and sizing');
 } finally { await browser.close(); }
