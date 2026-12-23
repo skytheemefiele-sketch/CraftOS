@@ -165,6 +165,7 @@ export default function App() {
   const [showCharacter, setShowCharacter] = useState(false);
   const [viewportPan, setViewportPan] = useState<Vec2>({x:0,y:0});
   const [currentFrame, setCurrentFrame] = useState(0);
+  const [timelineZoom,setTimelineZoom]=useState(1);
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [transparentPng,setTransparentPng]=useState(false);
@@ -1887,6 +1888,9 @@ export default function App() {
               <div className="timeline-actions">
                 <button className="play-button" onClick={togglePlayback} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button>
                 <span>F{String(currentFrame).padStart(3,"0")}</span>
+                <button className="small-action" aria-label="Previous frame" onClick={()=>seekFrame(Math.max(0,currentFrame-1))}>−1f</button>
+                <button className="small-action" aria-label="Next frame" onClick={()=>seekFrame(Math.min((animationDocument?.durationFrames??72)-1,currentFrame+1))}>+1f</button>
+                <label className="mini-range-label">Timeline zoom <select aria-label="Timeline zoom" value={timelineZoom} onChange={e=>setTimelineZoom(Number(e.target.value))}><option value={1}>100%</option><option value={2}>200%</option><option value={4}>400%</option></select></label>
                 <button className="small-action" onClick={()=>rippleTimeline(true)} disabled={!animationDocument}>Insert frame (all tracks)</button><button className="small-action" onClick={()=>rippleTimeline(false)} disabled={!animationDocument||animationDocument.durationFrames<=1}>Delete frame (all tracks)</button>
                 <button className="small-action" onClick={createTimelineCel} disabled={!animationDocument}>+ Blank cel</button>
                 <button className="small-action" onClick={duplicateTimelineCel} disabled={!animationDocument||!animationDocument.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Duplicate cel</button>
@@ -1895,11 +1899,11 @@ export default function App() {
                 <button className="small-action" onClick={addKeyframe}>+ Pose key</button><button className="small-action" disabled={!keyframes.some(key=>key.frame===currentFrame)} onClick={copyPoseKey}>Copy key</button><button className="small-action" disabled={!poseClipboard} onClick={pastePoseKey}>Paste key here</button><button className="small-action" onClick={deleteKeyframe} disabled={!keyframes.some(key=>key.frame===currentFrame)||keyframes.length<=1}>Delete key</button>
               </div>
             </div>
-            <div className="ruler">{Array.from({length:Math.ceil((animationDocument?.durationFrames??72)/12)},(_,index)=>index*12).map(frame=><button key={frame} onClick={()=>seekFrame(frame)}>{frame}</button>)}</div>
+            <div className="timeline-scroll" aria-label="Timeline tracks"><div style={{width:(timelineZoom*100)+"%"}}><div className="ruler">{Array.from({length:Math.ceil((animationDocument?.durationFrames??72)/12)},(_,index)=>index*12).map(frame=><button key={frame} onClick={()=>seekFrame(frame)}>{frame}</button>)}</div>
             <div className="track"><span className="track-name">Rig · Pose</span><div className="track-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(timelineFrameAt(event.clientX,rect.left,rect.width,animationDocument?.durationFrames??72));}}>{keyframes.map(key=><i key={key.frame} title={"Pose key "+key.frame} style={{position:"absolute",left:(key.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/></div></div>
             <div className="track"><span className="track-name">Camera</span><div className="track-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(timelineFrameAt(event.clientX,rect.left,rect.width,animationDocument?.durationFrames??72));}}>{cameraKeys.map(key=><i key={key.frame} title={'Camera '+key.frame} style={{position:'absolute',left:key.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100+'%'}}/>)}</div></div>
             {animationDocument?.layers.filter(layer=>layer.type!=='group').map(layer=><div className="track" key={layer.id}><button className="track-name exposure-layer-name" onClick={()=>{setActiveLayerId(layer.id);setPropertyTab('Frame');}}>{layer.name}</button><div className="track-lane exposure-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();setActiveLayerId(layer.id);setPropertyTab('Frame');seekFrame(timelineFrameAt(event.clientX,rect.left,rect.width,animationDocument.durationFrames));}}>{layer.exposures.map(exposure=><button key={exposure.id} className={'exposure-block '+(exposureAtFrame(layer,currentFrame)?.id===exposure.id?'active':'')} title={`Frame ${exposure.frame} · hold ${exposure.hold}`} style={{left:(exposure.frame/Math.max(1,animationDocument.durationFrames-1)*100)+'%',width:(Math.max(1,exposure.hold)/Math.max(1,animationDocument.durationFrames)*100)+'%'}} onClick={event=>{event.stopPropagation();setActiveLayerId(layer.id);setPropertyTab('Frame');seekFrame(exposure.frame);}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,animationDocument.durationFrames-1)*100)+'%'}}/></div></div>)}
-            <div className="audio-track" aria-label="Pose curve editor">
+            </div></div><div className="audio-track" aria-label="Pose curve editor">
               <div className="selection-actions"><strong>Pose curve</strong>
                 <select aria-label="Curve channel" value={graphChannel} onChange={event=>setGraphChannel(event.target.value)}>
                   <option value="root-x">Root X</option><option value="root-y">Root Y</option><option value="target-x">IK target X</option><option value="target-y">IK target Y</option>
