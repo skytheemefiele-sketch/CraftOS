@@ -46,3 +46,10 @@ Commit 66e0c446c5d6828d26f54579dbec0cfde1079bc5 preserves the final frame at non
 - Bounded ripple duration, replaced the last removed pose key with a valid baseline, and included the tail of decoded audio in waveform bins. Export seeking uses the supplied snapshot duration.
 - Added a narrow-screen inspector toggle and close control so rig, layer, mesh, library and project controls are not hidden on mobile. Escape closes the inspector.
 - Latest implementation head `55c978ce0fae4d17bacee15591d87bda3ffae25d`: no matching CI run returned at time of writing. Browser/device checks have not been performed. M6–15 remain partial; M16 remains gated. No merge or deployment.
+
+
+## CI verification refresh — 23 December 2026
+- GitHub Actions run [#511](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51317991890) completed successfully on branch head `c88444d5ebfe91d55129adf9e7f550ed764d0b9f`.
+- The single `verify` job passed dependency installation, `node --check server/index.js`, `npm test`, `npm run typecheck`, and `npm run build`.
+- This supersedes the earlier note that CI for the timeline/mobile continuation was pending. It verifies the automated pipeline at this exact commit, not integrated browser/device workflows or the complete M6–M15 acceptance criteria.
+- M6–M15 remain open pending requirement-level integrated verification and gap closure. M16 remains gated; do not start its 30-minute wait until implementation milestones are actually complete. No browser/device acceptance, merge or production deployment is claimed.
