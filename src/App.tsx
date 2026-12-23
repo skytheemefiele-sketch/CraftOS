@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, Camera, Music2, CircleHelp, Download, FolderOpen, Grid3X3, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
+import { Activity, Camera, Music2, CircleHelp, Download, FolderOpen, Grid3X3, Hand, Move, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { deleteScene, listScenes, loadScene, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -680,7 +680,7 @@ export default function App() {
       <section className="workspace">
         <aside className="left-rail">
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
-          <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><ZoomIn size={19}/><small>View</small></button>
+          <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><Move size={19}/><small>View</small></button>
           <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Freehand drawing tool"><Pencil size={19}/><small>Draw</small></button>
           <button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
           <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
@@ -743,10 +743,10 @@ export default function App() {
                 if(completed&&completed.length>1){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:completed,color:drawColor,width:drawWidth,layerId:activeLayerId}]);}
                 setActiveStroke(null);
               }}
-              onPointerCancel={()=>{dragRef.current=false;meshDragRef.current=null;customBoneDragRef.current=null;setActiveStroke(null);}}
+              onPointerCancel={()=>{dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;setActiveStroke(null);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
-            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · root moves character · target poses arm':'Drag root pivot to move character · target to pose arm'}</div>
+            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':activeTool==='draw'?'Draw directly on the canvas':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · empty space does not move the rig':'Drag root pivot to move character · target to pose arm'}</div>
             <div className="zoom-control"><button onClick={()=>setZoom(v=>clamp(v-10,70,130))}>−</button><span>{zoom}%</span><button onClick={()=>setZoom(v=>clamp(v+10,70,130))}>+</button></div>
           </div>
 
