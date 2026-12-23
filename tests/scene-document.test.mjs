@@ -581,3 +581,80 @@ test('bone shaft hit testing measures the full segment, including interior point
   assert.equal(advancedDrawing.distanceToSegment({x:1.2,y:0},start,end),.2);
   assert.equal(advancedDrawing.distanceToSegment({x:0,y:.3},{x:0,y:0},{x:0,y:0}),.3);
 });
+
+
+test('drawing geometry helpers report bounds and length-weighted centroid',()=>{
+  const points=[{x:0,y:0},{x:2,y:0},{x:2,y:2}];
+  assert.deepEqual(advancedDrawing.strokeBounds(points),{left:0,top:0,right:2,bottom:2,width:2,height:2});
+  const center=advancedDrawing.strokeCentroid(points);
+  assert.ok(Math.abs(center.x-1.5)<1e-9&&Math.abs(center.y-.5)<1e-9);
+  assert.equal(advancedDrawing.strokeBounds([]),null);
+  assert.equal(advancedDrawing.strokeCentroid([]),null);
+});
+
+test('pressure normalization clamps invalid and out-of-range pen values',()=>{
+  assert.equal(advancedDrawing.normalizePressure(-2),0);
+  assert.equal(advancedDrawing.normalizePressure(2),1);
+  assert.equal(advancedDrawing.normalizePressure(Number.NaN),.5);
+  assert.equal(advancedDrawing.normalizePressure(undefined,.25),.25);
+});
+
+test('stroke reversal clones points and preserves pressure metadata',()=>{
+  const points=[{x:0,y:0,pressure:.2},{x:1,y:1,pressure:.8}];
+  const reversed=advancedDrawing.reverseStroke(points);
+  assert.deepEqual(reversed,[points[1],points[0]]);
+  assert.notEqual(reversed[0],points[1]);
+  assert.deepEqual(points[0],{x:0,y:0,pressure:.2});
+});
+
+test('stroke mirroring reflects coordinates and bezier handles',()=>{
+  const mirrored=advancedDrawing.mirrorStroke([{x:.2,y:.3,handleIn:{x:.1,y:.4},handleOut:{x:.4,y:.2}}],'x',.5);
+  assert.deepEqual(mirrored[0],{x:.8,y:.3,handleIn:{x:.9,y:.4},handleOut:{x:.6,y:.2}});
+});
+
+test('closing a stroke is idempotent and does not mutate source points',()=>{
+  const points=[{x:0,y:0},{x:1,y:0},{x:1,y:1}];
+  const closed=advancedDrawing.closeStroke(points);
+  assert.equal(closed.length,4);
+  assert.deepEqual(closed[3],points[0]);
+  assert.equal(advancedDrawing.closeStroke(closed).length,4);
+  assert.equal(points.length,3);
+});
+
+test('resampling uses arc length spacing and preserves final endpoint',()=>{
+  const sampled=advancedDrawing.resampleStroke([{x:0,y:0,pressure:0},{x:1,y:0,pressure:1}],.25);
+  assert.equal(sampled.length,5);
+  assert.equal(sampled[2].x,.5);
+  assert.equal(sampled[2].pressure,.5);
+  assert.equal(sampled[4].x,1);
+  assert.throws(()=>advancedDrawing.resampleStroke([{x:0,y:0},{x:1,y:0}],0),/Spacing/);
+});
+
+test('stroke simplification removes near-collinear intermediate points',()=>{
+  const simplified=advancedDrawing.simplifyStroke([{x:0,y:0},{x:.5,y:.001},{x:1,y:0}],.01);
+  assert.deepEqual(simplified,[{x:0,y:0},{x:1,y:0}]);
+  assert.throws(()=>advancedDrawing.simplifyStroke([], -1),/Tolerance/);
+});
+
+test('eraser splits a stroke into independent retained runs',()=>{
+  const points=[{x:0,y:0},{x:.2,y:0},{x:.5,y:0},{x:.8,y:0},{x:1,y:0}];
+  const runs=advancedDrawing.eraseStrokeAtPoint(points,{x:.5,y:0},.1);
+  assert.deepEqual(runs,[[points[0],points[1]],[points[3],points[4]]]);
+  assert.equal(advancedDrawing.eraseStrokeAtPoint(points,{x:.5,y:0},2).length,0);
+});
+
+test('stroke sampling interpolates by arc distance and returns null for invalid input',()=>{
+  const points=[{x:0,y:0,pressure:0},{x:1,y:0,pressure:1},{x:1,y:1,pressure:0}];
+  const sample=advancedDrawing.sampleStrokeAtDistance(points,1.5);
+  assert.deepEqual(sample,{x:1,y:.5,pressure:.5});
+  assert.equal(advancedDrawing.sampleStrokeAtDistance([],1),null);
+  assert.equal(advancedDrawing.sampleStrokeAtDistance(points,Number.NaN),null);
+});
+
+test('stroke eraser and simplifier leave caller-owned point objects untouched',()=>{
+  const points=[{x:0,y:0,pressure:.3},{x:.5,y:.01,pressure:.5},{x:1,y:0,pressure:.7}];
+  const snapshot=structuredClone(points);
+  advancedDrawing.eraseStrokeAtPoint(points,{x:.5,y:0},.1);
+  advancedDrawing.simplifyStroke(points,.02);
+  assert.deepEqual(points,snapshot);
+});
