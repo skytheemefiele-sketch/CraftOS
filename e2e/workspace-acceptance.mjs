@@ -561,4 +561,33 @@ try {
   const redone=await backupWeld();assert.equal(redone.length,1);
   console.log('P0-23/P1-09: endpoint weld, undo and redo via UI and project backup');
 
+  // Timeline navigation and inspector integration.
+  await page.goto(base+'/motion/timeline-group-acceptance?preset=blank');
+  await page.locator('canvas.rig-canvas').waitFor();
+  const tl=page.locator('.timeline');
+  await tl.getByLabel('Timeline zoom',{exact:true}).selectOption('4');
+  const scroll=tl.locator('.timeline-scroll');
+  assert.ok(await scroll.evaluate(el=>el.scrollWidth>el.clientWidth));
+  await scroll.evaluate(el=>el.scrollLeft=el.scrollWidth);
+  assert.ok(await scroll.evaluate(el=>el.scrollLeft>0));
+  await tl.getByLabel('Next frame',{exact:true}).click();
+  await tl.getByText('F001',{exact:true}).waitFor();
+  await tl.getByLabel('Previous frame',{exact:true}).click();
+  await tl.getByText('F000',{exact:true}).waitFor();
+  await tl.getByLabel('Timeline zoom',{exact:true}).selectOption('1');
+  await tl.getByRole('button',{name:'+ Blank cel',exact:true}).click();
+  await tl.getByRole('button',{name:'Duplicate cel',exact:true}).click();
+  await tl.getByLabel('Cel exposure hold frames').fill('3');
+  await tl.getByRole('button',{name:'Insert frame (all tracks)',exact:true}).click();
+  await tl.getByRole('button',{name:'Delete frame (all tracks)',exact:true}).click();
+  await page.getByRole('tab',{name:'Frame',exact:true}).click();
+  await page.getByLabel('Frame pose interpolation',{exact:true}).waitFor();
+  await page.getByText('FRAME PROPERTIES',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
+  await page.getByRole('button',{name:'Select tool',exact:true}).click();
+  await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
+  console.log('P3-06/P3-03/P0-26/P0-18: timeline zoom, scroll, stepping, frame operations and contextual inspector');
+
 } finally { await browser.close(); }
