@@ -1,10 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { authenticate, currentUser, getToken, signOut, type CraftUser } from './api';
+import { authenticate, completePasswordReset, currentUser, getToken, requestPasswordReset, signOut, type CraftUser } from './api';
 
 export default function AuthPanel(){
  const [user,setUser]=useState<CraftUser|null>(null);
  const [open,setOpen]=useState(false);
  const [register,setRegister]=useState(false);
+ const [forgot,setForgot]=useState(false);
+ const [resetToken,setResetToken]=useState(()=>new URLSearchParams(window.location.search).get('reset')||'');
+ const [resetPassword,setResetPassword]=useState('');
+ const [notice,setNotice]=useState('');
  const [email,setEmail]=useState('');
  const [password,setPassword]=useState('');
  const [displayName,setDisplayName]=useState('');
@@ -17,20 +21,24 @@ export default function AuthPanel(){
   catch(err){setError(err instanceof Error?err.message:'Could not sign in');}
   finally{setBusy(false);}
  }
+ async function sendReset(e:FormEvent){e.preventDefault();setBusy(true);setError('');setNotice('');try{await requestPasswordReset(email);setNotice('If an account exists for that email, a reset link has been sent.');}catch(err){setError(err instanceof Error?err.message:'Could not request password reset');}finally{setBusy(false);}}
+ async function finishReset(e:FormEvent){e.preventDefault();setBusy(true);setError('');try{await completePasswordReset(resetToken,resetPassword);setResetToken('');setResetPassword('');window.history.replaceState({},'',window.location.pathname);setForgot(false);setRegister(false);setNotice('Password updated. You can now sign in.');}catch(err){setError(err instanceof Error?err.message:'Could not reset password');}finally{setBusy(false);}}
  async function logout(){await signOut();setUser(null);window.dispatchEvent(new Event('craftos-auth-change'));setOpen(false);}
  return <div className="auth-area">
   {user?<button className="auth-trigger" onClick={()=>setOpen(v=>!v)}>{user.displayName||user.email} <span>⌄</span></button>:<button className="auth-trigger" onClick={()=>setOpen(v=>!v)}>Sign in <span>↗</span></button>}
   {open&&<div className="auth-popover">
-   {user?<><b>Signed in</b><p>{user.email}</p><button className="auth-submit" onClick={logout}>Sign out</button></>:<>
+   {user?<><b>Signed in</b><p>{user.email}</p><button className="auth-submit" onClick={logout}>Sign out</button></>:resetToken?<>
+    <div className="auth-title"><b>Choose a new password</b><small>Reset links expire after 30 minutes.</small></div><form onSubmit={finishReset}><input type="password" value={resetPassword} onChange={e=>setResetPassword(e.target.value)} placeholder="New password (10+ characters)" minLength={10} required/>{error&&<p className="auth-error">{error}</p>}<button className="auth-submit" disabled={busy}>{busy?'Updating…':'Update password'}</button></form>
+   </>:forgot?<><div className="auth-title"><b>Reset your password</b><small>We’ll email you a secure reset link.</small></div><form onSubmit={sendReset}><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address" required/>{error&&<p className="auth-error">{error}</p>}{notice&&<p className="auth-success">{notice}</p>}<button className="auth-submit" disabled={busy}>{busy?'Sending…':'Send reset link'}</button></form><button className="auth-switch" onClick={()=>{setForgot(false);setNotice('');setError('')}}>Back to sign in</button></>:<>
     <div className="auth-title"><b>{register?'Create your creator account':'Welcome back'}</b><small>{register?'Save projects to your CraftOS account.':'Sign in to sync and access your account.'}</small></div>
     <form onSubmit={submit}>
      {register&&<input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Display name" maxLength={80}/>}
      <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address" required/>
      <input type="password" value={password} onChange={e=>setPassword(e.target.value)} placeholder="Password (10+ characters)" minLength={10} required/>
-     {error&&<p className="auth-error">{error}</p>}
+     {error&&<p className="auth-error">{error}</p>}{notice&&<p className="auth-success">{notice}</p>}
      <button className="auth-submit" disabled={busy}>{busy?'Please wait…':register?'Create account':'Sign in'}</button>
     </form>
-    <button className="auth-switch" onClick={()=>{setRegister(v=>!v);setError('')}}>{register?'Already have an account? Sign in':'New to CraftOS? Create account'}</button>
+    {!register&&<button className="auth-switch" onClick={()=>{setForgot(true);setError('');setNotice('')}}>Forgot password?</button>}<button className="auth-switch" onClick={()=>{setRegister(v=>!v);setError('');setNotice('')}}>{register?'Already have an account? Sign in':'New to CraftOS? Create account'}</button>
    </>}
   </div>}
  </div>
