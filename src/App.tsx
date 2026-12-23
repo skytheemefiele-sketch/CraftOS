@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
-import { hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
+import { distanceToSegment, hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { playbackFrame, timelineFrameAt } from './playback';
 import { deleteProject, listScenes, loadAnimationDocument, loadScene, saveProject } from './storage';
@@ -967,8 +967,9 @@ export default function App() {
       const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);
       const candidates=rig.bones.filter(b=>b.start&&b.end).map(b=>{
         const posed=rigMode==='pose'?posedBonesRef.current.get(b.id):undefined;
-        return {bone:b,start:distance(point,posed?.start??b.start!),end:distance(point,posed?.end??b.end!)};
-      }).sort((a,b)=>Math.min(a.start,a.end)-Math.min(b.start,b.end));
+        const start=posed?.start??b.start!,end=posed?.end??b.end!;
+        return {bone:b,start:distance(point,start),end:distance(point,end),shaft:distanceToSegment({x:point.x*w,y:point.y*h},{x:start.x*w,y:start.y*h},{x:end.x*w,y:end.y*h})};
+      }).sort((a,b)=>Math.min(a.start,a.end,a.shaft)-Math.min(b.start,b.end,b.shaft));
       const hit=candidates[0];
       if(hit&&Math.min(hit.start,hit.end)<26){
         setSelectedBoneId(hit.bone.id);
@@ -981,6 +982,7 @@ export default function App() {
         customBoneDragRef.current={id:hit.bone.id,part,offset:{x:point.x-anchor.x,y:point.y-anchor.y}};
         return;
       }
+      if(hit&&hit.shaft<12){setSelectedBoneId(hit.bone.id);return;}
     }
     if(point){
       if(isLayerLocked(activeLayerId))return;
