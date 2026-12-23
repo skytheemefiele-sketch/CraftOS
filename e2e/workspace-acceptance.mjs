@@ -47,7 +47,7 @@ try {
   await page.getByRole('button',{name:'Fit stage'}).click();
   await page.getByText('100%',{exact:true}).first().waitFor();
   console.log('P0-13: pan, wheel zoom and fit controls');
-  await page.getByRole('button',{name:'Local projects',exact:true}).click();
+  await page.getByRole('button',{name:'Local projects',exact:true}).first().click();
   await page.getByRole('button',{name:'Save local project',exact:true}).click();
   await page.getByRole('button',{name:'＋ New local project'}).click();
   await page.getByRole('tab',{name:'Object',exact:true}).click();
