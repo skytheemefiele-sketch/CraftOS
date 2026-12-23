@@ -165,9 +165,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-22 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Select Object is active: selection mode, transform values, bounds, rotate, scale, skew, alignment and snapping.
-- Status: **PARTIAL**
-- Implementation evidence: Selection now includes skew, align-left and join endpoints actions in addition to rotate and scale. Numeric bounds, snapping and full acceptance remain outstanding.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Selection now includes skew, align-left and join endpoints actions in addition to rotate and scale. Numeric bounds and 5% movement snapping are integrated.
+- Regression/acceptance evidence: [CI run 51388447246](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51388447246) passed Chromium numeric bounds and snapped movement, plus existing selection transform checks. Alignment and join controls are implemented.
 
 ### P0-23 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Point Edit is active: selected point coordinates, Bezier handle mode, add/remove point, weld, smooth and curve controls.
@@ -763,3 +763,6 @@ No criterion is marked complete by this file's creation. Record each status tran
 
 ## Selection acceptance
 - P1-07 verified: marquee and lasso select actual strokes in Chromium, [CI run 51387914774](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51387914774).
+
+## Selection transform acceptance
+- P0-22 verified against [CI run 51388447246](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51388447246) at 2a56942f55d85022d179dc736a32d91aae9a8730: numeric bounds and 5% snapped movement, plus existing transform controls.
