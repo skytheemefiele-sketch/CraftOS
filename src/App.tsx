@@ -566,7 +566,7 @@ export default function App() {
     if(!selectedCustomBone)return;
     const chain:NonNullable<typeof selectedCustomBone>[]=[];
     let cursor:typeof selectedCustomBone|null=selectedCustomBone;
-    while(cursor){chain.unshift(cursor);const parentId=cursor.parentId;cursor=parentId?rig.bones.find(bone=>bone.id===parentId&&bone.start&&bone.end)??null:null;}
+    while(cursor){chain.unshift(cursor);const parentId:string|null=cursor.parentId;cursor=parentId?rig.bones.find(bone=>bone.id===parentId&&bone.start&&bone.end)??null:null;}
     if(!chain.length)return;
     const points:Vec2[]=[{...chain[0].start!},...chain.map(bone=>({...bone.end!}))];
     const solved=solveFabrikChain(points,rig.target,24,0.001);
