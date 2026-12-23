@@ -36,6 +36,7 @@ export default function App() {
   const [documentWidth, setDocumentWidth] = useState(1080);
   const [documentHeight, setDocumentHeight] = useState(1920);
   const [backgroundColor,setBackgroundColor]=useState('#10141d');
+  const [backgroundTransparent,setBackgroundTransparent]=useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [mobileInspector,setMobileInspector]=useState(false);
   const [showProjectSettings, setShowProjectSettings] = useState(false);
@@ -70,7 +71,7 @@ export default function App() {
   const [waveform,setWaveform]=useState<number[]>([]);
   const [audioDuration,setAudioDuration]=useState(0);
   const audioStartedRef=useRef(false);
-  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...createSceneChunk(...args),audioOffsetFrames,audioMarkers,cameraKeys,backgroundColor});
+  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...createSceneChunk(...args),audioOffsetFrames,audioMarkers,cameraKeys,backgroundColor,backgroundTransparent});
 
   const [glowEnabled, setGlowEnabled] = useState(false);
   const [effectMode, setEffectMode] = useState<NonNullable<SceneChunk['effectMode']>>('none');
@@ -217,7 +218,7 @@ export default function App() {
     const w = exporting?documentWidth:rect.width;
     const h = exporting?documentHeight:rect.height;
     ctx.clearRect(0, 0, w, h);
-    if(!(exporting&&pngExport&&transparentPng)){ctx.fillStyle = backgroundColor;ctx.fillRect(0, 0, w, h);}
+    if(!(exporting&&pngExport&&transparentPng)&&!backgroundTransparent){ctx.fillStyle = backgroundColor;ctx.fillRect(0, 0, w, h);}
     if(cameraPreview||exporting){
       const camera=cameraAt(currentFrame);
       ctx.translate(w/2,h/2);ctx.rotate(camera.rotation*Math.PI/180);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x*w,-camera.y*h);
@@ -615,7 +616,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, backgroundColor, pngExport, transparentPng, selectedStrokeIndices]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, backgroundColor, backgroundTransparent, pngExport, transparentPng, selectedStrokeIndices]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -679,6 +680,7 @@ export default function App() {
         setDocumentWidth(scene.width ?? animationDocument?.width ?? 1080);
         setDocumentHeight(scene.height ?? animationDocument?.height ?? 1920);
         setBackgroundColor(scene.backgroundColor??'#10141d');
+        setBackgroundTransparent(scene.backgroundTransparent??false);
         setSceneName(scene.name);
         setShowCharacter(scene.showCharacter ?? true);
         setRig(normalizeRig(scene.rig));
@@ -698,7 +700,7 @@ export default function App() {
         setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]);
       } else {
         setAnimationDocument(null);setCurrentFrame(0);
-        setDocumentWidth(1080); setDocumentHeight(1920); setBackgroundColor('#10141d');
+        setDocumentWidth(1080); setDocumentHeight(1920); setBackgroundColor('#10141d'); setBackgroundTransparent(false);
         const presetParam=new URLSearchParams(location.search).get('preset');
         const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:(presetParam==='blank'||sceneId.startsWith('scene-'))?'blank':'hero';
         const presetRig=preset==='blank'?createBlankRig(sceneId):createRigPreset(preset);
@@ -746,7 +748,7 @@ export default function App() {
       }
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, backgroundColor, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, backgroundColor, backgroundTransparent, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current;if(!canvas)return null;return screenToDocument(event.clientX,event.clientY,canvas.getBoundingClientRect(),zoom,viewportPan); };
 
@@ -1132,7 +1134,7 @@ export default function App() {
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
   const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
   const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await deleteProject(id); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
-  const newLocalProject = () => { const id=`scene-${crypto.randomUUID()}`; const blankRig=createBlankRig(id); setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setRig(blankRig); setSceneId(id); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setBackgroundColor('#10141d'); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:blankRig.target,root:blankRig.root,boneAngles:{},easing:'linear'}]); setAnimationDocument(null); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
+  const newLocalProject = () => { const id=`scene-${crypto.randomUUID()}`; const blankRig=createBlankRig(id); setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setRig(blankRig); setSceneId(id); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setBackgroundColor('#10141d'); setBackgroundTransparent(false); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:blankRig.target,root:blankRig.root,boneAngles:{},easing:'linear'}]); setAnimationDocument(null); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
 
     const duplicateLocalProject = async (id:string) => {
     try {
