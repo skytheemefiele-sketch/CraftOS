@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2 } from 'lucide-react';
+import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, duplicateCel, exposureAtFrame, mergeSceneIntoAnimationDocument, paintArtworkMeshVertex, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type Bone2 } from './animationDocument';
-import { hitTestStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
+import { hitTestStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -35,7 +35,7 @@ export default function App() {
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'lasso' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'weight' | 'bone'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'lasso' | 'node' | 'cut' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'weight' | 'bone'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
   const [onionRange, setOnionRange] = useState(1);
@@ -64,6 +64,7 @@ export default function App() {
   const [boneDraftEnd, setBoneDraftEnd] = useState<Vec2 | null>(null);
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
   const [selectedStrokeIndices,setSelectedStrokeIndices]=useState<number[]>([]);
+  const [selectedNode,setSelectedNode]=useState<{strokeIndex:number;pointIndex:number}|null>(null);
   const [weightAmount,setWeightAmount]=useState(0.25);
   const [weightMode,setWeightMode]=useState<'add'|'subtract'>('add');
   const [selectedMeshVertex,setSelectedMeshVertex]=useState<number|null>(null);
@@ -102,6 +103,7 @@ export default function App() {
   const meshDragRef = useRef<number | null>(null);
   const customBoneDragRef = useRef<{id:string;part:'start'|'end';offset:Vec2}|null>(null);
   const strokeDragRef=useRef<{start:Vec2;indices:number[];original:SceneChunk['drawings']}|null>(null);
+  const nodeDragRef=useRef<{strokeIndex:number;pointIndex:number}|null>(null);
   const selectedCustomBone = rig.bones.find(bone => bone.id === selectedBoneId && bone.start && bone.end);
 
   const applyEasing = (value:number, easing:MotionKeyframe['easing']) => easing==='ease-in'?value*value:easing==='ease-out'?1-(1-value)*(1-value):easing==='ease-in-out'?(value<0.5?4*value*value*value:1-Math.pow(-2*value+2,3)/2):value;
@@ -344,6 +346,10 @@ export default function App() {
       }
     }
     strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
+    if(selectedNode){
+      const stroke=strokes[selectedNode.strokeIndex];
+      if(stroke){ctx.save();stroke.points.forEach((point,index)=>{ctx.beginPath();ctx.arc(point.x*w,point.y*h,index===selectedNode.pointIndex?6:3.5,0,Math.PI*2);ctx.fillStyle=index===selectedNode.pointIndex?'#ffb800':'#e8f5ff';ctx.fill();ctx.strokeStyle='#121923';ctx.lineWidth=1;ctx.stroke();});ctx.restore();}
+    }
     if(selectedStrokeIndices.length){
       const selected=strokes.filter((_,index)=>selectedStrokeIndices.includes(index));
       const points=selected.flatMap(stroke=>stroke.points);
@@ -456,7 +462,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -589,6 +595,7 @@ export default function App() {
     if(pinchRef.current){pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});const pair=[...pointersRef.current.values()].slice(0,2);if(pair.length===2){const distance=Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y));const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};const nextZoom=clamp(pinchRef.current.zoom*distance/pinchRef.current.distance,25,400);const rect=canvasRef.current?.getBoundingClientRect();if(rect){const anchored=zoomAtPoint(rect,pinchRef.current.center.x,pinchRef.current.center.y,pinchRef.current.zoom,nextZoom,pinchRef.current.pan);setViewportPan({x:anchored.x+center.x-pinchRef.current.center.x,y:anchored.y+center.y-pinchRef.current.center.y});}setZoom(nextZoom);}return;}
     if((activeTool==='hand' || spacePanRef.current) && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
     if(customBoneDragRef.current){const point=canvasPoint(event);const drag=customBoneDragRef.current;if(point)setRig(current=>({...current,bones:current.bones.map(bone=>{if(bone.id!==drag.id||!bone.start||!bone.end)return bone;const next={x:clamp(point.x-drag.offset.x,0.01,0.99),y:clamp(point.y-drag.offset.y,0.01,0.99)};if(drag.part==='start'){const dx=next.x-bone.start.x,dy=next.y-bone.start.y;return {...bone,start:next,end:{x:clamp(bone.end.x+dx,0.01,0.99),y:clamp(bone.end.y+dy,0.01,0.99)}};}const length=Math.hypot(next.x-bone.start.x,next.y-bone.start.y);return {...bone,end:next,length:Math.max(0.02,Math.min(0.8,length))};})}));return;}
+    if(activeTool==='node'&&nodeDragRef.current){const point=canvasPoint(event),drag=nodeDragRef.current;if(point)setStrokes(items=>items.map((stroke,index)=>index!==drag.strokeIndex?stroke:{...stroke,points:stroke.points.map((item,pointIndex)=>pointIndex===drag.pointIndex?{...item,...point}:item)}));return;}
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='lasso'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     if(strokeDragRef.current){const point=canvasPoint(event);const drag=strokeDragRef.current;if(point){const delta={x:point.x-drag.start.x,y:point.y-drag.start.y};setStrokes(drag.original.map((stroke,index)=>drag.indices.includes(index)?{...stroke,points:translateStroke(stroke.points,delta)}:stroke));}return;}
@@ -667,6 +674,17 @@ export default function App() {
     if(pointersRef.current.size>=2){const pair=[...pointersRef.current.values()].slice(0,2);const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};pinchRef.current={distance:Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y)),zoom,center,pan:viewportPan};setActiveStroke(null);drawingStartRef.current=null;dragRef.current=false;panDragRef.current=null;return;}
     if(activeTool==='hand' || spacePanRef.current){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
     const point=canvasPoint(event);
+    if(activeTool==='node'){
+      if(!point)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;let nearest:{strokeIndex:number;pointIndex:number;distance:number}|null=null;
+      strokes.forEach((stroke,strokeIndex)=>{if((stroke.layerId??layers[0]?.id)!==activeLayerId)return;stroke.points.forEach((item,pointIndex)=>{const distance=Math.hypot((item.x-point.x)*w,(item.y-point.y)*h);if(!nearest||distance<nearest.distance)nearest={strokeIndex,pointIndex,distance};});});
+      if(nearest&&nearest.distance<18){setSelectedNode({strokeIndex:nearest.strokeIndex,pointIndex:nearest.pointIndex});setSelectedStrokeIndices([nearest.strokeIndex]);nodeDragRef.current={strokeIndex:nearest.strokeIndex,pointIndex:nearest.pointIndex};}else setSelectedNode(null);return;
+    }
+    if(activeTool==='cut'){
+      if(!point)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight,tolerance=12/Math.max(1,Math.min(w,h)*(zoom/100));
+      const index=[...strokes.keys()].reverse().find(candidate=>(strokes[candidate].layerId??layers[0]?.id)===activeLayerId&&!!splitStrokeAtPoint(strokes[candidate].points,point,tolerance));
+      if(index===undefined)return;const stroke=strokes[index],parts=splitStrokeAtPoint(stroke.points,point,tolerance);if(!parts)return;
+      setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items.slice(0,index),{...stroke,points:parts[0]},{...stroke,points:parts[1]},...items.slice(index+1)]);setSelectedStrokeIndices([]);setSelectedNode(null);return;
+    }
     if(activeTool==='bone'){if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
     if(activeTool==='lasso'){if(point){setSelectedStrokeIndices([]);setActiveStroke([point]);}return;}
     if(activeTool==='weight'){if(point)paintWeightAt(point);return;}
@@ -972,6 +990,8 @@ export default function App() {
         <aside className="left-rail">
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
           <button className={activeTool === 'lasso' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('lasso');setPlaying(false);}} aria-label="Lasso selection tool"><Activity size={19}/><small>Lasso</small></button>
+          <button className={activeTool === 'node' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('node');setPlaying(false);}} aria-label="Edit vector points"><Settings2 size={19}/><small>Nodes</small></button>
+          <button className={activeTool === 'cut' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('cut');setPlaying(false);}} aria-label="Cut vector stroke"><Scissors size={19}/><small>Cut</small></button>
           <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><Move size={19}/><small>View</small></button>
           <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Brush tool"><Pencil size={19}/><small>Brush</small></button>
           <button className={activeTool === 'pencil' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('pencil');setPlaying(false);}} aria-label="Pencil tool"><Minus size={19}/><small>Pencil</small></button>
@@ -1026,7 +1046,7 @@ export default function App() {
               onPointerMove={updateTarget}
               onPointerUp={event=>{
                 pointersRef.current.delete(event.pointerId);if(pointersRef.current.size<2)pinchRef.current=null;
-                dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;strokeDragRef.current=null;
+                dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;strokeDragRef.current=null;nodeDragRef.current=null;
                 if(customBoneDragRef.current){customBoneDragRef.current=null;return;}
                 if(activeTool==='bone'){
                   if(boneDraftStart&&boneDraftEnd){
