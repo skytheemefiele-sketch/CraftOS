@@ -854,3 +854,12 @@ test('splitting at an existing node creates two paths with a shared endpoint',()
   assert.deepEqual(split,[[{x:0,y:0},{x:1,y:1}],[{x:1,y:1},{x:2,y:0}]]);
   assert.equal(advancedDrawing.splitStrokeAtNode([{x:0,y:0},{x:1,y:1}],0),null);
 });
+
+test('properties inspector exposes contextual tool, object, frame and document controls',()=>{
+  assert.match(appSource,/aria-label="Properties context"/);
+  assert.match(appSource,/setPropertyTab\('Tool'\)/);
+  for(const tab of ['Tool','Object','Frame','Document']) assert.ok(appSource.includes("propertyTab==='"+tab+"'"));
+  assert.match(appSource,/onClick=\{createTimelineCel\}/);
+  assert.match(appSource,/onClick=\{duplicateTimelineCel\}/);
+  assert.match(appSource,/onClick=\{removeTimelineExposure\}/);
+});
