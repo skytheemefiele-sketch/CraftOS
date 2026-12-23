@@ -52,6 +52,7 @@ export default function App() {
   const [boneDraftStart, setBoneDraftStart] = useState<Vec2 | null>(null);
   const [boneDraftEnd, setBoneDraftEnd] = useState<Vec2 | null>(null);
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
+  const [customRigBinding, setCustomRigBinding] = useState(false);
   const [zoom, setZoom] = useState(100);
   const [currentFrame, setCurrentFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -184,11 +185,60 @@ export default function App() {
     ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(target.x, target.y); ctx.stroke();
     ctx.setLineDash([]);
 
+    // Custom skeletons are evaluated parent-first so posing a parent carries its child joints.
+    const customBones = rig.bones.filter(bone => bone.start && bone.end);
+    const customPose = new Map<string,{start:Vec2;end:Vec2;angle:number}>();
+    const customVisiting = new Set<string>();
+    const resolveCustomPose = (boneId:string):{start:Vec2;end:Vec2;angle:number}|null => {
+      const cached=customPose.get(boneId);if(cached)return cached;
+      const bone=customBones.find(item=>item.id===boneId);if(!bone||!bone.start||!bone.end)return null;
+      if(customVisiting.has(boneId))return null;
+      customVisiting.add(boneId);
+      const parent=bone.parentId?resolveCustomPose(bone.parentId):null;
+      const bindStart={x:bone.start.x*w,y:bone.start.y*h};
+      const bindEnd={x:bone.end.x*w,y:bone.end.y*h};
+      const bindAngle=Math.atan2(bindEnd.y-bindStart.y,bindEnd.x-bindStart.x);
+      let start=bindStart;
+      let worldAngle=bindAngle+bone.angle;
+      if(parent&&bone.parentId){
+        const parentBone=customBones.find(item=>item.id===bone.parentId);
+        const parentBindAngle=parentBone?.start&&parentBone.end?Math.atan2((parentBone.end.y-parentBone.start.y)*h,(parentBone.end.x-parentBone.start.x)*w):parent.angle;
+        start=parent.end;
+        worldAngle=parent.angle+(bindAngle-parentBindAngle)+bone.angle;
+      }
+      const baseLength=Math.hypot(bindEnd.x-bindStart.x,bindEnd.y-bindStart.y);
+      const normalizedLength=Math.hypot(bone.end.x-bone.start.x,bone.end.y-bone.start.y);
+      const length=baseLength*(normalizedLength>0?bone.length/normalizedLength:1);
+      const end={x:start.x+Math.cos(worldAngle)*length,y:start.y+Math.sin(worldAngle)*length};
+      const pose={start,end,angle:worldAngle};customPose.set(boneId,pose);customVisiting.delete(boneId);return pose;
+    };
     // Freehand vector strokes are stored in normalized scene coordinates.
     const paintStroke = (points: Vec2[], color: string, width: number) => {
       if (points.length < 2) return;
       ctx.beginPath();
-      points.forEach((point, index) => { const warped=warpPoint(point); const x=warped.x*w, y=warped.y*h; if(index===0) ctx.moveTo(x,y); else ctx.lineTo(x,y); });
+      points.forEach((point, index) => {
+        let source=point;
+        if(customRigBinding&&customBones.length){
+          const px=point.x*w,py=point.y*h;
+          const influences=customBones.map(bone=>{
+            const pose=customPose.get(bone.id);if(!pose||!bone.start||!bone.end)return null;
+            const ax=bone.start.x*w,ay=bone.start.y*h,bx=bone.end.x*w,by=bone.end.y*h;
+            const dx=bx-ax,dy=by-ay,len2=dx*dx+dy*dy||1;
+            const t=clamp(((px-ax)*dx+(py-ay)*dy)/len2,0,1);
+            const qx=ax+t*dx,qy=ay+t*dy,dist2=(px-qx)**2+(py-qy)**2;
+            const bindLength=Math.sqrt(len2),bindAngle=Math.atan2(dy,dx),poseLength=Math.hypot(pose.end.x-pose.start.x,pose.end.y-pose.start.y);
+            const localX=(px-ax)*Math.cos(bindAngle)+(py-ay)*Math.sin(bindAngle);
+            const localY=-(px-ax)*Math.sin(bindAngle)+(py-ay)*Math.cos(bindAngle);
+            const scale=poseLength/(bindLength||1);
+            const x=pose.start.x+Math.cos(pose.angle)*localX*scale-Math.sin(pose.angle)*localY;
+            const y=pose.start.y+Math.sin(pose.angle)*localX*scale+Math.cos(pose.angle)*localY;
+            return {x,y,dist2,weight:1/(dist2+400)};
+          }).filter((item):item is {x:number;y:number;dist2:number;weight:number}=>!!item).sort((a,b)=>a.dist2-b.dist2).slice(0,4);
+          const total=influences.reduce((sum,item)=>sum+item.weight,0);
+          if(total>0)source={x:influences.reduce((sum,item)=>sum+item.x*item.weight,0)/total/w,y:influences.reduce((sum,item)=>sum+item.y*item.weight,0)/total/h};
+        }
+        const warped=warpPoint(source);const x=warped.x*w,y=warped.y*h;if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+      });
       ctx.strokeStyle=color; ctx.lineWidth=width; ctx.lineCap='round'; ctx.lineJoin='round'; ctx.stroke();
     };
     strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); paintStroke(stroke.points,stroke.color,stroke.width); ctx.globalAlpha=1; } });
@@ -242,33 +292,6 @@ export default function App() {
     drawSkinnedChain('right-thigh','right-shin','#7f91a8');
     ctx.strokeStyle='#7f91a8';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(root.x+unit*.12,root.y-unit*.13);ctx.lineTo(root.x+unit*.29,root.y+unit*.03);ctx.stroke();
     drawSkinnedChain('upper','fore',effectMode==='neon'?'#ff4fd8':'#00e5ff');
-    // Custom skeletons are evaluated parent-first so posing a parent carries its child joints.
-    const customBones = rig.bones.filter(bone => bone.start && bone.end);
-    const customPose = new Map<string,{start:Vec2;end:Vec2;angle:number}>();
-    const customVisiting = new Set<string>();
-    const resolveCustomPose = (boneId:string):{start:Vec2;end:Vec2;angle:number}|null => {
-      const cached=customPose.get(boneId);if(cached)return cached;
-      const bone=customBones.find(item=>item.id===boneId);if(!bone||!bone.start||!bone.end)return null;
-      if(customVisiting.has(boneId))return null;
-      customVisiting.add(boneId);
-      const parent=bone.parentId?resolveCustomPose(bone.parentId):null;
-      const bindStart={x:bone.start.x*w,y:bone.start.y*h};
-      const bindEnd={x:bone.end.x*w,y:bone.end.y*h};
-      const bindAngle=Math.atan2(bindEnd.y-bindStart.y,bindEnd.x-bindStart.x);
-      let start=bindStart;
-      let worldAngle=bindAngle+bone.angle;
-      if(parent&&bone.parentId){
-        const parentBone=customBones.find(item=>item.id===bone.parentId);
-        const parentBindAngle=parentBone?.start&&parentBone.end?Math.atan2((parentBone.end.y-parentBone.start.y)*h,(parentBone.end.x-parentBone.start.x)*w):parent.angle;
-        start=parent.end;
-        worldAngle=parent.angle+(bindAngle-parentBindAngle)+bone.angle;
-      }
-      const baseLength=Math.hypot(bindEnd.x-bindStart.x,bindEnd.y-bindStart.y);
-      const normalizedLength=Math.hypot(bone.end.x-bone.start.x,bone.end.y-bone.start.y);
-      const length=baseLength*(normalizedLength>0?bone.length/normalizedLength:1);
-      const end={x:start.x+Math.cos(worldAngle)*length,y:start.y+Math.sin(worldAngle)*length};
-      const pose={start,end,angle:worldAngle};customPose.set(boneId,pose);customVisiting.delete(boneId);return pose;
-    };
     customBones.forEach(bone=>{
       const pose=resolveCustomPose(bone.id);if(!pose)return;
       ctx.strokeStyle=bone.id===selectedBoneId?'#ffb800':'#00e5ff';
@@ -299,7 +322,7 @@ export default function App() {
     ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
     ctx.shadowBlur = 0;
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -339,6 +362,7 @@ export default function App() {
       if (scene?.rig) {
         setSceneName(scene.name);
         setRig(normalizeRig(scene.rig));
+        setCustomRigBinding(scene.customRigBinding ?? false);
         setStrokes(scene.drawings ?? []);
         const restoredLayers=scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id);
         setStrokeUndo([]); setStrokeRedo([]);
@@ -378,7 +402,7 @@ export default function App() {
     if (!hydrated || cloudProjectId) return;
     const timer = window.setTimeout(() => {
       setSaved('saving');
-      saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints)).then(() => setSaved('saved')).catch(() => setSaved('error'));
+      saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding)).then(() => setSaved('saved')).catch(() => setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
   }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId]);
@@ -468,7 +492,7 @@ export default function App() {
   const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled scene'); setLocalPanel(false); };
 
   const refreshCloudProjects = async () => { setCloudBusy(true); setCloudError(''); try { setCloudProjects(await listCloudProjects()); } catch (error) { setCloudError(error instanceof Error ? error.message : 'Could not load cloud projects'); } finally { setCloudBusy(false); } };
-  const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); setSceneName(project.name); setRig(normalizeRig(scene.rig)); setStrokes(scene.drawings ?? []); const restoredLayers=scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id); setStrokeUndo([]); setStrokeRedo([]); setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setGlowEnabled(scene.glowEnabled ?? false); setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')); setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()); setOnionRange(scene.onionRange ?? 1); setOnionOpacity(scene.onionOpacity ?? 0.32); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
+  const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); setSceneName(project.name); setRig(normalizeRig(scene.rig)); setCustomRigBinding(scene.customRigBinding ?? false); setStrokes(scene.drawings ?? []); const restoredLayers=scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id); setStrokeUndo([]); setStrokeRedo([]); setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setGlowEnabled(scene.glowEnabled ?? false); setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')); setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()); setOnionRange(scene.onionRange ?? 1); setOnionOpacity(scene.onionOpacity ?? 0.32); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
   const removeCloudProject = async (id:string) => { if(!window.confirm('Archive this cloud project?'))return; setCloudBusy(true); try{await archiveCloudProject(id);if(id===cloudProjectId){setCloudProjectId(null);setCloudRevision(null);}await refreshCloudProjects();}catch(error){setCloudError(error instanceof Error?error.message:'Could not archive cloud project');}finally{setCloudBusy(false);} };
   const cloudSave = async () => { setSaved('saving'); setCloudError(''); try { const document=createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints); const project=cloudProjectId && cloudRevision ? await updateCloudProject(cloudProjectId,document,cloudRevision,sceneName.trim() || 'Untitled scene') : await createCloudProject(sceneName.trim() || 'Untitled scene',document); setCloudProjectId(project.id); setCloudRevision(project.revision ?? 1); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Cloud save failed'); setSaved('error'); } };
   const queueGpuRender = async () => {
@@ -648,6 +672,7 @@ export default function App() {
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Rig inspector</h2></div><Activity size={18}/></div>
           <div className="inspector-section"><div className="section-title">SELECTED RIG <span className="status-tag">ACTIVE</span></div><div className="rig-card"><div className="rig-thumb"><span/><span/></div><div><strong>{rig.name}</strong><small>{rig.bones.length} bones · full-body IK + FK</small></div></div></div>
           <div className="inspector-section"><div className="section-title">BONE HIERARCHY <span>{rig.bones.length} BONES</span></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Upper arm</span><small>IK ROOT</small></div><div className="bone-row child"><span className="bone-icon amber"/> <span>Forearm</span><small>IK CHILD</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left arm</span><small>FK CHAIN</small></div><div className="bone-row"><span className="bone-icon cyan"/> <span>Left / right legs</span><small>FK CHAINS</small></div>{rig.bones.filter(bone=>bone.start&&bone.end).map(bone=><div className="bone-row" key={bone.id}><button className="layer-select" onClick={()=>setSelectedBoneId(bone.id)}>{bone.name}</button><small>{bone.parentId?'CHILD':'ROOT'}</small><button className="small-action" onClick={()=>setRig(current=>({...current,bones:current.bones.filter(item=>item.id!==bone.id).map(item=>item.parentId===bone.id?{...item,parentId:null}:item)}))}>×</button></div>)}<button className="small-action" onClick={()=>{setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);}}>＋ Add custom bone</button></div>
+          <div className="inspector-section"><div className="section-title">ARTWORK BINDING <span>{customRigBinding?'BOUND':'UNBOUND'}</span></div><p className="panel-note">Automatically weight drawing strokes to the nearest four custom bones. You can pose the skeleton to deform your artwork.</p><button className="small-action" disabled={!rig.bones.some(bone=>bone.start&&bone.end)} onClick={()=>setCustomRigBinding(true)}>Bind drawings to custom rig</button>{customRigBinding&&<button className="small-action" onClick={()=>setCustomRigBinding(false)}>Unbind drawings</button>}</div>
           {selectedCustomBone&&<div className="inspector-section custom-bone-editor"><div className="section-title">SELECTED BONE <span>EDIT</span></div><label className="pivot-control">Name <input aria-label="Custom bone name" value={selectedCustomBone.name} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,name:event.target.value}:bone)}))}/></label><label className="pivot-control">Rotation · {Math.round(selectedCustomBone.angle*180/Math.PI)}° <input className="bone-slider" aria-label="Custom bone rotation" type="range" min="-3.14159" max="3.14159" step="0.02" value={selectedCustomBone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,angle:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Length <input className="bone-slider" aria-label="Custom bone length" type="range" min="0.02" max="0.8" step="0.005" value={selectedCustomBone.length} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,length:Number(event.target.value)}:bone)}))}/></label><label className="pivot-control">Parent <select aria-label="Custom bone parent" value={selectedCustomBone.parentId??''} onChange={event=>setRig(current=>({...current,bones:current.bones.map(bone=>bone.id===selectedCustomBone.id?{...bone,parentId:event.target.value||null}:bone)}))}><option value="">Root bone</option>{rig.bones.filter(bone=>bone.start&&bone.end&&bone.id!==selectedCustomBone.id&&!isCustomDescendant(rig.bones,bone.id,selectedCustomBone.id)).map(bone=><option key={bone.id} value={bone.id}>{bone.name}</option>)}</select></label></div>}
           <div className="inspector-section layer-stack"><div className="section-title">LAYER STACK <button className="small-action" onClick={addLayer}>＋ Add</button></div>
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
@@ -659,7 +684,7 @@ export default function App() {
           </div>
           <div className="inspector-section"><div className="section-title">FK LIMB POSE <span>6 JOINTS</span></div>{[['left-upper','Left upper arm'],['left-fore','Left forearm'],['left-thigh','Left thigh'],['left-shin','Left shin'],['right-thigh','Right thigh'],['right-shin','Right shin']].map(([id,label])=>{const bone=rig.bones.find(item=>item.id===id);return bone?<div className="property fk-property" key={id}><span>{label} · {Math.round(bone.angle*180/Math.PI)}° · {bone.length.toFixed(2)}L</span><input className="bone-slider" aria-label={`${label} angle`} type="range" min="-3.14" max="3.14" step="0.03" value={bone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,angle:Number(event.target.value)}:item)}))}/><input className="bone-slider length-slider" aria-label={`${label} length`} type="range" min="0.06" max="0.42" step="0.01" value={bone.length} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,length:Number(event.target.value)}:item)}))}/><label className="pivot-control">Pivot X <input aria-label={`${label} pivot x`} type="range" min="-0.15" max="0.15" step="0.01" value={bone.pivot?.x??0} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,pivot:{...(item.pivot??{x:0,y:0}),x:Number(event.target.value)}}:item)}))}/></label><label className="pivot-control">Y <input aria-label={`${label} pivot y`} type="range" min="-0.15" max="0.15" step="0.01" value={bone.pivot?.y??0} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,pivot:{...(item.pivot??{x:0,y:0}),y:Number(event.target.value)}}:item)}))}/></label><label className="channel-ease">Curve <select aria-label={`${label} easing`} value={keyframes.find(key=>key.frame===currentFrame)?.channelEasing?.[id]??keyframes.find(key=>key.frame===currentFrame)?.easing??'linear'} onChange={event=>setKeyframes(items=>items.map(key=>key.frame===currentFrame?{...key,channelEasing:{...key.channelEasing,[id]:event.target.value as MotionKeyframe['easing']}}:key))}><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option></select></label></div>:null})}</div><div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Upper arm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[0].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===0?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Forearm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[1].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===1?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Bend direction</span><button className="small-action" onClick={()=>setRig(current=>({...current,bend:current.bend===-1?1:-1}))}>{rig.bend===-1?'Reverse':'Forward'}</button></div><div className="property"><span>Root pivot X / Y</span><strong>{rig.root.x.toFixed(2)} / {rig.root.y.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
-          <div className="inspector-footer">{localPanel && <div className="cloud-panel"><div className="section-title">LOCAL PROJECTS <button className="small-action" onClick={()=>void refreshLocalProjects()}>Refresh</button></div><button className="small-action" onClick={newLocalProject}>＋ New local project</button>{localProjects.map(project=><div className="local-project-row" key={project.id}><button className="cloud-project-row" onClick={()=>void openLocalProject(project.id)}><strong>{project.name}</strong><small>{new Date(project.updatedAt).toLocaleString()}</small></button><button className="small-action delete-project" aria-label={'Delete '+project.name} onClick={()=>void removeLocalProject(project.id)}>Delete</button></div>)}{!localProjects.length && <small>No saved local projects found.</small>}</div>}{cloudPanel && <div className="cloud-panel"><div className="section-title">CLOUD PROJECTS <button className="small-action" onClick={()=>void refreshCloudProjects()} disabled={cloudBusy}>Refresh</button></div><button className="small-action" onClick={()=>{setCloudProjectId(null);setCloudRevision(null);setCloudPanel(false);setCloudError('');}}>＋ Save as new cloud project</button>{cloudBusy && <small>Loading cloud files…</small>}{cloudProjects.map(project=><div className="local-project-row" key={project.id}><button className="cloud-project-row" onClick={()=>void loadCloudProject(project.id)} disabled={cloudBusy}><strong>{project.name}</strong><small>{new Date(project.updated_at).toLocaleString()} · rev {project.revision}</small></button><button className="small-action delete-project" aria-label={'Archive '+project.name} disabled={cloudBusy} onClick={()=>void removeCloudProject(project.id)}>Archive</button></div>)}{!cloudBusy && !cloudProjects.length && !cloudError && <small>No cloud projects yet.</small>}</div>}{cloudError && <small className="cloud-error">{cloudError}</small>}<button className="folder-button" onClick={() => {const next=!localPanel;setLocalPanel(next);if(next)void refreshLocalProjects();setCloudPanel(false);}}><FolderOpen size={15}/> {localPanel ? 'Close local' : 'Local projects'}</button><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> {cloudProjectId ? 'Sync cloud' : 'Cloud save'}</button><button className="folder-button" onClick={() => {const next=!cloudPanel;setCloudPanel(next);if(next)void refreshCloudProjects();}}><FolderOpen size={15}/> {cloudPanel ? 'Close cloud' : 'Cloud projects'}</button><button className="folder-button" onClick={() => loadScene(sceneId).then(scene => scene && (setCloudProjectId(null),setCloudRevision(null),setSceneName(scene.name),setRig(normalizeRig(scene.rig)), setStrokes(scene.drawings ?? []), setLayers(scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]), setActiveLayerId(scene.layers?.[0]?.id ?? 'layer-ink'), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), setAudioDataUrl(scene.audioDataUrl), setAudioName(scene.audioName), setGlowEnabled(scene.glowEnabled ?? false), setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')), setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()), setOnionRange(scene.onionRange ?? 1), setOnionOpacity(scene.onionOpacity ?? 0.32), setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+          <div className="inspector-footer">{localPanel && <div className="cloud-panel"><div className="section-title">LOCAL PROJECTS <button className="small-action" onClick={()=>void refreshLocalProjects()}>Refresh</button></div><button className="small-action" onClick={newLocalProject}>＋ New local project</button>{localProjects.map(project=><div className="local-project-row" key={project.id}><button className="cloud-project-row" onClick={()=>void openLocalProject(project.id)}><strong>{project.name}</strong><small>{new Date(project.updatedAt).toLocaleString()}</small></button><button className="small-action delete-project" aria-label={'Delete '+project.name} onClick={()=>void removeLocalProject(project.id)}>Delete</button></div>)}{!localProjects.length && <small>No saved local projects found.</small>}</div>}{cloudPanel && <div className="cloud-panel"><div className="section-title">CLOUD PROJECTS <button className="small-action" onClick={()=>void refreshCloudProjects()} disabled={cloudBusy}>Refresh</button></div><button className="small-action" onClick={()=>{setCloudProjectId(null);setCloudRevision(null);setCloudPanel(false);setCloudError('');}}>＋ Save as new cloud project</button>{cloudBusy && <small>Loading cloud files…</small>}{cloudProjects.map(project=><div className="local-project-row" key={project.id}><button className="cloud-project-row" onClick={()=>void loadCloudProject(project.id)} disabled={cloudBusy}><strong>{project.name}</strong><small>{new Date(project.updated_at).toLocaleString()} · rev {project.revision}</small></button><button className="small-action delete-project" aria-label={'Archive '+project.name} disabled={cloudBusy} onClick={()=>void removeCloudProject(project.id)}>Archive</button></div>)}{!cloudBusy && !cloudProjects.length && !cloudError && <small>No cloud projects yet.</small>}</div>}{cloudError && <small className="cloud-error">{cloudError}</small>}<button className="folder-button" onClick={() => {const next=!localPanel;setLocalPanel(next);if(next)void refreshLocalProjects();setCloudPanel(false);}}><FolderOpen size={15}/> {localPanel ? 'Close local' : 'Local projects'}</button><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> {cloudProjectId ? 'Sync cloud' : 'Cloud save'}</button><button className="folder-button" onClick={() => {const next=!cloudPanel;setCloudPanel(next);if(next)void refreshCloudProjects();}}><FolderOpen size={15}/> {cloudPanel ? 'Close cloud' : 'Cloud projects'}</button><button className="folder-button" onClick={() => loadScene(sceneId).then(scene => scene && (setCloudProjectId(null),setCloudRevision(null),setSceneName(scene.name),setRig(normalizeRig(scene.rig)), setCustomRigBinding(scene.customRigBinding ?? false), setStrokes(scene.drawings ?? []), setLayers(scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]), setActiveLayerId(scene.layers?.[0]?.id ?? 'layer-ink'), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), setAudioDataUrl(scene.audioDataUrl), setAudioName(scene.audioName), setGlowEnabled(scene.glowEnabled ?? false), setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')), setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()), setOnionRange(scene.onionRange ?? 1), setOnionOpacity(scene.onionOpacity ?? 0.32), setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
       </section>
       <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
