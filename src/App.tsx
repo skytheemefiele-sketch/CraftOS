@@ -105,6 +105,8 @@ export default function App() {
   const dragRef = useRef(false);
   const dragModeRef = useRef<'target' | 'root'>('target');
   const panDragRef = useRef<{startX:number;startY:number;panX:number;panY:number}|null>(null);
+  const pointersRef = useRef(new Map<number,{x:number;y:number}>());
+  const pinchRef = useRef<{distance:number;zoom:number;center:Vec2;pan:Vec2}|null>(null);
   const meshDragRef = useRef<number | null>(null);
   const customBoneDragRef = useRef<{id:string;part:'start'|'end';offset:Vec2}|null>(null);
   const selectedCustomBone = rig.bones.find(bone => bone.id === selectedBoneId && bone.start && bone.end);
@@ -493,6 +495,7 @@ export default function App() {
   const warpPoint = (point:Vec2):Vec2 => { const gx=clamp(point.x*2,0,2), gy=clamp(point.y*2,0,2); const col=Math.min(1,Math.floor(gx)), row=Math.min(1,Math.floor(gy)); const u=gx-col, v=gy-row; const a=meshPoints[row*3+col], b=meshPoints[row*3+col+1], c=meshPoints[(row+1)*3+col], d=meshPoints[(row+1)*3+col+1]; return {x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+(1-u)*v*c.x+u*v*d.x,y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+(1-u)*v*c.y+u*v*d.y}; };
 
   const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
+    if(pinchRef.current){pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});const pair=[...pointersRef.current.values()].slice(0,2);if(pair.length===2){const distance=Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y));const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};setZoom(clamp(pinchRef.current.zoom*distance/pinchRef.current.distance,25,400));setViewportPan({x:pinchRef.current.pan.x+center.x-pinchRef.current.center.x,y:pinchRef.current.pan.y+center.y-pinchRef.current.center.y});}return;}
     if(activeTool==='hand' && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
     if(customBoneDragRef.current){const point=canvasPoint(event);const drag=customBoneDragRef.current;if(point)setRig(current=>({...current,bones:current.bones.map(bone=>{if(bone.id!==drag.id||!bone.start||!bone.end)return bone;const next={x:clamp(point.x-drag.offset.x,0.01,0.99),y:clamp(point.y-drag.offset.y,0.01,0.99)};if(drag.part==='start'){const dx=next.x-bone.start.x,dy=next.y-bone.start.y;return {...bone,start:next,end:{x:clamp(bone.end.x+dx,0.01,0.99),y:clamp(bone.end.y+dy,0.01,0.99)}};}const length=Math.hypot(next.x-bone.start.x,next.y-bone.start.y);return {...bone,end:next,length:Math.max(0.02,Math.min(0.8,length))};})}));return;}
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
@@ -515,6 +518,8 @@ export default function App() {
 
   const handleCanvasPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
+    pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if(pointersRef.current.size>=2){const pair=[...pointersRef.current.values()].slice(0,2);const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};pinchRef.current={distance:Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y)),zoom,center,pan:viewportPan};setActiveStroke(null);drawingStartRef.current=null;dragRef.current=false;panDragRef.current=null;return;}
     if(activeTool==='hand'){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
     const point=canvasPoint(event);
     if(activeTool==='bone'){if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
@@ -812,7 +817,8 @@ export default function App() {
             <canvas ref={canvasRef} className={activeTool==='select'?'rig-canvas':'rig-canvas pan-mode'}
               onPointerDown={handleCanvasPointerDown}
               onPointerMove={updateTarget}
-              onPointerUp={()=>{
+              onPointerUp={event=>{
+                pointersRef.current.delete(event.pointerId);if(pointersRef.current.size<2)pinchRef.current=null;
                 dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;
                 if(customBoneDragRef.current){customBoneDragRef.current=null;return;}
                 if(activeTool==='bone'){
@@ -837,7 +843,7 @@ export default function App() {
                 drawingStartRef.current=null;
                 setActiveStroke(null);
               }}
-              onPointerCancel={()=>{dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
+              onPointerCancel={event=>{pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
               onWheel={event=>{event.preventDefault();setZoom(value=>clamp(value*Math.exp(-event.deltaY*0.001),25,400));}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
