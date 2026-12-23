@@ -198,18 +198,19 @@ test('stroke smoothing preserves endpoints and pressure metadata', () => {
 
 test('artwork-first document round-trips through the legacy studio without losing supported project metadata', () => {
   const original = sceneModel.createSceneChunk(sceneModel.starterRig(), [
-    { points: [{ x: 0.1, y: 0.2, pressure: 0.3 }, { x: 0.3, y: 0.4, pressure: 0.8 }], color: '#ffffff', width: 4, layerId: 'layer-art' }
+    { points: [{ x: 0.1, y: 0.2, pressure: 0.3 }, { x: 0.3, y: 0.4, pressure: 0.8 }], color: '#ffffff', width: 4, layerId: 'layer-art', fillColor: '#ff00aa' }
   ], [], undefined, false, undefined, undefined, false, 1, 0.32, 'roundtrip', 'Round trip', [
     { id: 'layer-art', name: 'Artwork', visible: true, opacity: 0.9, blendMode: 'normal', locked: false }
   ], 'none', undefined, false, false, 1280, 720);
   const doc = animationModel.sceneToAnimationDocument(original, 0);
-  const restored = animationModel.animationDocumentToScene(doc);
+  const restored = animationModel.animationDocumentToScene(doc, sceneModel.createSceneChunk(sceneModel.starterRig()));
   assert.equal(restored.id, original.id);
   assert.equal(restored.name, original.name);
   assert.equal(restored.width, 1280);
   assert.equal(restored.height, 720);
   assert.equal(restored.drawings.length, 1);
   assert.equal(restored.drawings[0].points[0].pressure, 0.3);
+  assert.equal(restored.drawings[0].fillColor, '#ff00aa');
   assert.equal(restored.layers?.[0].id, 'layer-art');
 });
 
@@ -217,5 +218,11 @@ test('legacy migration refuses to flatten multi-cel artwork-first documents', ()
   const doc = animationModel.createAnimationDocument();
   const cel = { ...doc.layers[0].cels[0], id: 'cel-2' };
   doc.layers[0].cels.push(cel);
-  assert.throws(() => animationModel.animationDocumentToScene(doc), /multi-cel animation/);
+  assert.throws(() => animationModel.animationDocumentToScene(doc, sceneModel.createSceneChunk(sceneModel.starterRig())), /multi-cel animation/);
+});
+
+test('project dimensions are persisted by the scene factory', () => {
+  const scene = sceneModel.createSceneChunk(sceneModel.starterRig(), [], [], undefined, false, undefined, undefined, false, 1, 0.32, 'dimensions', 'Custom canvas', undefined, undefined, undefined, false, false, 1280, 720);
+  assert.equal(scene.width, 1280);
+  assert.equal(scene.height, 720);
 });
