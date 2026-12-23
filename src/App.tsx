@@ -718,8 +718,8 @@ export default function App() {
       if (scene?.rig) {
         setAnimationDocument(animationDocument??sceneToAnimationDocument(scene,0));
         setCurrentFrame(animationDocument?.activeFrame??0);
-        setDocumentWidth(scene.width ?? animationDocument?.width ?? 1080);
-        setDocumentHeight(scene.height ?? animationDocument?.height ?? 1920);
+        setDocumentWidth(animationDocument?.width ?? scene.width ?? 1080);
+        setDocumentHeight(animationDocument?.height ?? scene.height ?? 1920);
         setBackgroundColor(scene.backgroundColor??'#10141d');
         setBackgroundTransparent(scene.backgroundTransparent??false);
         setSceneName(scene.name);
