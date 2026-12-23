@@ -487,3 +487,18 @@ test('mesh refinement preserves corners and interpolates normalized weights',()=
   assert.ok(Math.abs(refined.vertices[3].influences.reduce((sum,item)=>sum+item.weight,0)-1)<1e-9);
   assert.throws(()=>animationModel.refineArtworkMesh({...mesh,triangles:[[0,0,2]]},bones));
 });
+
+
+test('moving exposures preserves holds and rejects overlaps and locked layers',()=>{
+  const doc=animationModel.createAnimationDocument('move');
+  const first=animationModel.createBlankCel(doc.layers[0],0,2);
+  const layer=animationModel.createBlankCel(first,8,2);
+  const exposure=layer.exposures[0];
+  const moved=animationModel.moveExposure(layer,exposure.id,3,doc.durationFrames);
+  assert.equal(moved.exposures[0].frame,3);
+  assert.equal(moved.exposures[0].hold,2);
+  assert.equal(layer.exposures[0].frame,0);
+  assert.throws(()=>animationModel.moveExposure(layer,exposure.id,7,doc.durationFrames));
+  assert.throws(()=>animationModel.moveExposure({...layer,locked:true},exposure.id,3,doc.durationFrames));
+  assert.throws(()=>animationModel.moveExposure(layer,exposure.id,-1,doc.durationFrames));
+});
