@@ -248,7 +248,7 @@ export default function App() {
       const cel=layer&&exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):null;
       return cel?.meshes[cel.meshes.length-1];
     };
-    const paintStroke = (points: Array<Vec2 & {pressure?:number}>, color: string, width: number, fillColor?: string, weightedMesh?:ArtworkMesh) => {
+    const paintStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, weightedMesh?:ArtworkMesh) => {
       if (points.length < 2) return;
       const mapPaintPoint=(point:Vec2):Vec2=>{
         let source:Vec2=point;
