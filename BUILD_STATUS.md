@@ -75,5 +75,5 @@ The authorised 16-stage build has started on branch `craftos/build-2026-12-23` (
 - The branch has not been merged or deployed.
 - Main-branch CI was green before this branch. No CI run has yet appeared for the current PR head, so these edits are not yet TypeScript/build-verified.
 - No browser interaction, local/cloud save round-trip, export, or device acceptance has been performed for these changes.
-- The original uploaded research DOCX files have now been reopened and inspected. They reinforce P0 priorities around blank documents, correct Select/Pan routing and contextual inspector; they explicitly defer advanced mesh deformation, Smart Bones, node compositing and AI lip-sync beyond V1.
+- The original uploaded research DOCX files were not retrievable through the Project Files lookup in this run. Their contents remain an outstanding source-review item; do not treat the repository summaries as a substitute.
 - The build's remaining milestones are still open. The gated final acceptance stage has not started.
