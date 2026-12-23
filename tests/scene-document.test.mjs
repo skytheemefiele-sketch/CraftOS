@@ -250,3 +250,8 @@ test('zoom-at-pointer preserves the document point beneath the cursor', () => {
   assert.ok(Math.abs(before.x - after.x) < 1e-9);
   assert.ok(Math.abs(before.y - after.y) < 1e-9);
 });
+
+test('pressure width uses pen pressure and a stable fallback', () => {
+  assert.ok(drawingModel.pressureWidth(10, 1) > drawingModel.pressureWidth(10, 0.1));
+  assert.equal(drawingModel.pressureWidth(10, Number.NaN), drawingModel.pressureWidth(10, 0.5));
+});
