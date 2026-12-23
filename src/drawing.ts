@@ -464,5 +464,5 @@ export function strokesIntersect(first:Vec2[],second:Vec2[],tolerance=0):boolean
 export function splitStrokeAtNode<T extends DrawingPoint>(points:T[],index:number):[T[],T[]]|null {
   if(!Number.isInteger(index)||index<=0||index>=points.length-1)return null;
   const shared={...points[index]};
-  return [[...points.slice(0,index+1).map(point=>({...point})) ,{...shared}], [{...shared},...points.slice(index+1).map(point=>({...point}))]];
+  return [points.slice(0,index+1).map(point=>({...point})), [{...shared},...points.slice(index+1).map(point=>({...point}))]];
 }
