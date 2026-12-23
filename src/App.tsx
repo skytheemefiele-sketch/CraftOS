@@ -1234,6 +1234,29 @@ export default function App() {
     finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);setPngExport(false);}
   };
 
+  const exportGif=async()=>{
+    const canvas=canvasRef.current;if(!canvas)return;
+    const source=snapshotCurrentDocument(),total=source.durationFrames;
+    if(total>120||canvas.width*canvas.height*total>24*1024*1024){setCloudError('GIF export exceeds the memory limit. Reduce duration or document size.');return;}
+    const ctx=canvas.getContext('2d');if(!ctx){setCloudError('Canvas unavailable.');return;}
+    const originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
+    setPlaying(false);setPngExport(true);setExporting(true);setCloudError('');
+    try{
+      const {encodeGif}=await import('./gifExport');
+      const frames:Uint8ClampedArray[]=[];
+      for(let frame=0;frame<total;frame++){
+        seekFrame(frame,false,source);
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+        frames.push(ctx.getImageData(0,0,canvas.width,canvas.height).data);
+      }
+      const blob=encodeGif(frames,canvas.width,canvas.height,source.fps);
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download=(sceneName||'craft-motion').replace(/[^a-z0-9-_]+/gi,'-')+'.gif';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }catch(error){setCloudError(error instanceof Error?error.message:'GIF export failed');}
+    finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);setPngExport(false);}
+  };
+
   const exportSpriteSheet=async()=>{
     const canvas=canvasRef.current;if(!canvas)return;
     const source=snapshotCurrentDocument(),total=source.durationFrames;
@@ -1627,7 +1650,7 @@ export default function App() {
               <label className="draw-setting">End taper <input aria-label="End taper" type="range" min="0" max="1" step="0.05" value={taperEnd} onChange={event=>setTaperEnd(Number(event.target.value))}/></label>
               <div className="draw-setting" aria-label="Brush preview"><svg viewBox="0 0 100 28" width="100" height="28" aria-hidden="true"><path d="M 5 20 Q 30 0 50 14 T 95 8" fill="none" stroke={drawColor} strokeWidth={drawWidth} strokeOpacity={brushOpacity} strokeLinecap="round"/></svg><button className="small-action" onClick={()=>{updateBrush({...defaultBrush});}}>Reset brush</button></div>}
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
-              <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><button className="small-action" onClick={exportSpriteSheet} disabled={exporting}>Sprite sheet PNG</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
+              <button className="small-action" onClick={exportGif} disabled={exporting}>Animated GIF</button><button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><button className="small-action" onClick={exportSpriteSheet} disabled={exporting}>Sprite sheet PNG</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
               <button className="small-action" onClick={exportJson}>Backup project</button><button className="small-action" onClick={()=>backupInputRef.current?.click()}>Restore backup</button><input ref={backupInputRef} type="file" accept=".json,application/json" hidden onChange={event=>{void importProjectBackup(event.target.files?.[0]);event.target.value='';}}/>
             </div>
