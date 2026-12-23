@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { authenticate, completeEmailVerification, completePasswordReset, currentUser, getToken, requestEmailVerification, requestPasswordReset, signOut, type CraftUser } from './api';
+import { authenticate, completeEmailVerification, completeGoogleSignIn, completePasswordReset, currentUser, getToken, requestEmailVerification, requestPasswordReset, signOut, type CraftUser } from './api';
 
 export default function AuthPanel(){
  const [user,setUser]=useState<CraftUser|null>(null);
@@ -16,6 +16,7 @@ export default function AuthPanel(){
  const [busy,setBusy]=useState(false);
  useEffect(()=>{if(getToken())currentUser().then(setUser).catch(()=>signOut().catch(()=>undefined));},[]);
  useEffect(()=>{const token=new URLSearchParams(window.location.search).get('verify');if(!token)return;completeEmailVerification(token).then(()=>{setNotice('Email verified successfully.');return getToken()?currentUser().then(setUser):undefined;}).catch(err=>setError(err instanceof Error?err.message:'Could not verify email')).finally(()=>{const url=new URL(window.location.href);url.searchParams.delete('verify');window.history.replaceState({},'',url.pathname+url.search+url.hash);setOpen(true);});},[]);
+ useEffect(()=>{const params=new URLSearchParams(window.location.search),code=params.get('google_code'),googleError=params.get('google_error');if(code){completeGoogleSignIn(code).then(next=>{setUser(next);setNotice('Signed in with Google.');window.dispatchEvent(new Event('craftos-auth-change'));}).catch(err=>setError(err instanceof Error?err.message:'Google sign-in failed')).finally(()=>{const url=new URL(window.location.href);url.searchParams.delete('google_code');url.searchParams.delete('google_error');window.history.replaceState({},'',url.pathname+url.search+url.hash);setOpen(true);});}else if(googleError){setError('Google sign-in could not be completed. Please try again.');const url=new URL(window.location.href);url.searchParams.delete('google_error');window.history.replaceState({},'',url.pathname+url.search+url.hash);setOpen(true);}},[]);
  async function submit(e:FormEvent){
   e.preventDefault();setBusy(true);setError('');
   try{const signedIn=await authenticate(email,password,displayName,register);setUser(signedIn);window.dispatchEvent(new Event('craftos-auth-change'));setPassword('');setNotice(register?(signedIn.verificationSent?'Account created. Check your inbox to verify your email.':'Account created, but email delivery is not configured yet.'):'Signed in successfully.');setOpen(true);}
@@ -33,6 +34,7 @@ export default function AuthPanel(){
     <div className="auth-title"><b>Choose a new password</b><small>Reset links expire after 30 minutes.</small></div><form onSubmit={finishReset}><input type="password" value={resetPassword} onChange={e=>setResetPassword(e.target.value)} placeholder="New password (10+ characters)" minLength={10} required/>{error&&<p className="auth-error">{error}</p>}<button className="auth-submit" disabled={busy}>{busy?'Updating…':'Update password'}</button></form>
    </>:forgot?<><div className="auth-title"><b>Reset your password</b><small>We’ll email you a secure reset link.</small></div><form onSubmit={sendReset}><input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address" required/>{error&&<p className="auth-error">{error}</p>}{notice&&<p className="auth-success">{notice}</p>}<button className="auth-submit" disabled={busy}>{busy?'Sending…':'Send reset link'}</button></form><button className="auth-switch" onClick={()=>{setForgot(false);setNotice('');setError('')}}>Back to sign in</button></>:<>
     <div className="auth-title"><b>{register?'Create your creator account':'Welcome back'}</b><small>{register?'Save projects to your CraftOS account.':'Sign in to sync and access your account.'}</small></div>
+    <button className="auth-submit" type="button" onClick={()=>{window.location.href='/api/auth/google/start';}}>Continue with Google</button>
     <form onSubmit={submit}>
      {register&&<input value={displayName} onChange={e=>setDisplayName(e.target.value)} placeholder="Display name" maxLength={80}/>}
      <input type="email" value={email} onChange={e=>setEmail(e.target.value)} placeholder="Email address" required/>
