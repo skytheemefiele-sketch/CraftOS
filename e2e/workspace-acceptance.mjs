@@ -79,6 +79,23 @@ try {
     }
   }
   console.log('P0-09: direct no-preset and named-preset routes');
+  await page.goto(base+'/motion/route-context-acceptance');
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  await page.getByLabel('Brush tip',{exact:true}).selectOption('square');
+  await page.getByLabel('Brush texture',{exact:true}).waitFor();
+  assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
+  await page.getByRole('button',{name:'Stroke eraser tool',exact:true}).click();
+  await page.getByLabel('Eraser preset',{exact:true}).selectOption('fine');
+  await page.getByLabel('Eraser hardness',{exact:true}).waitFor();
+  await page.getByLabel('Eraser opacity',{exact:true}).waitFor();
+  await page.getByLabel('Eraser pressure',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Select tool',exact:true}).click();
+  await page.getByText('Nothing selected. Select artwork or a bone to edit its properties.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Document settings',exact:true}).click();
+  assert.equal(await page.getByRole('tab',{name:'Document',exact:true}).getAttribute('aria-selected'),'true');
+  console.log('P0-18/20/21/27: contextual brush, eraser and empty selection controls');
   await page.goto(base+'/create');
   for (const name of ['Hero rig','Chibi rig','Tall rig']) {
     await page.getByRole('heading',{name,exact:true}).waitFor();
