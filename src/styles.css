@@ -39,3 +39,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .layer-picker select{max-width:90px;background:#111923;border:1px solid #344354;border-radius:4px;color:#cbd7e5;padding:4px;font-size:9px}
 
 .effect-picker select{background:#111923;border:1px solid #344354;border-radius:4px;color:#d8e5f1;padding:4px;font-size:9px}.pivot-control{display:flex;align-items:center;gap:3px;color:#8494a9;font-size:9px}.pivot-control input{width:52px;accent-color:#00e5ff}
+
+.rail-button.active{color:#00e5ff;border-color:#087b8a;background:#10242b}
