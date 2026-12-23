@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, Camera, Music2, CircleHelp, Download, FolderOpen, Grid3X3, Hand, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { deleteScene, listScenes, loadScene, saveScene } from './storage';
+import { traceScanContours } from './vectorize';
 import { archiveCloudProject, createCloudProject, getCloudProject, listCloudProjects, updateCloudProject, type CloudProject } from './api';
 
 function clamp(value: number, min: number, max: number) {
@@ -362,15 +363,29 @@ export default function App() {
   const redoDrawing = () => { if(!strokeRedo.length)return; setStrokes(strokeRedo[strokeRedo.length-1]); setStrokeRedo(items=>items.slice(0,-1)); setStrokeUndo(items=>[...items,strokes]); };
   const clearDrawings = () => { if(!strokes.length)return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); };
   const vectorizeScan = () => {
-    const image=imageRef.current,canvas=canvasRef.current;if(!image||!canvas){setCloudError('Import a paper scan before vectorizing.');return;}
-    const maxSide=640,ratio=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight)),width=Math.max(1,Math.round(image.naturalWidth*ratio)),height=Math.max(1,Math.round(image.naturalHeight*ratio));
-    const work=document.createElement('canvas');work.width=width;work.height=height;const context=work.getContext('2d',{willReadFrequently:true});if(!context)return;
-    context.filter=scanCleanup?'grayscale(1) contrast(1.65) brightness(1.08)':'grayscale(1)';context.drawImage(image,0,0,width,height);const pixels=context.getImageData(0,0,width,height).data;
-    const rect=canvas.getBoundingClientRect(),scale=Math.min(rect.width/image.naturalWidth,rect.height/image.naturalHeight),offsetX=(rect.width-image.naturalWidth*scale)/2,offsetY=(rect.height-image.naturalHeight*scale)/2;
-    const generated:{points:Vec2[];color:string;width:number}[]=[];
-    for(let y=1;y<height-1;y+=3){let start=-1;for(let x=0;x<=width;x++){const index=(y*width+x)*4;const dark=x<width&&pixels[index]*.299+pixels[index+1]*.587+pixels[index+2]*.114<vectorThreshold&&pixels[index+3]>40;if(dark&&start<0)start=x;if((!dark||x===width)&&start>=0){if(x-start>=2){const toPoint=(px:number):Vec2=>({x:clamp((offsetX+(px/width)*image.naturalWidth*scale)/rect.width,0.01,0.99),y:clamp((offsetY+(y/height)*image.naturalHeight*scale)/rect.height,0.01,0.99)});generated.push({points:[toPoint(start),toPoint(x-1)],color:'#171d27',width:1.4});}start=-1;}}if(generated.length>=1800)break;}
-    if(!generated.length){setCloudError('No dark linework found. Raise the threshold and try again.');return;}
-    setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,...generated]);setCloudError('Vectorized '+generated.length+' line segments. They are editable drawing strokes.');
+    const image=imageRef.current,canvas=canvasRef.current;
+    if(!image||!canvas){setCloudError('Import a paper scan before vectorizing.');return;}
+    const maxSide=900,ratio=Math.min(1,maxSide/Math.max(image.naturalWidth,image.naturalHeight));
+    const width=Math.max(1,Math.round(image.naturalWidth*ratio)),height=Math.max(1,Math.round(image.naturalHeight*ratio));
+    const work=document.createElement('canvas');work.width=width;work.height=height;
+    const context=work.getContext('2d',{willReadFrequently:true});if(!context)return;
+    context.filter=scanCleanup?'grayscale(1) contrast(1.65) brightness(1.08)':'grayscale(1)';
+    context.drawImage(image,0,0,width,height);
+    const contours=traceScanContours(context.getImageData(0,0,width,height),vectorThreshold);
+    const rect=canvas.getBoundingClientRect();
+    const scale=Math.min(rect.width/image.naturalWidth,rect.height/image.naturalHeight);
+    const offsetX=(rect.width-image.naturalWidth*scale)/2,offsetY=(rect.height-image.naturalHeight*scale)/2;
+    const generated=contours.map(contour=>({
+      points:contour.map(point=>({
+        x:clamp((offsetX+(point.x/width)*image.naturalWidth*scale)/rect.width,0.01,0.99),
+        y:clamp((offsetY+(point.y/height)*image.naturalHeight*scale)/rect.height,0.01,0.99)
+      })),
+      color:'#171d27',width:1.4
+    }));
+    if(!generated.length){setCloudError('No connected linework found. Raise the threshold and try again.');return;}
+    setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);
+    setStrokes(items=>[...items,...generated]);
+    setCloudError('Traced '+generated.length+' connected outline paths. They are editable strokes; complex overlaps may need cleanup.');
   };
 
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
