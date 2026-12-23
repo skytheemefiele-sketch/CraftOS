@@ -490,3 +490,5 @@ try {
   for(const shape of shapes.slice(1)){const first=shape.points[0],last=shape.points.at(-1);assert.ok(Math.hypot(first.x-last.x,first.y-last.y)<1e-6);}
   console.log('P1-05: polyline, polygon and freeform persisted');
 
+
+} finally { await browser.close(); }
