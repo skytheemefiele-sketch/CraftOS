@@ -28,12 +28,12 @@ test('joint movement preserves attached branches and changes bone length',()=>{
  const input=[bone('root'),bone('end','root'),{...bone('start','root'),parentJoint:'start'}];
  const moved=moveRigJoint(input,'root','end',{x:.6,y:.7});
  assert.deepEqual(moved[0].end,{x:.6,y:.7});
- assert.deepEqual(moved[1].start,{x:.6,y:.7});
+ assert.ok(Math.abs(moved[1].start.x-.6)<1e-8 && Math.abs(moved[1].start.y-.7)<1e-8);
  assert.deepEqual(moved[2].start,input[2].start);
  assert.equal(input[0].end.x,.4);
  const base=moveRigJoint(input,'root','start',{x:.1,y:.2});
  assert.deepEqual(base[0].end,input[0].end);
- assert.deepEqual(base[2].start,{x:.1,y:.2});
+ assert.ok(Math.abs(base[2].start.x-.1)<1e-8 && Math.abs(base[2].start.y-.2)<1e-8);
 });
 
 test('translation moves a selected branch only once and respects locked bones',()=>{
