@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, Camera, Music2, CircleHelp, Download, FolderOpen, Grid3X3, Hand, Move, Pencil, Play, RotateCcw, Save, Sparkles } from 'lucide-react';
+import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Move, Pencil, Play, RotateCcw, Save, Sparkles } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { deleteScene, listScenes, loadScene, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -28,7 +28,7 @@ export default function App() {
   const [sceneName, setSceneName] = useState('Untitled scene');
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw' | 'mesh' | 'bone'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw' | 'eraser' | 'mesh' | 'bone'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
   const [onionRange, setOnionRange] = useState(1);
@@ -449,6 +449,14 @@ export default function App() {
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left-viewportPan.x)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top-viewportPan.y)/rect.height,0.01,0.99)}; };
 
+  const eraseAt = (point:Vec2) => {
+    const canvas=canvasRef.current;if(!canvas)return;
+    const w=canvas.clientWidth,h=canvas.clientHeight,radius=Math.max(8,drawWidth*2.5);
+    const distanceToSegment=(p:Vec2,a:Vec2,b:Vec2)=>{const dx=(b.x-a.x)*w,dy=(b.y-a.y)*h,px=(p.x-a.x)*w,py=(p.y-a.y)*h,t=clamp((px*dx+py*dy)/(dx*dx+dy*dy||1),0,1);return Math.hypot(px-t*dx,py-t*dy);};
+    const next=strokes.filter(stroke=>{const limit=radius+stroke.width/2;if(stroke.points.length===1)return Math.hypot((point.x-stroke.points[0].x)*w,(point.y-stroke.points[0].y)*h)>limit;for(let i=1;i<stroke.points.length;i++)if(distanceToSegment(point,stroke.points[i-1],stroke.points[i])<=limit)return false;return true;});
+    if(next.length!==strokes.length){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(next);}
+  };
+
   const warpPoint = (point:Vec2):Vec2 => { const gx=clamp(point.x*2,0,2), gy=clamp(point.y*2,0,2); const col=Math.min(1,Math.floor(gx)), row=Math.min(1,Math.floor(gy)); const u=gx-col, v=gy-row; const a=meshPoints[row*3+col], b=meshPoints[row*3+col+1], c=meshPoints[(row+1)*3+col], d=meshPoints[(row+1)*3+col+1]; return {x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+(1-u)*v*c.x+u*v*d.x,y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+(1-u)*v*c.y+u*v*d.y}; };
 
   const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
@@ -456,6 +464,7 @@ export default function App() {
     if(customBoneDragRef.current){const point=canvasPoint(event);const drag=customBoneDragRef.current;if(point)setRig(current=>({...current,bones:current.bones.map(bone=>{if(bone.id!==drag.id||!bone.start||!bone.end)return bone;const next={x:clamp(point.x-drag.offset.x,0.01,0.99),y:clamp(point.y-drag.offset.y,0.01,0.99)};if(drag.part==='start'){const dx=next.x-bone.start.x,dy=next.y-bone.start.y;return {...bone,start:next,end:{x:clamp(bone.end.x+dx,0.01,0.99),y:clamp(bone.end.y+dy,0.01,0.99)}};}const length=Math.hypot(next.x-bone.start.x,next.y-bone.start.y);return {...bone,end:next,length:Math.max(0.02,Math.min(0.8,length))};})}));return;}
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
+    if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
     if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
     // but empty-space clicks must never fall through to moving the preset IK rig.
@@ -482,6 +491,7 @@ export default function App() {
       const distance=Math.hypot((meshPoints[nearest].x-point.x)*w,(meshPoints[nearest].y-point.y)*h);
       meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);return;
     }
+    if(activeTool==='eraser'){if(point)eraseAt(point);return;}
     if(activeTool==='draw'){if(point)setActiveStroke([point]);return;}
     if(activeTool==='select'&&point){
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
@@ -712,6 +722,7 @@ export default function App() {
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
           <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><Move size={19}/><small>View</small></button>
           <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Freehand drawing tool"><Pencil size={19}/><small>Draw</small></button>
+          <button className={activeTool === 'eraser' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('eraser');setPlaying(false);}} aria-label="Stroke eraser tool"><Eraser size={19}/><small>Eraser</small></button>
           <button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
           <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
           <div className="rail-spacer"/>
@@ -776,7 +787,7 @@ export default function App() {
               onPointerCancel={()=>{dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;setActiveStroke(null);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
-            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':activeTool==='draw'?'Draw directly on the canvas':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · empty space does not move the rig':'Drag root pivot to move character · target to pose arm'}</div>
+            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':activeTool==='eraser'?'ERASER':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':activeTool==='draw'?'Draw directly on the canvas':activeTool==='eraser'?'Drag across a stroke to erase the touched vector stroke':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · empty space does not move the rig':'Drag root pivot to move character · target to pose arm'}</div>
             <div className="zoom-control"><button onClick={()=>setZoom(v=>clamp(v-10,70,130))}>−</button><span>{zoom}%</span><button onClick={()=>setZoom(v=>clamp(v+10,70,130))}>+</button></div>
           </div>
 
