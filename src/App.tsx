@@ -369,7 +369,7 @@ export default function App() {
       const cel=layer&&exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):null;
       return cel?.meshes[cel.meshes.length-1];
     };
-    const paintStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, weightedMesh?:ArtworkMesh, strokeOpacity=1) => {
+    const paintStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, weightedMesh?:ArtworkMesh, strokeOpacity=1,tip:'round'|'square'='round',texture=0) => {
       if (points.length < 2) return;
       ctx.save();ctx.globalAlpha*=clamp(strokeOpacity,0,1);
       const mapPaintPoint=(point:Vec2):Vec2=>{
@@ -411,7 +411,7 @@ export default function App() {
         }
         if(close)ctx.closePath();
       };
-      ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
+      ctx.strokeStyle=color;ctx.lineCap=tip;ctx.lineJoin='round';ctx.setLineDash(texture>0?[Math.max(1,2+texture*5),Math.max(0.5,texture*3)]:[]);
       if(fillColor&&transformed.length>=3){tracePath(true);ctx.fillStyle=fillColor;ctx.fill();}
       for(let index=1;index<transformed.length;index++){
         const previous=transformed[index-1],current=transformed[index];
@@ -440,7 +440,7 @@ export default function App() {
             if(seen.has(identity))continue;
             seen.add(identity);
             ctx.save();ctx.globalAlpha=clamp(onionOpacity,0,1)*0.55;
-            for(const stroke of cel.strokes)paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layer.id,ghostFrame),stroke.opacity);
+            for(const stroke of cel.strokes)paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layer.id,ghostFrame),stroke.opacity,stroke.tip,stroke.texture);
             ctx.restore();
           }
         }
@@ -508,7 +508,7 @@ export default function App() {
         if(parent.blendMode!=='normal')blendMode=parent.blendMode;
         parentId=parent.parentId;
       }
-      if(visible){ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layerId,currentFrame),stroke.opacity);ctx.restore();}
+      if(visible){ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layerId,currentFrame),stroke.opacity,stroke.tip,stroke.texture);ctx.restore();}
     });
     });
     if(selectedNode&&!exporting&&!cameraPreview){
@@ -613,7 +613,7 @@ export default function App() {
         if (points.length < 2) return;
         ctx.save();ctx.globalAlpha*=clamp(strokeOpacity,0,1);
         if(fillColor){ctx.beginPath();ctx.moveTo(points[0].x*w,points[0].y*h);for(let i=1;i<points.length;i++){const previous=points[i-1],current=points[i];if(previous.handleOut||current.handleIn){const a=previous.handleOut??previous,b=current.handleIn??current;ctx.bezierCurveTo(a.x*w,a.y*h,b.x*w,b.y*h,current.x*w,current.y*h);}else ctx.lineTo(current.x*w,current.y*h);}ctx.closePath();ctx.fillStyle=fillColor;ctx.fill();}
-        ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
+        ctx.strokeStyle=color;ctx.lineCap=tip;ctx.lineJoin='round';ctx.setLineDash(texture>0?[Math.max(1,2+texture*5),Math.max(0.5,texture*3)]:[]);
         for(let index=1;index<points.length;index++){const previous=points[index-1],current=points[index];ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);if(previous.handleOut||current.handleIn){const a=previous.handleOut??previous,b=current.handleIn??current;ctx.bezierCurveTo(a.x*w,a.y*h,b.x*w,b.y*h,current.x*w,current.y*h);}else ctx.lineTo(current.x*w,current.y*h);const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();}
         ctx.restore();
       };
@@ -633,7 +633,7 @@ export default function App() {
         if(!visible)return;
         ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;
         ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';
-        drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,stroke.opacity);
+        drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,stroke.opacity,stroke.tip,stroke.texture);
         ctx.restore();
       });
       });
@@ -642,7 +642,7 @@ export default function App() {
         if(layer?.visible!==false){
           ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
           ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
-          drawBlankStroke(activeStroke,drawColor,documentBrushWidth(drawWidth,zoom,brush.sizeSpace),undefined,brushOpacity);
+          drawBlankStroke(activeStroke,drawColor,documentBrushWidth(drawWidth,zoom,brush.sizeSpace),undefined,brushOpacity,brush.tip,brush.texture);
           ctx.restore();
         }
       }
@@ -1575,7 +1575,7 @@ export default function App() {
     setCurrentFrame(target);
     setStrokes(nextLayers.flatMap(layer=>{
       const exposure=exposureAtFrame(layer,target),cel=layer.cels.find(c=>c.id===exposure?.sourceCelId);
-      return (cel?.strokes??[]).map(stroke=>({points:stroke.points,color:stroke.color,width:stroke.width,fillColor:stroke.fillColor,opacity:stroke.opacity,layerId:layer.id}));
+      return (cel?.strokes??[]).map(stroke=>({points:stroke.points,color:stroke.color,width:stroke.width,fillColor:stroke.fillColor,opacity:stroke.opacity,tip:stroke.tip,texture:stroke.texture,layerId:layer.id}));
     }));
   };
   const createTimelineCel=()=>{
@@ -1703,6 +1703,9 @@ export default function App() {
               <label className="draw-setting">Pressure curve · {pressureGamma.toFixed(2)} <input aria-label="Pressure curve" type="range" min="0.25" max="3" step="0.25" value={pressureGamma} onChange={event=>setPressureGamma(Number(event.target.value))}/></label>
               <label className="draw-setting">Start taper <input aria-label="Start taper" type="range" min="0" max="1" step="0.05" value={taperStart} onChange={event=>setTaperStart(Number(event.target.value))}/></label>
               <label className="draw-setting">End taper <input aria-label="End taper" type="range" min="0" max="1" step="0.05" value={taperEnd} onChange={event=>setTaperEnd(Number(event.target.value))}/></label>
+              <label className="draw-setting">Spacing <input aria-label="Brush spacing" type="range" min="0" max="1" step="0.05" value={brush.spacing} onChange={event=>updateBrush({spacing:Number(event.target.value)})}/></label>
+              <label className="draw-setting">Tip <select aria-label="Brush tip" value={brush.tip} onChange={event=>updateBrush({tip:event.target.value as 'round'|'square'})}><option value="round">Round</option><option value="square">Square</option></select></label>
+              <label className="draw-setting">Texture <input aria-label="Brush texture" type="range" min="0" max="1" step="0.05" value={brush.texture} onChange={event=>updateBrush({texture:Number(event.target.value)})}/></label>
               <label className="draw-setting">Live stabilization · {Math.round(brush.lag*100)}% lag <input aria-label="Live stabilization lag" type="range" min="0" max="0.9" step="0.05" value={brush.lag} onChange={event=>updateBrush({lag:Number(event.target.value)})}/></label>
               <label className="draw-setting">Brush sizing <select aria-label="Brush sizing space" value={brush.sizeSpace} onChange={event=>updateBrush({sizeSpace:event.target.value as BrushSettings['sizeSpace']})}><option value="document">Document space</option><option value="screen">Screen space</option></select></label>
               <button className="small-action" onClick={exportBrushPreset}>Export brush preset</button><button className="small-action" onClick={()=>brushPresetInput.current?.click()}>Import brush preset</button><input ref={brushPresetInput} hidden type="file" accept=".json,application/json" onChange={event=>{void importBrushPreset(event.target.files?.[0]);event.target.value='';}}/>
@@ -1748,7 +1751,7 @@ export default function App() {
                   setMarqueeStart(null);setActiveStroke(null);return;
                 }
                 if(activeTool==='lasso'&&completed&&completed.length>=3){const candidates=strokes.map((stroke,index)=>({stroke,index})).filter(({stroke})=>(stroke.layerId??layers[0]?.id)===activeLayerId);setSelectedStrokeIndices(lassoStrokeIndices(candidates.map(({stroke})=>stroke.points),completed).map(index=>candidates[index].index));setActiveStroke(null);drawingStartRef.current=null;return;}
-                if(completed&&completed.length>1){const points=taperStroke((activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?smoothStroke(completed,drawSmoothing):completed,taperStart,taperEnd);const baseWidth=documentBrushWidth(drawWidth,zoom,brush.sizeSpace);const width=activeTool==='pencil'?Math.max(1,baseWidth*0.65):activeTool==='sketch'?Math.max(1,baseWidth*0.8):baseWidth;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points,color:drawColor,width,opacity:brushOpacity,layerId:activeLayerId}]);}
+                if(completed&&completed.length>1){const points=taperStroke((activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?smoothStroke(completed,drawSmoothing):completed,taperStart,taperEnd);const baseWidth=documentBrushWidth(drawWidth,zoom,brush.sizeSpace);const width=activeTool==='pencil'?Math.max(1,baseWidth*0.65):activeTool==='sketch'?Math.max(1,baseWidth*0.8):baseWidth;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:brush.spacing>0?resampleStroke(points,Math.max(0.0005,brush.spacing*0.015)):points,color:drawColor,width,opacity:brushOpacity,tip:brush.tip,texture:brush.texture,layerId:activeLayerId}]);}
                 drawingStartRef.current=null;
                 setActiveStroke(null);
               }}
