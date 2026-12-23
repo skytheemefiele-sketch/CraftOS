@@ -319,6 +319,16 @@ try {
   const parentJoint=page.getByLabel('Custom bone parent joint',{exact:true});
   await parentJoint.selectOption('start');assert.equal(await parentJoint.inputValue(),'start');
   await parentJoint.selectOption('end');assert.equal(await parentJoint.inputValue(),'end');
+  const childPivot=page.getByLabel('Bone pivot x',{exact:true});
+  const childBefore=Number(await childPivot.inputValue());
+  await page.getByRole('button',{name:originalBoneName,exact:true}).first().click();
+  const parentBefore=Number(await childPivot.inputValue());
+  await childPivot.fill(String(parentBefore+.02));
+  await page.getByRole('button',{name:branchName,exact:true}).first().click();
+  assert.ok(Math.abs(Number(await childPivot.inputValue())-childBefore-.02)<.0001,'parent translation follows through to child');
+  await page.getByRole('button',{name:originalBoneName,exact:true}).first().click();
+  await childPivot.fill(String(parentBefore));
+  await page.getByRole('button',{name:branchName,exact:true}).first().click();
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
   console.log('P1-17: snap a new branch to an existing joint');
   // A bone drawn away from all existing joints must create an independent root.
