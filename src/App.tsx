@@ -74,6 +74,31 @@ export default function App() {
   const [localReload,setLocalReload]=useState(0);
   const [layers, setLayers] = useState<SceneLayer[]>([{id:'layer-ink',name:'Ink',visible:true,opacity:1}]);
   const [activeLayerId, setActiveLayerId] = useState('layer-ink');
+  const imageLayerInput=useRef<HTMLInputElement>(null);
+  const imageLayerCache=useRef(new Map<string,HTMLImageElement>());
+  const [imageLayerVersion,setImageLayerVersion]=useState(0);
+  useEffect(()=>{
+    let live=true;
+    const urls=new Set(layers.map(layer=>layer.imageDataUrl).filter((url):url is string=>!!url));
+    for(const url of imageLayerCache.current.keys())if(!urls.has(url))imageLayerCache.current.delete(url);
+    for(const url of urls){
+      if(imageLayerCache.current.has(url))continue;
+      const image=new Image();image.onload=()=>{if(live){imageLayerCache.current.set(url,image);setImageLayerVersion(v=>v+1);}};
+      image.src=url;
+    }
+    return()=>{live=false;};
+  },[layers]);
+  const importImageLayer=async(file?:File)=>{
+    if(!file)return;
+    if(file.size>8*1024*1024){setCloudError('Image must be 8 MB or smaller.');return;}
+    try{
+      const url=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file);});
+      const id='image-'+crypto.randomUUID();
+      setLayers(items=>[...items,{id,name:file.name,visible:true,locked:false,opacity:1,blendMode:'normal',imageDataUrl:url,imageTransform:{x:0.5,y:0.5,scale:1,rotation:0}}]);
+      setActiveLayerId(id);
+    }catch{setCloudError('Could not import image.');}
+  };
+
   const [strokeUndo,setStrokeUndo] = useState<SceneChunk['drawings'][]>([]);
   const [strokeRedo,setStrokeRedo] = useState<SceneChunk['drawings'][]>([]);
   const [drawColor,setDrawColor] = useState('#ff5ca8');
@@ -204,6 +229,21 @@ export default function App() {
       ctx.globalAlpha = 1;
     }
 
+    // Raster source layers retain their original data independently of vector strokes.
+    for(const layer of layers){
+      if(!layer.visible||!layer.imageDataUrl)continue;
+      const image=imageLayerCache.current.get(layer.imageDataUrl);if(!image)continue;
+      let opacity=layer.opacity,visible=true,parentId=animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??null;
+      const visited=new Set<string>();
+      while(parentId&&!visited.has(parentId)){visited.add(parentId);const parent=animationDocument?.layers.find(item=>item.id===parentId);if(!parent)break;visible=visible&&parent.visible;opacity*=parent.opacity;parentId=parent.parentId;}
+      if(!visible)continue;
+      const transform=layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0};
+      const fit=Math.min(w/image.naturalWidth,h/image.naturalHeight)*transform.scale;
+      const iw=image.naturalWidth*fit,ih=image.naturalHeight*fit;
+      ctx.save();ctx.globalAlpha=clamp(opacity,0,1);
+      ctx.globalCompositeOperation=layer.blendMode==='multiply'?'multiply':layer.blendMode==='screen'?'screen':layer.blendMode==='add'?'lighter':layer.blendMode==='overlay'?'overlay':'source-over';
+      ctx.translate(transform.x*w,transform.y*h);ctx.rotate(transform.rotation*Math.PI/180);ctx.drawImage(image,-iw/2,-ih/2,iw,ih);ctx.restore();
+    }
     if (showGrid && !exporting && !cameraPreview) {
       ctx.strokeStyle = 'rgba(151, 169, 194, .075)';
       ctx.lineWidth = 1;
@@ -533,7 +573,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -1227,6 +1267,8 @@ export default function App() {
               <button className="small-action" onClick={()=>scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>
               <button className="small-action" onClick={()=>audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>
               <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/>
+              <input ref={imageLayerInput} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={event=>{void importImageLayer(event.target.files?.[0]);event.target.value='';}}/>
+              <button className="small-action" onClick={()=>imageLayerInput.current?.click()}>Import artwork</button>
               <input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event=>{void importScan(event.target.files?.[0]);event.target.value='';}}/>
               {showProjectSettings&&<div className="project-settings"><label>Width <input aria-label="Document width" type="number" min="64" max="8192" value={documentWidth} onChange={event=>setDocumentWidth(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Height <input aria-label="Document height" type="number" min="64" max="8192" value={documentHeight} onChange={event=>setDocumentHeight(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><span>Canvas metadata is saved with the project.</span></div>}
               <button className="small-action" onClick={undoDrawing} disabled={!strokeUndo.length}>Undo</button>
@@ -1333,6 +1375,7 @@ export default function App() {
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
               <div className="layer-head"><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" title="Move layer up" aria-label="Move layer up" onClick={()=>moveLayer(layer.id,-1)}>↑</button><button className="small-action" title="Move layer down" aria-label="Move layer down" onClick={()=>moveLayer(layer.id,1)}>↓</button><button className="small-action" aria-label={layer.locked?'Unlock layer':'Lock layer'} title={layer.locked?'Unlock layer':'Lock layer'} onClick={()=>updateLayer(layer.id,{locked:!layer.locked})}>{layer.locked?<Lock size={13}/>:<Unlock size={13}/>}</button><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
               <div className="layer-edit"><input aria-label="Layer name" value={layer.name} onChange={event=>updateLayer(layer.id,{name:event.target.value})}/><label>Opacity <input aria-label={layer.name+' opacity'} type="range" min="0" max="1" step="0.05" value={layer.opacity} onChange={event=>updateLayer(layer.id,{opacity:Number(event.target.value)})}/></label><label>Blend <select aria-label={layer.name+' blend mode'} value={layer.blendMode??'normal'} onChange={event=>updateLayer(layer.id,{blendMode:event.target.value as NonNullable<SceneLayer['blendMode']>})}><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="add">Add</option><option value="overlay">Overlay</option></select></label></div>
+              {layer.imageDataUrl&&<div className="layer-edit">{(['x','y','scale','rotation'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' image '+field} type="number" step={field==='rotation'?1:0.05} value={(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0})[field]} onChange={event=>updateLayer(layer.id,{imageTransform:{...(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0}),[field]:Number(event.target.value)}})}/></label>)}</div>}
               <div className="layer-edit swap-edit"><input aria-label={layer.name+' swap group'} placeholder="Swap group (optional)" value={layer.swapGroup??''} onChange={event=>updateLayer(layer.id,{swapGroup:event.target.value||undefined})}/><input aria-label={layer.name+' swap option'} placeholder="Option name" value={layer.swapOption??''} onChange={event=>updateLayer(layer.id,{swapOption:event.target.value||undefined})}/><select aria-label={layer.name+' parent group'} value={animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??''} onChange={event=>setLayerGroup(layer.id,event.target.value||null)}><option value="">Root</option>{animationDocument?.layers.filter(item=>item.type==='group').map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></div>
             </div>)}
             {animationDocument?.layers.filter(layer=>layer.type==='group').map(group=><div className="layer-card group-card" key={group.id}><div className="layer-head"><strong className="layer-select">▸ {group.name}</strong><span className="layer-visible">{animationDocument.layers.filter(layer=>layer.parentId===group.id).length} children</span><button className="small-action" onClick={()=>setAnimationDocument(current=>current?{...current,layers:current.layers.map(layer=>layer.id===group.id?{...layer,visible:!layer.visible}:layer)}:current)}>{group.visible?"Hide":"Show"}</button><button className="small-action" onClick={()=>setAnimationDocument(current=>current?{...current,layers:current.layers.filter(layer=>layer.id!==group.id).map(layer=>layer.parentId===group.id?{...layer,parentId:null}:layer)}:current)} title="Remove group">×</button></div><label className="pivot-control">Group opacity <input aria-label={group.name+" opacity"} type="range" min="0" max="1" step="0.05" value={group.opacity} onChange={event=>setAnimationDocument(current=>current?{...current,layers:current.layers.map(layer=>layer.id===group.id?{...layer,opacity:Number(event.target.value)}:layer)}:current)}/></label></div>)}
