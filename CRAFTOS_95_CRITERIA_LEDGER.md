@@ -681,3 +681,9 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Added marquee selection, segment erasing, numeric node editing/deletion, endpoint joining, skew and alignment, vector eyedropper, brush spacing/tip/texture, and work-area export/audio controls.
 - Commits c639eaf, 3a79ef7, b7a15f1, 61a63c2, 222a435, 1dbbedc. CI #647 and #649 failed on unused imports; removed in 1cc8f59. CI #650 pending at time of writing. Browser acceptance and latest-head CI remain outstanding.
 - No status promotion for this batch: these are implementation advances, not 20 verified closures. Recount: 67 partial, 28 implemented/unverified, 0 verified, 0 not implemented; 95 total.
+
+## Five-criterion workspace browser acceptance batch
+- Added e2e/workspace-acceptance.mjs and CI Chromium execution in commits 384ecf3, c72283f and 5e460f1.
+- Targets P0-01 through P0-05: first Create option, blank stage/no rig hierarchy, editable Drawing 1, no rig after inspector navigation, optional Hero/Chibi/Tall templates.
+- Previous code CI run 51334739360 passed. Browser acceptance run on the new head has not yet been confirmed; do not mark these five VERIFIED until it passes and the checks cover the complete requirements.
+- Recount: 95 total, 67 partial, 28 implemented/unverified, 0 verified, 0 not implemented.
