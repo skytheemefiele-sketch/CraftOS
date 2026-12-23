@@ -392,3 +392,15 @@ test('v2 frame merge retains groups and parent relationships',()=>{
   assert.equal(merged.layers.find(layer=>layer.id==='group-1')?.type,'group');
   assert.equal(merged.layers.find(layer=>layer.id===base.layers[0].id)?.parentId,'group-1');
 });
+
+
+test('new cel exposures truncate prior holds and never overlap',()=>{
+  const doc=animationModel.createAnimationDocument('holds');
+  const layer=animationModel.createBlankCel(doc.layers[0],12,4);
+  assert.equal(layer.exposures.find(item=>item.frame===0)?.hold,12);
+  assert.equal(layer.exposures.find(item=>item.frame===12)?.hold,4);
+  assert.equal(animationModel.exposureAtFrame(layer,15)?.frame,12);
+  assert.equal(animationModel.exposureAtFrame(layer,16),null);
+  const checked={...doc,layers:[layer]};
+  assert.deepEqual(animationModel.validateAnimationDocument(checked),[]);
+});
