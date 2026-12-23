@@ -676,16 +676,58 @@ export default function App() {
 
         <section className="studio">
           <div className="studio-toolbar">
-            <div className="phase-tabs"><button className="phase active"><span>01</span> Setup</button><button className="phase"><span>02</span> Animate</button><button className="phase"><span>03</span> Render</button></div>
-            <div className="toolbar-right"><span className="fps-pill">24 FPS</span><button className="small-action" onClick={() => setShowGrid(v => !v)}>{showGrid ? 'Hide grid' : 'Show grid'}</button><button className="small-action" onClick={() => setOnionSkin(v => !v)}>{onionSkin ? 'Onion on' : 'Onion off'}</button>{onionSkin && <><label className="mini-range-label">Range <input className="mini-range" aria-label="Onion skin range" type="range" min="1" max="4" step="1" value={onionRange} onChange={event=>setOnionRange(Number(event.target.value))}/>{onionRange}</label><label className="mini-range-label">Opacity <input className="mini-range" aria-label="Onion skin opacity" type="range" min="0.1" max="0.6" step="0.05" value={onionOpacity} onChange={event=>setOnionOpacity(Number(event.target.value))}/></label></>}<label className="mini-range-label effect-picker">FX <select aria-label="Character visual effect" value={effectMode} onChange={event=>{const value=event.target.value as NonNullable<SceneChunk['effectMode']>;setEffectMode(value);setGlowEnabled(value==='glow');}}><option value="none">Off</option><option value="glow">Glow</option><option value="shadow">Shadow</option><option value="soft">Soft focus</option><option value="mono">Monochrome</option><option value="neon">Neon</option></select></label><button className="small-action" onClick={() => scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button><button className="small-action" onClick={() => audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>{audioDataUrl && <button className="small-action" onClick={() => {setAudioDataUrl(undefined);setAudioName(undefined);audioRef.current?.pause();}}>Clear audio</button>}<input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/><audio ref={audioRef} src={audioDataUrl} loop preload="auto" hidden/>{backgroundImage && <><button className="small-action" onClick={() => setScanCleanup(v => !v)}>{scanCleanup ? 'Clean scan on' : 'Clean scan off'}</button><label className="mini-range-label">Threshold <input className="mini-range" aria-label="Vectorization threshold" type="range" min="40" max="220" step="5" value={vectorThreshold} onChange={event=>setVectorThreshold(Number(event.target.value))}/>{vectorThreshold}</label><button className="small-action" onClick={vectorizeScan}>Vectorize scan</button><button className="small-action" onClick={() => {setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}<input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event => { void importScan(event.target.files?.[0]); event.target.value=''; }}/><label className="draw-setting layer-picker">Layer <select aria-label="Active drawing layer" value={activeLayerId} onChange={event=>setActiveLayerId(event.target.value)}>{layers.map(layer=><option key={layer.id} value={layer.id}>{layer.name}</option>)}</select></label><button className              onPointerDown={handleCanvasPointerDown}pan-mode'}
-              onPointerDown={event => {event.currentTarget.setPointerCapture(event.pointerId);if(activeTool==='bone'){const point=canvasPoint(event);if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}}else if(activeTool==='mesh'){const point=canvasPoint(event);if(point){const nearest=meshPoints.reduce((best,p,index)=>Math.hypot((p.x-point.x)*event.currentTarget.clientWidth,(p.y-point.y)*event.currentTarget.clientHeight)<Math.hypot((meshPoints[best].x-point.x)*event.currentTarget.clientWidth,(meshPoints[best].y-point.y)*event.currentTarget.clientHeight)?index:best,0);const distance=Math.hypot((meshPoints[nearest].x-point.x)*event.currentTarget.clientWidth,(meshPoints[nearest].y-point.y)*event.currentTarget.clientHeight);meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);}}else if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke([point]);}else if(activeTool==='select'){const point=canvasPoint(event);if(point){const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);const candidates=rig.bones.filter(b=>b.start&&b.end).map(b=>({bone:b,start:distance(point,b.start!),end:distance(point,b.end!)})).sort((a,b)=>Math.min(a.start,a.end)-Math.min(b.start,b.end));const hit=candidates[0];if(hit&&Math.min(hit.start,hit.end)<26){setSelectedBoneId(hit.bone.id);const part=hit.start<hit.end?'start':'end';const anchor=part==='start'?hit.bone.start!:hit.bone.end!;customBoneDragRef.current={id:hit.bone.id,part,offset:{x:point.x-anchor.x,y:point.y-anchor.y}};dragRef.current=false;}else{const root=rig.root;const target=rig.target;const distance=(p:Vec2)=>Math.hypot((p.x-(point?.x??0))*event.currentTarget.clientWidth,(p.y-(point?.y??0))*event.currentTarget.clientHeight);dragModeRef.current=point&&distance(root)<distance(target)&&distance(root)<28?'root':'target';dragRef.current=true;updateTarget(event);}}}}
+            <div className="phase-tabs"><button className="phase active">01 Setup</button><button className="phase">02 Animate</button><button className="phase">03 Render</button></div>
+            <div className="toolbar-right">
+              <span className="fps-pill">24 FPS</span>
+              <button className="small-action" onClick={()=>setShowGrid(v=>!v)}>{showGrid?'Hide grid':'Show grid'}</button>
+              <button className="small-action" onClick={()=>setOnionSkin(v=>!v)}>{onionSkin?'Onion on':'Onion off'}</button>
+              <button className="small-action" onClick={()=>scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>
+              <button className="small-action" onClick={()=>audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>
+              <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/>
+              <input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event=>{void importScan(event.target.files?.[0]);event.target.value='';}}/>
+              <button className="small-action" onClick={undoDrawing} disabled={!strokeUndo.length}>Undo</button>
+              <button className="small-action" onClick={redoDrawing} disabled={!strokeRedo.length}>Redo</button>
+              <label className="draw-setting">Ink <input type="color" value={drawColor} onChange={event=>setDrawColor(event.target.value)}/></label>
+              <label className="draw-setting">Size <input type="range" min="1" max="12" value={drawWidth} onChange={event=>setDrawWidth(Number(event.target.value))}/></label>
+              <button className="small-action" onClick={exportFrame}><Download size={14}/> PNG</button>
+              <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
+              <button className="small-action" onClick={exportJson}>Scene JSON</button>
+            </div>
+          </div>
+          <div className="canvas-wrap">
+            <div className="canvas-label"><span>VIEWPORT {activeTool==='mesh'?'· MESH WARP':activeTool==='bone'?'· CUSTOM BONE AUTHORING':''}</span><span>PORTRAIT · 9:16</span></div>
+            <canvas ref={canvasRef} className={activeTool==='select'?'rig-canvas':'rig-canvas pan-mode'}
+              onPointerDown={handleCanvasPointerDown}
               onPointerMove={updateTarget}
-              onPointerUp={() => {dragRef.current=false;meshDragRef.current=null;if(customBoneDragRef.current){customBoneDragRef.current=null;return;}if(activeTool==='bone'){if(boneDraftStart&&boneDraftEnd){const dx=(boneDraftEnd.x-boneDraftStart.x)*canvasRef.current!.clientWidth,dy=(boneDraftEnd.y-boneDraftStart.y)*canvasRef.current!.clientHeight;const pixelLength=Math.hypot(dx,dy);if(pixelLength>8){const parent=rig.bones.filter(b=>b.end).map(b=>({bone:b,distance:Math.hypot((b.end!.x-boneDraftStart.x)*canvasRef.current!.clientWidth,(b.end!.y-boneDraftStart.y)*canvasRef.current!.clientHeight)})).sort((a,b)=>a.distance-b.distance)[0];const parentId=parent&&parent.distance<22?parent.bone.id:null;const start=parent?.distance!==undefined&&parent.distance<22?parent.bone.end!:boneDraftStart;const id='custom-'+crypto.randomUUID();setRig(current=>({...current,bones:[...current.bones,{id,name:'Bone '+(current.bones.filter(b=>b.start&&b.end).length+1),parentId,length:Math.hypot(boneDraftEnd.x-start.x,boneDraftEnd.y-start.y),angle:0,start,end:boneDraftEnd}]}));setSelectedBoneId(id);}}setBoneDraftStart(null);setBoneDraftEnd(null);return;}const completed=activeStroke;if(completed&&completed.length>1){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:completed,color:drawColor,width:drawWidth,layerId:activeLayerId}]);}setActiveStroke(null);}}
-              onPointerCancel={() => {dragRef.current=false;meshDragRef.current=null;customBoneDragRef.current=null;setActiveStroke(null);}}
+              onPointerUp={()=>{
+                dragRef.current=false;meshDragRef.current=null;
+                if(customBoneDragRef.current){customBoneDragRef.current=null;return;}
+                if(activeTool==='bone'){
+                  if(boneDraftStart&&boneDraftEnd){
+                    const canvas=canvasRef.current;
+                    if(canvas){
+                      const dx=(boneDraftEnd.x-boneDraftStart.x)*canvas.clientWidth,dy=(boneDraftEnd.y-boneDraftStart.y)*canvas.clientHeight;
+                      if(Math.hypot(dx,dy)>8){
+                        const parent=rig.bones.filter(item=>item.end).map(item=>({bone:item,distance:Math.hypot((item.end!.x-boneDraftStart.x)*canvas.clientWidth,(item.end!.y-boneDraftStart.y)*canvas.clientHeight)})).sort((x,y)=>x.distance-y.distance)[0];
+                        const parentId=parent&&parent.distance<22?parent.bone.id:null;
+                        const start=parent&&parent.distance<22?parent.bone.end!:boneDraftStart;
+                        const id='custom-'+crypto.randomUUID();
+                        setRig(current=>({...current,bones:[...current.bones,{id,name:'Bone '+(current.bones.filter(item=>item.start&&item.end).length+1),parentId,length:Math.hypot(boneDraftEnd.x-start.x,boneDraftEnd.y-start.y),angle:0,start,end:boneDraftEnd}]}));
+                        setSelectedBoneId(id);
+                      }
+                    }
+                  }
+                  setBoneDraftStart(null);setBoneDraftEnd(null);return;
+                }
+                const completed=activeStroke;
+                if(completed&&completed.length>1){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points:completed,color:drawColor,width:drawWidth,layerId:activeLayerId}]);}
+                setActiveStroke(null);
+              }}
+              onPointerCancel={()=>{dragRef.current=false;meshDragRef.current=null;customBoneDragRef.current=null;setActiveStroke(null);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
-            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint') :activeTool==='select'?'Select and drag custom bone joints · root moves character · target poses arm':'Drag root pivot to move character · target to pose arm'}</div>
-            <div className="zoom-control"><button onClick={() => setZoom(v => clamp(v - 10, 70, 130))}>−</button><span>{zoom}%</span><button onClick={() => setZoom(v => clamp(v + 10, 70, 130))}>+</button></div>
+            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'PEN':activeTool==='bone'?'BONE':'DRAG'}</span> {activeTool==='draw'?'Draw directly on the canvas':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · root moves character · target poses arm':'Drag root pivot to move character · target to pose arm'}</div>
+            <div className="zoom-control"><button onClick={()=>setZoom(v=>clamp(v-10,70,130))}>−</button><span>{zoom}%</span><button onClick={()=>setZoom(v=>clamp(v+10,70,130))}>+</button></div>
           </div>
 
           <div className="timeline">
