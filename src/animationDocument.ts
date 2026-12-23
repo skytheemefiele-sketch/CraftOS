@@ -644,6 +644,37 @@ export function createBoundArtworkMesh(layer:AnimationLayer,frame:number,meshId:
   return {...next,cels:next.cels.map(cel=>cel.id===exposure!.sourceCelId?{...cel,meshes:[...cel.meshes.filter(item=>item.id!==meshId),mesh]}:cel)};
 }
 
+/** Deform an artwork point using nearby mesh vertices and their normalized bone weights. */
+export function deformPointWithArtworkMesh(point:Vec2,mesh:ArtworkMesh,bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):Vec2 {
+  if(!mesh.vertices.length)return {...point};
+  const candidates=mesh.vertices.map(vertex=>({vertex,distance:Math.hypot(vertex.position.x-point.x,vertex.position.y-point.y)})).sort((a,b)=>a.distance-b.distance).slice(0,3);
+  if(candidates[0]?.distance<1e-8)return deformVertex(candidates[0].vertex.position,candidates[0].vertex.influences,bones,poses);
+  let x=0,y=0,total=0;
+  for(const candidate of candidates){
+    const spatial=1/Math.max(1e-6,candidate.distance*candidate.distance);
+    const deformed=deformVertex(candidate.vertex.position,candidate.vertex.influences,bones,poses);
+    x+=deformed.x*spatial;y+=deformed.y*spatial;total+=spatial;
+  }
+  return total?{x:x/total,y:y/total}:{...point};
+}
+function deformVertex(position:Vec2,influences:VertexInfluence[],bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):Vec2 {
+  let x=0,y=0,total=0;
+  for(const influence of influences){
+    const bone=bones.find(item=>item.id===influence.boneId),pose=poses.get(influence.boneId);
+    if(!bone||!pose||influence.weight<=0)continue;
+    const bindAngle=Math.atan2(bone.bindEnd.y-bone.bindStart.y,bone.bindEnd.x-bone.bindStart.x);
+    const bindLength=Math.hypot(bone.bindEnd.x-bone.bindStart.x,bone.bindEnd.y-bone.bindStart.y)||1;
+    const localX=(position.x-bone.bindStart.x)*Math.cos(bindAngle)+(position.y-bone.bindStart.y)*Math.sin(bindAngle);
+    const localY=-(position.x-bone.bindStart.x)*Math.sin(bindAngle)+(position.y-bone.bindStart.y)*Math.cos(bindAngle);
+    const poseAngle=Math.atan2(pose.end.y-pose.start.y,pose.end.x-pose.start.x);
+    const scale=Math.hypot(pose.end.x-pose.start.x,pose.end.y-pose.start.y)/bindLength;
+    x+=(pose.start.x+Math.cos(poseAngle)*localX*scale-Math.sin(poseAngle)*localY)*influence.weight;
+    y+=(pose.start.y+Math.sin(poseAngle)*localX*scale+Math.cos(poseAngle)*localY)*influence.weight;
+    total+=influence.weight;
+  }
+  return total?{x:x/total,y:y/total}:{...position};
+}
+
 /** Paint one vertex of an exposed artwork mesh and return a new immutable layer. */
 export function paintArtworkMeshVertex(layer:AnimationLayer,frame:number,meshId:string,vertexIndex:number,boneId:string,amount:number,bones:Bone2[],mode:'add'|'subtract'='add'):AnimationLayer {
   if(layer.locked)throw new Error('Cannot edit a locked layer');
