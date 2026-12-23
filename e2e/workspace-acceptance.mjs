@@ -221,7 +221,10 @@ try {
   const presetPath=await presetDownload.path();
   assert.ok(presetPath);
   await page.getByRole('button',{name:'Reset brush',exact:true}).click();
-  await page.locator('input[type="file"][accept=".json,application/json"]').setInputFiles(presetPath);
+  const chooserPromise=page.waitForEvent('filechooser');
+  await page.getByRole('button',{name:'Import brush preset',exact:true}).click();
+  const chooser=await chooserPromise;
+  await chooser.setFiles(presetPath);
   await page.waitForFunction(()=>document.querySelector('[aria-label="Brush spacing"]')?.value==='0.65');
   assert.equal(await page.getByLabel('Brush tip',{exact:true}).inputValue(),'square');
   assert.equal(await page.getByLabel('Live stabilization lag',{exact:true}).inputValue(),'0.45');
