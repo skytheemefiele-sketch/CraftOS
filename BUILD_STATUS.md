@@ -60,3 +60,20 @@ Per BUILD_POLICY.md, defer user/device acceptance until the integrated feature s
 - The new document captures Moho, Harmony Premium and Animate tool/workflow families; the Craft Motion project, drawing, selection, inspector, layer, rigging, binding, mesh, timeline, audio, camera, effects, import/export and collaboration findings; adopt/adapt/defer/avoid decisions; and acceptance/test requirements.
 - This is a documentation/backlog update only. It does not mark any newly listed capability as implemented, runtime-verified or device-accepted.
 - Continue to follow [BUILD_POLICY.md](./BUILD_POLICY.md): finish the integrated engineering scope before the single consolidated user/device acceptance cycle.
+
+
+## Authorised master-build progress (2026-12-23)
+
+The authorised 16-stage build has started on branch `craftos/build-2026-12-23` (PR #2). These are implementation changes, not a completion claim:
+
+- Select pointer movement no longer falls through to moving the preset root/IK target when a custom-bone handle is not being dragged. Custom-bone endpoint dragging remains available.
+- View now has viewport-only drag panning. Rendering applies a view translation and pointer input is mapped back through the inverse translation so the document coordinates are not changed by navigation.
+- Create now offers Blank canvas first. The `preset=blank` path opens an empty visible stage, and the scene stores a `showCharacter` flag so existing Hero/Chibi/Tall scenes retain their visible character. This is an incremental blank-stage workflow; the legacy scene model still carries a hidden starter rig internally.
+- Drawing layers now have Normal, Multiply, Screen, Add and Overlay blend-mode choices, applied while rendering their strokes.
+
+### Verification state for this branch
+- The branch has not been merged or deployed.
+- Main-branch CI was green before this branch. No CI run has yet appeared for the current PR head, so these edits are not yet TypeScript/build-verified.
+- No browser interaction, local/cloud save round-trip, export, or device acceptance has been performed for these changes.
+- The original uploaded research DOCX files have now been reopened and inspected. They reinforce P0 priorities around blank documents, correct Select/Pan routing and contextual inspector; they explicitly defer advanced mesh deformation, Smart Bones, node compositing and AI lip-sync beyond V1.
+- The build's remaining milestones are still open. The gated final acceptance stage has not started.
