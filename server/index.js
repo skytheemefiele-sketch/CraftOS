@@ -124,6 +124,11 @@ app.get('/api/projects',auth,db,async(q,s)=>{const r=await pool.query('select id
 app.post('/api/projects',auth,db,async(q,s)=>{const{name,aspectRatio='9:16',document={}}=q.body||{};if(!name||typeof name!=='string')return s.status(400).json({error:'project_name_required'});try{await enforceProjectStorage(q.user.sub,document,null)}catch(e){if(e.code==='STORAGE_QUOTA')return s.status(413).json({error:'storage_quota_exceeded'});throw e;}const limit=await pool.query("select coalesce((select (value#>>'{}')::int from admin_config where key='free_project_limit'),5) as n");const c=await pool.query('select count(*)::int total from projects where user_id=$1 and archived_at is null',[q.user.sub]);if(c.rows[0].total>=limit.rows[0].n)return s.status(409).json({error:'free_project_limit_reached'});const r=await pool.query('insert into projects(user_id,name,aspect_ratio,document) values($1,$2,$3,$4) returning id,name,aspect_ratio,revision,document,updated_at',[q.user.sub,name.slice(0,100),aspectRatio,document]);s.status(201).json({project:r.rows[0]})});
 
 
+app.get('/api/render/jobs',auth,db,async(q,s)=>{const r=await pool.query('select id,project_id,status,progress,output_url,error_message,estimated_cost,actual_cost,created_at,updated_at,completed_at from gpu_render_jobs where user_id=$1 order by created_at desc limit 50',[q.user.sub]);s.json({jobs:r.rows});});
+app.get('/api/render/jobs/:id',auth,db,async(q,s)=>{const r=await pool.query('select id,project_id,status,progress,output_url,error_message,estimated_cost,actual_cost,created_at,updated_at,completed_at from gpu_render_jobs where id=$1 and user_id=$2',[q.params.id,q.user.sub]);if(!r.rowCount)return s.status(404).json({error:'render_job_not_found'});s.json({job:r.rows[0]});});
+app.post('/api/render/jobs',auth,userActionLimit('gpu-render',4,60*60*1000),db,async(q,s)=>{const{projectId,outputFormat='mp4',requestKey}=q.body||{};if(typeof projectId!=='string'||!['mp4','webm'].includes(outputFormat)||requestKey!==undefined&&(typeof requestKey!=='string'||requestKey.length<8||requestKey.length>100))return s.status(400).json({error:'invalid_render_request'});const flags=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);const config=Object.fromEntries(flags.rows.map(x=>[x.key,x.value]));if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true'))return s.status(503).json({error:'gpu_rendering_disabled'});if(!(Number(config.daily_gpu_spend_cap)>0))return s.status(503).json({error:'gpu_spend_cap_not_configured'});if(!process.env.GPU_ENDPOINT_URL||!process.env.GPU_ENDPOINT_TOKEN)return s.status(503).json({error:'gpu_provider_not_configured'});const project=await pool.query('select id,document from projects where id=$1 and user_id=$2 and archived_at is null',[projectId,q.user.sub]);if(!project.rowCount)return s.status(404).json({error:'project_not_found'});if(requestKey){const existing=await pool.query('select id,project_id,status,progress,created_at from gpu_render_jobs where user_id=$1 and request_key=$2',[q.user.sub,requestKey]);if(existing.rowCount)return s.status(200).json({job:existing.rows[0],reused:true});}const created=await pool.query("insert into gpu_render_jobs(user_id,project_id,request_key,request_payload) values($1,$2,$3,$4) returning id,project_id,status,progress,created_at",[q.user.sub,projectId,requestKey||null,{scene:project.rows[0].document,outputFormat}]);s.status(202).json({job:created.rows[0]});});
+app.post('/api/render/jobs/:id/cancel',auth,db,async(q,s)=>{const r=await pool.query("update gpu_render_jobs set status='cancelled',error_message='Cancelled by creator',updated_at=now(),completed_at=now() where id=$1 and user_id=$2 and status='queued' returning id,status",[q.params.id,q.user.sub]);if(!r.rowCount)return s.status(409).json({error:'job_not_queued_or_not_found'});s.json({job:r.rows[0]});});
+app.get('/api/admin/render/jobs',auth,admin,db,async(_q,s)=>{const r=await pool.query("select j.id,j.project_id,j.status,j.progress,j.estimated_cost,j.actual_cost,j.error_message,j.created_at,u.email from gpu_render_jobs j join users u on u.id=j.user_id order by j.created_at desc limit 100");s.json({jobs:r.rows});});
 app.get('/api/assets',auth,db,async(q,s)=>{const r=await pool.query("select id,project_id,mime_type,size_bytes,upload_status,created_at from assets where user_id=$1 and is_temporary=false order by created_at desc limit 100",[q.user.sub]);s.json({assets:r.rows})});
 app.post('/api/assets/upload-url',auth,userActionLimit('asset-upload',30,60*60*1000),db,async(q,s)=>{
  if(!b2)return s.status(503).json({error:'object_storage_not_configured'});
@@ -215,6 +220,49 @@ app.put('/api/admin/config/:key',auth,admin,db,async(q,s)=>{const allowed=new Se
 app.use(express.static(root));app.get('*',async(q,s,n)=>{if(q.path.startsWith('/api/'))return n();try{s.type('html').send(await readFile(path.join(root,'index.html'),'utf8'))}catch{s.status(503).send('CraftOS frontend is building.')}});
 app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.status(500).json({error:'internal_server_error'})});
 
+let gpuWorkerBusy=false;
+async function syncGpuRenderJobs(){
+ if(gpuWorkerBusy||!pool||!process.env.GPU_ENDPOINT_URL||!process.env.GPU_ENDPOINT_TOKEN)return;
+ gpuWorkerBusy=true;
+ const endpoint=process.env.GPU_ENDPOINT_URL.replace(/\\/+$/,'');
+ try{
+  const configRows=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);
+  const config=Object.fromEntries(configRows.rows.map(x=>[x.key,x.value]));
+  if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true'))return;
+  const cap=Number(config.daily_gpu_spend_cap||0);if(!(cap>0))return;
+  const spentResult=await pool.query("select coalesce(sum(actual_cost),0)::numeric spent from gpu_render_jobs where created_at>=date_trunc('day',now())");
+  const spent=Number(spentResult.rows[0].spent||0),remaining=Math.max(0,cap-spent);
+  if(remaining>0){
+   const claimed=await pool.query("update gpu_render_jobs set status='submitted',started_at=coalesce(started_at,now()),updated_at=now() where id=(select id from gpu_render_jobs where status='queued' order by created_at for update skip locked limit 1) returning id,project_id,request_payload");
+   if(claimed.rowCount){
+    const job=claimed.rows[0];
+    try{
+     const response=await fetch(endpoint+'/jobs',{method:'POST',headers:{Authorization:'Bearer '+process.env.GPU_ENDPOINT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({jobId:job.id,projectId:job.project_id,...job.request_payload,budgetRemaining:remaining}),signal:AbortSignal.timeout(20000)});
+     if(!response.ok)throw new Error('gpu_provider_submit_'+response.status);
+     const data=await response.json(),providerId=String(data.id||data.jobId||'');
+     const allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']);
+     const status=allowed.has(data.status)?data.status:(providerId?'submitted':'failed');
+     const outputUrl=typeof data.outputUrl==='string'&&data.outputUrl.startsWith('https://')?data.outputUrl:null;
+     const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
+     const estimatedCost=Number.isFinite(Number(data.estimatedCost))?Math.max(0,Number(data.estimatedCost)):0;
+     await pool.query("update gpu_render_jobs set provider_job_id=$2,status=$3,progress=$4,output_url=$5,error_message=$6,estimated_cost=$7,actual_cost=$8,provider_payload=$9,updated_at=now(),completed_at=case when $3 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,providerId||null,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(data.error||'').slice(0,500),estimatedCost,actualCost,data]);
+    }catch(error){await pool.query("update gpu_render_jobs set status='failed',error_message=$2,updated_at=now(),completed_at=now() where id=$1",[job.id,String(error.message||'provider_error').slice(0,500)]);}
+   }
+  }
+  const active=await pool.query("select id,provider_job_id from gpu_render_jobs where status in('submitted','running') and provider_job_id is not null order by updated_at limit 8");
+  for(const job of active.rows){
+   try{
+    const response=await fetch(endpoint+'/jobs/'+encodeURIComponent(job.provider_job_id),{headers:{Authorization:'Bearer '+process.env.GPU_ENDPOINT_TOKEN},signal:AbortSignal.timeout(15000)});
+    if(!response.ok)throw new Error('gpu_provider_poll_'+response.status);
+    const data=await response.json(),allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']),status=allowed.has(data.status)?data.status:'running';
+    const outputUrl=typeof data.outputUrl==='string'&&data.outputUrl.startsWith('https://')?data.outputUrl:null;
+    const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
+    await pool.query("update gpu_render_jobs set status=$2,progress=$3,output_url=coalesce($4,output_url),error_message=$5,actual_cost=greatest(actual_cost,$6),provider_payload=$7,updated_at=now(),completed_at=case when $2 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(data.error||'').slice(0,500),actualCost,data]);
+   }catch(error){console.warn('gpu_job_poll_failed',job.id,error.message);}
+  }
+ }catch(error){console.warn('gpu_worker_cycle_failed',error.message);}finally{gpuWorkerBusy=false;}
+}
+
 async function cleanupExpiredAssets(){
  if(!pool)return;
  try{
@@ -224,4 +272,5 @@ async function cleanupExpiredAssets(){
 }
 
 setTimeout(()=>void cleanupExpiredAssets(),15000);setInterval(()=>void cleanupExpiredAssets(),60*60*1000).unref();
+setTimeout(()=>void syncGpuRenderJobs(),20000);setInterval(()=>void syncGpuRenderJobs(),15000).unref();
 app.listen(PORT,'0.0.0.0',()=>console.log('CraftOS listening on '+PORT));
