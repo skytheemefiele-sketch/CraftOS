@@ -1008,7 +1008,21 @@ export default function App() {
   const undoDrawing = () => { if(!strokeUndo.length)return; setStrokes(strokeUndo[strokeUndo.length-1]); setStrokeUndo(items=>items.slice(0,-1)); setStrokeRedo(items=>[...items,strokes]); };
   const redoDrawing = () => { if(!strokeRedo.length)return; setStrokes(strokeRedo[strokeRedo.length-1]); setStrokeRedo(items=>items.slice(0,-1)); setStrokeUndo(items=>[...items,strokes]); };
   const clearDrawings = () => { if(!strokes.length)return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); };
-  const clearSceneArtwork = () => { if(!window.confirm('Clear all artwork, reference images and audio from this project?'))return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); setBackgroundImage(undefined); setScanCleanup(false); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setCustomRigBinding(false); setShowCharacter(false); setSelectedBoneId(null); setRig(createRigPreset('hero')); setKeyframes([{frame:0,target:createRigPreset('hero').target,root:createRigPreset('hero').root,easing:'linear'}]); setCurrentFrame(0); setActiveTool('draw'); };
+  const clearSceneArtwork = () => {
+    if(!window.confirm('Clear all drawings on every frame, reference images, audio and rig animation from this project?'))return;
+    const blankRig=createRigPreset('hero');
+    const blankKeys:MotionKeyframe[]=[{frame:0,target:blankRig.target,root:blankRig.root,easing:'linear'}];
+    const blankLayers:SceneLayer[]=[{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}];
+    const blankScene=makeScene(blankRig,[],blankKeys,undefined,false,undefined,undefined,false,1,0.32,sceneId,sceneName,blankLayers,'none',defaultMeshPoints(),false,false,documentWidth,documentHeight);
+    blankScene.durationFrames=animationDocument?.durationFrames??blankScene.durationFrames;
+    blankScene.fps=animationDocument?.fps??blankScene.fps;
+    const blankDocument=sceneToAnimationDocument(blankScene,0);
+    setAnimationDocument(blankDocument);setStrokes([]);setStrokeUndo([]);setStrokeRedo([]);setLayers(blankLayers);setActiveLayerId('layer-ink');
+    setBackgroundImage(undefined);setScanCleanup(false);setAudioDataUrl(undefined);setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);
+    setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]);setCustomRigBinding(false);setShowCharacter(false);setSelectedBoneId(null);
+    setRig(blankRig);setKeyframes(blankKeys);setCurrentFrame(0);setPlaying(false);setActiveTool('draw');
+    setEffectMode('none');setGlowEnabled(false);setMeshPoints(defaultMeshPoints());
+  };
   const vectorizeScan = () => {
     const image=imageRef.current,canvas=canvasRef.current;
     if(!image||!canvas){setCloudError('Import a paper scan before vectorizing.');return;}
