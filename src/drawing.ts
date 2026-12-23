@@ -106,7 +106,7 @@ export function lassoStrokeIndices(strokes:Vec2[][],polygon:Vec2[]):number[]{
     if(abD===0&&on(a,d,b))return true;
     if(cdA===0&&on(c,a,d))return true;
     if(cdB===0&&on(c,b,d))return true;
-    return abC!==abD&&cdA!==cdB;
+    return abC*abD<0&&cdA*cdB<0;
   };
   return strokes.flatMap((points,index)=>{
     if(points.some(point=>isPointInPolygon(point,polygon))||polygon.some(point=>hitTestStroke(point,points,1e-4)))return [index];
