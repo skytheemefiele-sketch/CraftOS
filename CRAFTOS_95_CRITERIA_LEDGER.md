@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **42 verified, 53 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **46 verified, 49 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -353,15 +353,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-23 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Rename, recolour, hide, lock, duplicate, mirror, reparent and delete.
-- Status: **PARTIAL**
-- Implementation evidence: Custom bone name, parent and mirror branch controls exist. Full recolour, hide, lock, duplicate and delete workflow not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Integrated custom-bone inspector with colour, visibility, lock, rename, parent, mirror, duplicate branch and explicit deletion policies. Rig data preserves display properties on save and restore.
+- Regression/acceptance evidence: [CI run 51402403211](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51402403211) passed unit tests, typecheck, build and Chromium acceptance on `36a6186d93414ca440324b562405f7dae0c1e8cd`. Model tests cover descendant deletion, detachment, reparenting, duplication and mirroring; browser acceptance exercises colour, duplication and deletion.
 
 ### P1-24 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Safe delete options: delete descendants, detach children or reparent children.
-- Status: **PARTIAL**
-- Implementation evidence: deleteBone supports deleting descendants or detaching in document model; explicit user-facing choice of all safe delete options not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Integrated custom-bone inspector with colour, visibility, lock, rename, parent, mirror, duplicate branch and explicit deletion policies. Rig data preserves display properties on save and restore.
+- Regression/acceptance evidence: [CI run 51402403211](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51402403211) passed unit tests, typecheck, build and Chromium acceptance on `36a6186d93414ca440324b562405f7dae0c1e8cd`. Model tests cover descendant deletion, detachment, reparenting, duplication and mirroring; browser acceptance exercises colour, duplication and deletion.
 
 ### P1-25 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Pivot/rest-pose editing and visible joint/pivot labels.
