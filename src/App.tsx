@@ -4,6 +4,7 @@ import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints
 import { restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
+import { playbackFrame } from './playback';
 import { deleteProject, listScenes, loadAnimationDocument, loadScene, saveProject } from './storage';
 import { readLibrary, writeLibrary, instantiateLibraryRig, mirrorRigBranch, type LibraryEntry } from './studioLibrary';
 import { traceScanContours } from './vectorize';
@@ -632,15 +633,10 @@ export default function App() {
     if(!playing){audioRef.current?.pause();audioStartedRef.current=false;return;}
     const fps=animationDocument?.fps??24,duration=animationDocument?.durationFrames??72;
     const loop=animationDocument?.loop;
-    const first=loop?.enabled?loop.start:0,last=loop?.enabled?loop.end:duration-1;
     let baseFrame=currentFrame,baseTime=performance.now(),previous=currentFrame,handle=0;
     const tick=(now:number)=>{
-      const elapsed=Math.floor((now-baseTime)*fps/1000);
-      let next=baseFrame+elapsed;
-      if(next>last){
-        if(!loop?.enabled){if(previous!==last)seekFrame(last,false);setPlaying(false);return;}
-        next=first+(next-first)%Math.max(1,last-first+1);
-      }
+      const {frame:next,finished}=playbackFrame(baseFrame,now-baseTime,fps,duration,loop);
+      if(finished){if(previous!==next)seekFrame(next,false);setPlaying(false);return;}
       const audio=audioRef.current;
       if(audio){
         const time=(next-audioOffsetFrames)/fps;
