@@ -390,6 +390,7 @@ try {
   const before=await artworkBounds(await downloadFrame());assert.ok(before.right>before.left);
   await page.getByLabel('Camera Zoom',{exact:true}).fill('1.5');
   const after=await artworkBounds(await downloadFrame());
+  console.log('Camera export bounds',before,after,'zoom',await page.getByLabel('Camera Zoom',{exact:true}).inputValue());
   assert.ok(after.right-after.left>(before.right-before.left)*1.3,'camera zoom must affect exported art');
   await page.getByLabel('Camera Centre X',{exact:true}).fill('0.55');
   const shifted=await artworkBounds(await downloadFrame());
