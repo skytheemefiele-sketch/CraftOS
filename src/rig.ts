@@ -4,6 +4,7 @@ export type Bone = {
   id: string;
   name: string;
   parentId: string | null;
+  parentJoint?: 'start'|'end';
   length: number;
   angle: number;
   pivot?: Vec2;
