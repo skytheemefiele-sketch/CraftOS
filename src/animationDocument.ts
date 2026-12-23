@@ -624,3 +624,26 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
   for(const key of base.poseKeyframes)poseByFrame.set(key.frame,{...poseByFrame.get(key.frame),...key,poses:[...key.poses]});
   return {...source,id:scene.id,name:scene.name,width:scene.width??source.width,height:scene.height??source.height,fps:scene.fps||source.fps,durationFrames,layers,bones,poseKeyframes:[...poseByFrame.values()].filter(key=>key.frame<durationFrames).sort((a,b)=>a.frame-b.frame),activeFrame:Math.max(0,Math.min(durationFrames-1,activeFrame)),loop:{...source.loop,end:Math.min(source.loop.end,durationFrames-1)}};
 }
+
+
+/** Create a triangulated artwork mesh on the cel exposed at frame, binding vertices to nearby bones. */
+export function createBoundArtworkMesh(layer:AnimationLayer,frame:number,meshId:string,positions:Vec2[],triangles:[number,number,number][],bones:Bone2[]):AnimationLayer {
+  if(layer.locked)throw new Error('Cannot edit a locked layer');
+  if(!bones.length)throw new Error('Add at least one bone before binding a mesh');
+  if(positions.length<3||triangles.some(face=>face.some(index=>!Number.isInteger(index)||index<0||index>=positions.length)))throw new Error('Invalid mesh topology');
+  let next=layer,exposure=exposureAtFrame(next,frame);
+  if(!exposure){next=createBlankCel(next,frame,1);exposure=exposureAtFrame(next,frame);}
+  const mesh:ArtworkMesh={id:meshId,layerId:layer.id,vertices:positions.map(position=>({position:{...position},influences:bindVertexToNearestBones(position,bones)})),triangles:triangles.map(face=>[...face] as [number,number,number])};
+  return {...next,cels:next.cels.map(cel=>cel.id===exposure!.sourceCelId?{...cel,meshes:[...cel.meshes.filter(item=>item.id!==meshId),mesh]}:cel)};
+}
+
+/** Paint one vertex of an exposed artwork mesh and return a new immutable layer. */
+export function paintArtworkMeshVertex(layer:AnimationLayer,frame:number,meshId:string,vertexIndex:number,boneId:string,amount:number,bones:Bone2[],mode:'add'|'subtract'='add'):AnimationLayer {
+  if(layer.locked)throw new Error('Cannot edit a locked layer');
+  const exposure=exposureAtFrame(layer,frame);if(!exposure)throw new Error('No cel is exposed at this frame');
+  return {...layer,cels:layer.cels.map(cel=>cel.id!==exposure.sourceCelId?cel:{...cel,meshes:cel.meshes.map(mesh=>{
+    if(mesh.id!==meshId)return mesh;
+    if(!mesh.vertices[vertexIndex])throw new Error('Mesh vertex does not exist');
+    return {...mesh,vertices:mesh.vertices.map((vertex,index)=>index===vertexIndex?paintVertexInfluence(vertex,boneId,amount,bones,mode):vertex)};
+  })})};
+}
