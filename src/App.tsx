@@ -402,16 +402,12 @@ export default function App() {
   useEffect(() => {
     if (!playing) return;
     const timer = window.setInterval(() => {
-      setCurrentFrame(frame => {
-        const next = frame >= 72 ? 0 : frame + 1;
-        const target = sampleTarget(next);
-        const root = sampleRoot(next);
-        setRig(current => ({...current,target,root,bones:current.bones.map(bone=>({...bone,angle:sampleBoneAngle(next,bone.id)}))}));
-        return next;
-      });
-    }, 1000/24);
+      const duration=animationDocument?.durationFrames??73;
+      const next=currentFrame>=duration-1?0:currentFrame+1;
+      seekFrame(next);
+    }, 1000/(animationDocument?.fps??24));
     return () => window.clearInterval(timer);
-  }, [playing,keyframes]);
+  }, [playing,keyframes,animationDocument,currentFrame]);
 
   useEffect(() => {
     const down = (event: KeyboardEvent) => { if(event.code==='Space' && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLSelectElement)){event.preventDefault();spacePanRef.current=true;} };
@@ -929,9 +925,22 @@ export default function App() {
           </div>
 
           <div className="timeline">
-            <div className="timeline-head"><div><strong>{sceneName}</strong><span>{audioName ? ` · ♪ ${audioName}` : ' · Timeline'} </span></div><div><button className="play-button" onClick={togglePlayback} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button><span>00:{String(Math.floor(currentFrame/24)).padStart(2,"0")} / 00:03</span><button className="small-action" onClick={addKeyframe}>+ Key</button><button className="small-action" onClick={deleteKeyframe} disabled={!keyframes.some(k=>k.frame===currentFrame) || keyframes.length<=1}>Delete key</button><select aria-label="Keyframe easing" disabled={!keyframes.some(k=>k.frame===currentFrame)} value={keyframes.find(k=>k.frame===currentFrame)?.easing ?? 'ease-in-out'} onChange={event=>setKeyframes(items=>items.map(k=>k.frame===currentFrame?{...k,easing:event.target.value as MotionKeyframe['easing']}:k))}><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option></select></div></div>
-            <div className="ruler">{[0,12,24,36,48,60,72].map(frame => <button key={frame} onClick={() => seekFrame(frame)}>{frame}</button>)}</div>
-            <div className="track"><span className="track-name">Rig · Arm</span><div className="track-lane" onClick={event => { const rect=event.currentTarget.getBoundingClientRect(); seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*72)); }}>{keyframes.map(key => <i key={key.frame} title={"Frame "+key.frame} style={{position:"absolute",left:(key.frame/72*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/72*100)+"%"}}/></div></div>
+            <div className="timeline-head">
+              <div><strong>{sceneName}</strong><span>{audioName ? ` · ♪ ${audioName}` : ' · Exposure sheet'} · {animationDocument?.fps??24} fps · {animationDocument?.durationFrames??72} frames</span></div>
+              <div className="timeline-actions">
+                <button className="play-button" onClick={togglePlayback} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button>
+                <span>F{String(currentFrame).padStart(3,"0")}</span>
+                <button className="small-action" onClick={createTimelineCel} disabled={!animationDocument}>+ Blank cel</button>
+                <button className="small-action" onClick={duplicateTimelineCel} disabled={!animationDocument||!animationDocument.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Duplicate cel</button>
+                <button className="small-action" onClick={removeTimelineExposure} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Clear exposure</button>
+                <label className="mini-range-label">Hold <input className="mini-range" aria-label="Cel exposure hold frames" type="number" min="1" max="999" value={animationDocument?.layers.find(layer=>layer.id===activeLayerId)?exposureAtFrame(animationDocument.layers.find(layer=>layer.id===activeLayerId)!,currentFrame)?.hold??1:1} onChange={event=>setCelHold(Number(event.target.value)||1)}/></label>
+                <button className="small-action" onClick={addKeyframe}>+ Pose key</button>
+              </div>
+            </div>
+            <div className="ruler">{Array.from({length:Math.ceil((animationDocument?.durationFrames??72)/12)},(_,index)=>index*12).map(frame=><button key={frame} onClick={()=>seekFrame(frame)}>{frame}</button>)}</div>
+            <div className="track"><span className="track-name">Rig · Pose</span><div className="track-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument?.durationFrames??72)-1)));}}>{keyframes.map(key=><i key={key.frame} title={"Pose key "+key.frame} style={{position:"absolute",left:(key.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+"%"}}/></div></div>
+            {animationDocument?.layers.filter(layer=>layer.type!=='group').map(layer=><div className="track" key={layer.id}><button className="track-name exposure-layer-name" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><div className="track-lane exposure-lane" onClick={event=>{const rect=event.currentTarget.getBoundingClientRect();seekFrame(Math.round(clamp((event.clientX-rect.left)/rect.width,0,1)*((animationDocument.durationFrames)-1)));}}>{layer.exposures.map(exposure=><button key={exposure.id} className={'exposure-block '+(exposureAtFrame(layer,currentFrame)?.id===exposure.id?'active':'')} title={`Frame ${exposure.frame} · hold ${exposure.hold}`} style={{left:(exposure.frame/Math.max(1,animationDocument.durationFrames-1)*100)+'%',width:(Math.max(1,exposure.hold)/Math.max(1,animationDocument.durationFrames)*100)+'%'}} onClick={event=>{event.stopPropagation();setActiveLayerId(layer.id);seekFrame(exposure.frame);}}/>)}<span className="playhead" style={{left:(currentFrame/Math.max(1,animationDocument.durationFrames-1)*100)+'%'}}/></div></div>)}
+            <div className="timeline-foot"><label>Duration <input type="number" min="1" max="9999" value={animationDocument?.durationFrames??72} onChange={event=>{const duration=Math.max(1,Math.floor(Number(event.target.value)||1));setAnimationDocument(current=>current?{...current,durationFrames:duration,loop:{...current.loop,end:Math.min(current.loop.end,duration-1)}}:current);if(currentFrame>=duration)seekFrame(duration-1);}}/> frames</label><label>FPS <input type="number" min="1" max="120" value={animationDocument?.fps??24} onChange={event=>setAnimationDocument(current=>current?{...current,fps:Math.max(1,Math.min(120,Math.floor(Number(event.target.value)||24)))}:current)}/></label></div>
           </div>
         </section>
 
