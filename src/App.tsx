@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
-import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, duplicateCel, exposureAtFrame, mergeSceneIntoAnimationDocument, paintArtworkMeshVertex, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type Bone2 } from './animationDocument';
+import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, exposureAtFrame, mergeSceneIntoAnimationDocument, paintArtworkMeshVertex, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type Bone2 } from './animationDocument';
 import { hitTestStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
@@ -736,7 +736,7 @@ export default function App() {
 
   const togglePlayback = () => {
     if (playing) { setPlaying(false); audioRef.current?.pause(); }
-    else { if(audioRef.current){audioRef.current.currentTime=currentFrame/24;void audioRef.current.play().catch(()=>setCloudError('Tap play again to allow audio playback.'));} setPlaying(true); }
+    else { if(audioRef.current){audioRef.current.currentTime=currentFrame/(animationDocument?.fps??24);void audioRef.current.play().catch(()=>setCloudError('Tap play again to allow audio playback.'));} setPlaying(true); }
   };
 
   const importScan = async (file?: File) => {
@@ -1067,7 +1067,7 @@ export default function App() {
                   setBoneDraftStart(null);setBoneDraftEnd(null);return;
                 }
                 const completed=activeStroke;
-                if(activeTool==='lasso'&&completed&&completed.length>=3){setSelectedStrokeIndices(lassoStrokeIndices(strokes.map(stroke=>stroke.points),completed));setActiveStroke(null);drawingStartRef.current=null;return;}
+                if(activeTool==='lasso'&&completed&&completed.length>=3){const candidates=strokes.map((stroke,index)=>({stroke,index})).filter(({stroke})=>(stroke.layerId??layers[0]?.id)===activeLayerId);setSelectedStrokeIndices(lassoStrokeIndices(candidates.map(({stroke})=>stroke.points),completed).map(index=>candidates[index].index));setActiveStroke(null);drawingStartRef.current=null;return;}
                 if(completed&&completed.length>1){const points=(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?smoothStroke(completed,drawSmoothing):completed;const width=activeTool==='pencil'?Math.max(1,drawWidth*0.65):activeTool==='sketch'?Math.max(1,drawWidth*0.8):drawWidth;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points,color:drawColor,width,layerId:activeLayerId}]);}
                 drawingStartRef.current=null;
                 setActiveStroke(null);
