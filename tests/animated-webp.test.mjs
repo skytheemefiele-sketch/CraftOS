@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {encodeAnimatedWebp} from '../src/animatedWebp.ts';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+const source=await readFile(new URL('../src/animatedWebp.ts',import.meta.url),'utf8');
+const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {encodeAnimatedWebp}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const bytes=s=>Uint8Array.from(s,c=>c.charCodeAt(0));
 const u32=n=>Uint8Array.of(n&255,n>>8&255,n>>16&255,n>>24&255);
 const frame=()=>new Blob([bytes('RIFF'),u32(16),bytes('WEBPVP8 '),u32(4),Uint8Array.of(1,2,3,4)],{type:'image/webp'});
