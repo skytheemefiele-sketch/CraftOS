@@ -139,7 +139,7 @@ test('document contract requires all persisted collections and validates stroke 
 test('document contract rejects malformed bone pivots and missing loop metadata', () => {
   const malformed = animationModel.createAnimationDocument();
   malformed.bones.push(animationModel.createBone('bone-pivot', 'Pivot', { x: 0, y: 0 }, { x: 10, y: 0 }));
-  malformed.bones[0].pivot = null;
+  malformed.bones[0].pivot = { x: Number.NaN, y: 0 };
   delete malformed.loop;
   const errors = animationModel.validateAnimationDocument(malformed);
   assert.ok(errors.includes('loop: expected an object'));
