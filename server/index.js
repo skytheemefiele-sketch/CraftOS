@@ -230,6 +230,7 @@ async function syncGpuRenderJobs(){
   const configRows=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);
   const config=Object.fromEntries(configRows.rows.map(x=>[x.key,x.value]));
   if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true'))return;
+  await pool.query("update gpu_render_jobs set status='failed',error_message='Provider job timed out after 24 hours',updated_at=now(),completed_at=now() where status in('submitted','running') and updated_at<now()-interval '24 hours'");
   const cap=Number(config.daily_gpu_spend_cap||0);if(!(cap>0))return;
   const spentResult=await pool.query("select coalesce(sum(actual_cost),0)::numeric spent from gpu_render_jobs where created_at>=date_trunc('day',now())");
   const spent=Number(spentResult.rows[0].spent||0),remaining=Math.max(0,cap-spent);
