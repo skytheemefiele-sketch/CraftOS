@@ -1,5 +1,5 @@
 const TOKEN_KEY='craftos.session';
-export type CraftUser={id:string;email:string;displayName:string;role:string};
+export type CraftUser={id:string;email:string;displayName:string;role:string;emailVerified?:boolean;verificationSent?:boolean};
 export function getToken(){return localStorage.getItem(TOKEN_KEY)}
 export async function apiRequest<T>(path:string,init:RequestInit={}):Promise<T>{
  const token=getToken();
@@ -8,12 +8,14 @@ export async function apiRequest<T>(path:string,init:RequestInit={}):Promise<T>{
  return response.status===204?undefined as T:response.json();
 }
 export async function authenticate(email:string,password:string,displayName?:string,register=false){
- const result=await apiRequest<{user:CraftUser;token:string}>(register?'/api/auth/register':'/api/auth/login',{method:'POST',body:JSON.stringify({email,password,displayName})});
- localStorage.setItem(TOKEN_KEY,result.token);return result.user;
+ const result=await apiRequest<{user:CraftUser;token:string;verificationSent?:boolean}>(register?'/api/auth/register':'/api/auth/login',{method:'POST',body:JSON.stringify({email,password,displayName})});
+ localStorage.setItem(TOKEN_KEY,result.token);return {...result.user,verificationSent:result.verificationSent};
 }
 export async function currentUser(){return apiRequest<{user:CraftUser}>('/api/me').then(r=>r.user)}
 export async function requestPasswordReset(email:string){return apiRequest<{ok:boolean}>('/api/auth/password-reset/request',{method:'POST',body:JSON.stringify({email})})}
 export async function completePasswordReset(token:string,password:string){return apiRequest<{ok:boolean}>('/api/auth/password-reset/complete',{method:'POST',body:JSON.stringify({token,password})})}
+export async function requestEmailVerification(){return apiRequest<{ok:boolean;alreadyVerified?:boolean}>('/api/auth/email-verification/request',{method:'POST'})}
+export async function completeEmailVerification(token:string){return apiRequest<{ok:boolean}>('/api/auth/email-verification/complete',{method:'POST',body:JSON.stringify({token})})}
 export async function signOut(){try{await apiRequest<void>('/api/auth/logout',{method:'POST'})}finally{localStorage.removeItem(TOKEN_KEY)}}
 export type CloudProject={id:string;name:string;aspect_ratio:string;revision:number;updated_at:string};
 export async function listCloudProjects(){return apiRequest<{projects:CloudProject[]}>('/api/projects').then(r=>r.projects)}
