@@ -59,6 +59,7 @@ export type SceneChunk = {
   showCharacter?: boolean;
   /** Opaque document-stage fill used by preview and non-transparent exports. */
   backgroundColor?: string;
+  backgroundTransparent?: boolean;
 };
 
 export const createBlankRig = (id = 'blank-rig'): CraftRig => ({
