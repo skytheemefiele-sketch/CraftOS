@@ -35,6 +35,7 @@ export type SceneChunk = {
   drawings: SceneStroke[];
   layers?: SceneLayer[];
   effectMode?: 'none' | 'glow' | 'shadow' | 'soft' | 'mono' | 'neon';
+  meshPoints?: Vec2[];
   keyframes: MotionKeyframe[];
   backgroundImage?: string;
   scanCleanup?: boolean;
@@ -86,7 +87,7 @@ export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, b
   return { shoulder, relativeElbow, elbow: shoulder + relativeElbow };
 }
 
-export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, glowEnabled = false, onionRange = 1, onionOpacity = 0.32, sceneId = 'scene-001', sceneName = 'Untitled scene', layers: SceneLayer[] = [{id:'layer-ink',name:'Ink',visible:true,opacity:1}], effectMode: SceneChunk['effectMode'] = 'none'): SceneChunk {
+export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, glowEnabled = false, onionRange = 1, onionOpacity = 0.32, sceneId = 'scene-001', sceneName = 'Untitled scene', layers: SceneLayer[] = [{id:'layer-ink',name:'Ink',visible:true,opacity:1}], effectMode: SceneChunk['effectMode'] = 'none', meshPoints: Vec2[] = defaultMeshPoints()): SceneChunk {
   return {
     version: 1,
     id: sceneId,
@@ -97,6 +98,7 @@ export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], ke
     drawings,
     layers,
     effectMode,
+    meshPoints,
     keyframes,
     backgroundImage,
     scanCleanup,
@@ -108,6 +110,7 @@ export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], ke
     updatedAt: Date.now()
   };
 }
+export function defaultMeshPoints(): Vec2[] { return [0,0.5,1].flatMap(y=>[0,0.5,1].map(x=>({x,y}))); }
 export type RigPreset = 'hero' | 'chibi' | 'tall';
 export function createRigPreset(preset:RigPreset):CraftRig {
  const rig=starterRig();
