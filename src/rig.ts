@@ -7,6 +7,9 @@ export type Bone = {
   length: number;
   angle: number;
   pivot?: Vec2;
+  /** Explicit normalized endpoints for user-authored bones. */
+  start?: Vec2;
+  end?: Vec2;
 };
 
 export type CraftRig = {
