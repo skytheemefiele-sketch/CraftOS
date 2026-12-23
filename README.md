@@ -63,3 +63,8 @@ npm start
 
 ### Earn review controls
 - Admins can review pending earn claims, record verification or rejection, attach notes, and record fraud flags/risk scores. Verification is a moderation state only: it does not create a payout or credit grant. Provider-backed claim intake and payouts remain disabled until the provider integrations are configured.
+
+### GPU rendering provider contract
+- Remote renders are saved to a cloud project and enter a durable Neon job queue. The worker submits `POST {GPU_ENDPOINT_URL}/jobs` with a Bearer `GPU_ENDPOINT_TOKEN`, then polls `GET {GPU_ENDPOINT_URL}/jobs/{providerJobId}`.
+- The provider response uses `id` (or `jobId`), `status` (`submitted`, `queued`, `running`, `succeeded`, `failed`, or `cancelled`), optional `progress`, `outputUrl` (HTTPS), `estimatedCost`, `actualCost`, and `error`. The submission payload includes `jobId`, `projectId`, the scene document, `outputFormat`, and `budgetRemaining`; the provider must enforce that budget. CraftOS accounts reported actual cost against the daily spend cap and stops dispatching once the cap is reached.
+- Enable `ai_jobs_enabled`, set a positive `daily_gpu_spend_cap`, and configure `GPU_ENDPOINT_URL` plus `GPU_ENDPOINT_TOKEN` only after the provider implements this contract. GPU work remains disabled by default.
