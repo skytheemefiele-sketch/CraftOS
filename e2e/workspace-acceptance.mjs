@@ -640,6 +640,33 @@ try {
   const redone=await backupWeld();assert.equal(redone.length,1);
   console.log('P0-23/P1-09: endpoint weld, undo and redo via UI and project backup');
 
+  // Tool intent, shortcuts and contextual inspector on an empty document.
+  await page.goto(base+'/motion/tool-intent-acceptance?preset=blank');
+  await page.locator('canvas.rig-canvas').waitFor();
+  for(const [button,label,hint] of [
+    ['polyline tool','POLYLINE','Tap to add vertices'],
+    ['polygon tool','POLYGON','Tap to add vertices'],
+    ['freeform tool','FREEFORM','Drag to draw a closed freeform shape'],
+    ['Brush tool','BRUSH','Draw directly on the canvas'],
+    ['Stroke eraser tool','ERASER','erase'],
+    ['Rig select tool','RIG SELECT','Select a bone shaft']
+  ]){
+    await page.getByRole('button',{name:button,exact:true}).click();
+    const intent=page.locator('.canvas-hint');
+    await intent.getByText(label,{exact:true}).waitFor();
+    assert.ok((await intent.innerText()).toLowerCase().includes(hint.toLowerCase()),button+' intent');
+  }
+  await page.locator('canvas.rig-canvas').click({position:{x:10,y:10}});
+  await page.keyboard.press('b');
+  await page.locator('.canvas-hint').getByText('BRUSH',{exact:true}).waitFor();
+  await page.keyboard.press('v');
+  await page.locator('.canvas-hint').getByText('SELECT',{exact:true}).waitFor();
+  await page.keyboard.press('h');
+  await page.locator('.canvas-hint').getByText('VIEW',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Help',exact:true}).click();
+  await page.getByRole('button',{name:'Help',exact:true}).click();
+  console.log('Tool intent labels, shape instructions and keyboard shortcuts');
+
   // Timeline navigation and inspector integration.
   await page.goto(base+'/motion/timeline-group-acceptance?preset=blank');
   await page.locator('canvas.rig-canvas').waitFor();
