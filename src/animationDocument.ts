@@ -497,3 +497,74 @@ export function animationDocumentToScene(document: AnimationDocument, template: 
     keyframes: keyframes.length ? keyframes : [{ frame: 0, target: template.rig.target, root: template.rig.root, easing: 'linear' }]
   };
 }
+
+
+/** Layer tree operations used by the layer panel. */
+export function reparentLayer(layers:AnimationLayer[],layerId:string,parentId:string|null):AnimationLayer[] {
+  const layer=layers.find(item=>item.id===layerId);
+  if(!layer)throw new Error('Layer does not exist');
+  if(parentId===layerId||(parentId&&!layers.some(item=>item.id===parentId)))throw new Error('Invalid layer parent');
+  let cursor=parentId;
+  while(cursor){if(cursor===layerId)throw new Error('Layer parenting would create a cycle');cursor=layers.find(item=>item.id===cursor)?.parentId??null;}
+  return layers.map(item=>item.id===layerId?{...item,parentId}:item);
+}
+export function reorderLayer(layers:AnimationLayer[],layerId:string,direction:'up'|'down'):AnimationLayer[] {
+  const index=layers.findIndex(item=>item.id===layerId);if(index<0)return layers;
+  const next=index+(direction==='up'?1:-1);if(next<0||next>=layers.length)return layers;
+  const result=[...layers];[result[index],result[next]]=[result[next],result[index]];return result;
+}
+export function duplicateLayer(layers:AnimationLayer[],layerId:string,newId:string):AnimationLayer[] {
+  const source=layers.find(item=>item.id===layerId);if(!source)throw new Error('Layer does not exist');
+  if(layers.some(item=>item.id===newId))throw new Error('Layer ID already exists');
+  const celIds=new Map(source.cels.map(cel=>[cel.id,cel.id+'-'+newId]));
+  const copy:AnimationLayer={...source,id:newId,name:source.name+' copy',cels:source.cels.map(cel=>({...cel,id:celIds.get(cel.id)!,layerId:newId,strokes:cel.strokes.map(stroke=>({...stroke,id:stroke.id+'-'+newId,points:stroke.points.map(point=>({...point}))})),meshes:cel.meshes.map(mesh=>({...mesh,id:mesh.id+'-'+newId,layerId:newId,vertices:mesh.vertices.map(vertex=>({...vertex,position:{...vertex.position},influences:vertex.influences.map(item=>({...item}))})),triangles:mesh.triangles.map(triangle=>[...triangle] as [number,number,number])}))})),exposures:source.exposures.map(exposure=>({...exposure,id:exposure.id+'-'+newId,sourceCelId:celIds.get(exposure.sourceCelId)??exposure.sourceCelId}))};
+  return [...layers,copy];
+}
+
+/** Add an independently editable blank cel and expose it at a chosen frame. */
+export function createBlankCel(layer:AnimationLayer,frame:number,hold=1):AnimationLayer {
+  if(layer.locked)throw new Error('Cannot edit a locked layer');
+  if(!Number.isInteger(frame)||frame<0||!Number.isInteger(hold)||hold<1)throw new Error('Invalid cel exposure');
+  const id=cryptoSafeId();
+  const cel:DrawingCel={id,layerId:layer.id,strokes:[],meshes:[]};
+  return {...layer,cels:[...layer.cels,cel],exposures:[...layer.exposures.filter(item=>item.frame!==frame),{id:cryptoSafeId(),frame,sourceCelId:id,hold}].sort((a,b)=>a.frame-b.frame)};
+}
+export function duplicateCel(layer:AnimationLayer,sourceCelId:string,frame:number):AnimationLayer {
+  if(layer.locked)throw new Error('Cannot edit a locked layer');
+  const source=layer.cels.find(cel=>cel.id===sourceCelId);if(!source)throw new Error('Source cel does not exist');
+  const id=cryptoSafeId();
+  const cel:DrawingCel={...source,id,layerId:layer.id,strokes:source.strokes.map(stroke=>({...stroke,id:stroke.id+'-'+id,points:stroke.points.map(point=>({...point}))})),meshes:source.meshes.map(mesh=>({...mesh,id:mesh.id+'-'+id,vertices:mesh.vertices.map(vertex=>({...vertex,position:{...vertex.position},influences:vertex.influences.map(item=>({...item}))})),triangles:mesh.triangles.map(triangle=>[...triangle] as [number,number,number])}))};
+  return {...layer,cels:[...layer.cels,cel],exposures:[...layer.exposures.filter(item=>item.frame!==frame),{id:cryptoSafeId(),frame,sourceCelId:id,hold:1}].sort((a,b)=>a.frame-b.frame)};
+}
+export function removeExposure(layer:AnimationLayer,frame:number):AnimationLayer {
+  return {...layer,exposures:layer.exposures.filter(item=>item.frame!==frame)};
+}
+export function exposureAtFrame(layer:AnimationLayer,frame:number):CelExposure|null {
+  const ordered=[...layer.exposures].sort((a,b)=>a.frame-b.frame);
+  const index=ordered.findLastIndex(item=>item.frame<=frame);
+  if(index<0)return null;
+  const exposure=ordered[index],next=ordered[index+1];
+  return frame<exposure.frame+exposure.hold&&(!next||frame<next.frame)?exposure:null;
+}
+
+/** Paint one bone influence and renormalize the bounded influence set. */
+export function paintVertexInfluence(vertex:MeshVertex,boneId:string,amount:number,bones:Bone2[],mode:'add'|'subtract'='add',maxInfluences=4):MeshVertex {
+  if(!bones.some(bone=>bone.id===boneId))throw new Error('Bone does not exist');
+  if(!Number.isFinite(amount)||amount<0)throw new Error('Influence amount must be non-negative');
+  const current=vertex.influences.find(item=>item.boneId===boneId)?.weight??0;
+  const next=Math.max(0,Math.min(1,current+(mode==='add'?amount:-amount)));
+  const values=[...vertex.influences.filter(item=>item.boneId!==boneId),...(next>0?[{boneId,weight:next}]:[])];
+  return {...vertex,influences:normalizeInfluences(values,bones,maxInfluences),position:{...vertex.position}};
+}
+export function mirrorVertexInfluences(vertex:MeshVertex,bonePairs:Record<string,string>,bones:Bone2[]):MeshVertex {
+  return {...vertex,influences:normalizeInfluences(vertex.influences.map(item=>({boneId:bonePairs[item.boneId]??item.boneId,weight:item.weight})),bones),position:{...vertex.position}};
+}
+
+/** Update a pose key at a frame without disturbing other bone channels. */
+export function setBonePoseAtFrame(document:AnimationDocument,boneId:string,frame:number,angle:number):AnimationDocument {
+  if(!document.bones.some(bone=>bone.id===boneId))throw new Error('Bone does not exist');
+  if(!Number.isInteger(frame)||frame<0||frame>=document.durationFrames||!Number.isFinite(angle))throw new Error('Invalid pose key');
+  const existing=document.poseKeyframes.find(key=>key.frame===frame);
+  const poseKeyframes=existing?document.poseKeyframes.map(key=>key.id!==existing.id?key:{...key,poses:[...key.poses.filter(pose=>pose.boneId!==boneId),{boneId,angle}]}):[...document.poseKeyframes,{id:cryptoSafeId(),frame,poses:[{boneId,angle}],easing:'linear' as MotionEasing}];
+  return {...document,poseKeyframes:poseKeyframes.sort((a,b)=>a.frame-b.frame),activeFrame:frame};
+}
