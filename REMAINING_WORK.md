@@ -19,3 +19,6 @@ See README.md for provider credentials and feature flags. Do not enable paid ser
 
 ## Resume
 Inspect issue #1, PR #2, current branch head and CI. Update the ledger with exact evidence and continue unfinished items. No merge or production deployment without approval.
+
+## Implementation status at 8d1c5ff
+Added studio help and keyboard controls (V select, B brush, H pan, K playback, arrows frame step, undo/redo), dynamic FPS display, and full-scene clear across cels. These changes are unverified. The original M6–15 acceptance criteria still require a full feature-by-feature implementation audit; do not mark them complete solely on the basis of these changes. M16 remains gated.
