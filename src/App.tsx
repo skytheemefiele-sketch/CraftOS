@@ -161,6 +161,8 @@ export default function App() {
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
   const [transparentPng,setTransparentPng]=useState(false);
+  const [exportRange,setExportRange]=useState<'scene'|'work'>('scene');
+  const [exportAudio,setExportAudio]=useState(true);
   const [pngExport,setPngExport]=useState(false);
   const [localProjects, setLocalProjects] = useState<Pick<SceneChunk,'id'|'name'|'updatedAt'>[]>([]);
   const [localPanel, setLocalPanel] = useState(false);
@@ -1240,10 +1242,11 @@ export default function App() {
     finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);setPngExport(false);}
   };
 
+  const exportBounds=(doc:AnimationDocument)=>exportRange==='work'?{start:Math.max(0,Math.min(doc.durationFrames-1,doc.loop.start)),end:Math.max(0,Math.min(doc.durationFrames-1,doc.loop.end))}:{start:0,end:doc.durationFrames-1};
   const exportSequence=async()=>{
     const canvas=canvasRef.current;if(!canvas)return;
     const exportSource=snapshotCurrentDocument();
-    const total=exportSource.durationFrames;
+    const bounds=exportBounds(exportSource),total=bounds.end-bounds.start+1;
     if(total>240){setCloudError('PNG ZIP export is limited to 240 frames per batch.');return;}
     const originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
     setPlaying(false);setPngExport(true);setExporting(true);setCloudError('');
@@ -1252,7 +1255,7 @@ export default function App() {
       const files:Array<{name:string;blob:Blob}>=[];
       let bytes=0;
       for(let frame=0;frame<total;frame++){
-        seekFrame(frame,false,exportSource);
+        seekFrame(frame+bounds.start,false,exportSource);
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
         const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Frame encoding failed')),'image/png'));
         bytes+=blob.size;if(bytes>256*1024*1024)throw new Error('Sequence exceeds 256 MB; reduce duration or resolution.');
@@ -1267,7 +1270,7 @@ export default function App() {
 
   const exportGif=async()=>{
     const canvas=canvasRef.current;if(!canvas)return;
-    const source=snapshotCurrentDocument(),total=source.durationFrames;
+    const source=snapshotCurrentDocument(),bounds=exportBounds(source),total=bounds.end-bounds.start+1;
     if(total>120||canvas.width*canvas.height*total>24*1024*1024){setCloudError('GIF export exceeds the memory limit. Reduce duration or document size.');return;}
     const ctx=canvas.getContext('2d');if(!ctx){setCloudError('Canvas unavailable.');return;}
     const originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
@@ -1276,7 +1279,7 @@ export default function App() {
       const {encodeGif}=await import('./gifExport');
       const frames:Uint8ClampedArray[]=[];
       for(let frame=0;frame<total;frame++){
-        seekFrame(frame,false,source);
+        seekFrame(frame+bounds.start,false,source);
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
         frames.push(ctx.getImageData(0,0,canvas.width,canvas.height).data);
       }
@@ -1290,7 +1293,7 @@ export default function App() {
 
   const exportWebp=async()=>{
     const canvas=canvasRef.current;if(!canvas)return;
-    const source=snapshotCurrentDocument(),total=source.durationFrames;
+    const source=snapshotCurrentDocument(),bounds=exportBounds(source),total=bounds.end-bounds.start+1;
     if(total>120||canvas.width*canvas.height*total>24*1024*1024){setCloudError('WebP export exceeds the memory limit. Reduce duration or document size.');return;}
     const ctx=canvas.getContext('2d');if(!ctx){setCloudError('Canvas unavailable.');return;}
     const originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
@@ -1299,7 +1302,7 @@ export default function App() {
       const {encodeAnimatedWebp,canvasWebp}=await import('./animatedWebp');
       const frames:Blob[]=[];
       for(let frame=0;frame<total;frame++){
-        seekFrame(frame,false,source);
+        seekFrame(frame+bounds.start,false,source);
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
         frames.push(await canvasWebp(canvas));
       }
@@ -1313,7 +1316,7 @@ export default function App() {
 
   const exportSpriteSheet=async()=>{
     const canvas=canvasRef.current;if(!canvas)return;
-    const source=snapshotCurrentDocument(),total=source.durationFrames;
+    const source=snapshotCurrentDocument(),bounds=exportBounds(source),total=bounds.end-bounds.start+1;
     const columns=Math.ceil(Math.sqrt(total)),rows=Math.ceil(total/columns);
     const width=documentWidth*columns,height=documentHeight*rows;
     if(total>240||width>16384||height>16384||width*height>64*1024*1024){
@@ -1325,7 +1328,7 @@ export default function App() {
     setPlaying(false);setPngExport(true);setExporting(true);setCloudError('');
     try{
       for(let frame=0;frame<total;frame++){
-        seekFrame(frame,false,source);
+        seekFrame(frame+bounds.start,false,source);
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
         context.drawImage(canvas,(frame%columns)*documentWidth,Math.floor(frame/columns)*documentHeight);
       }
@@ -1340,7 +1343,7 @@ export default function App() {
   const exportMp4 = async () => {
     const canvas=canvasRef.current;if(!canvas)return;
     const exportSource=snapshotCurrentDocument();
-    const originalRig=rig,originalFrame=currentFrame,originalStrokes=strokes,originalLayers=layers,totalFrames=exportSource.durationFrames,exportFps=exportSource.fps;
+    const originalRig=rig,originalFrame=currentFrame,originalStrokes=strokes,originalLayers=layers,bounds=exportBounds(exportSource),totalFrames=bounds.end-bounds.start+1,exportFps=exportSource.fps;
     setExporting(true);setCloudError('');
     try{
       const picker=(window as unknown as {showSaveFilePicker?: (options:unknown)=>Promise<{createWritable:()=>Promise<WritableStream<unknown>>}>}).showSaveFilePicker;
@@ -1357,20 +1360,20 @@ export default function App() {
       output.addVideoTrack(videoSource);
       let audioSource:InstanceType<typeof AudioBufferSource>|undefined;
       let decodedAudio:AudioBuffer|undefined;
-      if(audioDataUrl){
+      if(exportAudio&&audioDataUrl){
         const audioCodec=await getFirstEncodableAudioCodec(format.getSupportedAudioCodecs());
         if(audioCodec){
           const context=audioContextRef.current??new AudioContext();audioContextRef.current=context;
           const response=await fetch(audioDataUrl);decodedAudio=await context.decodeAudioData(await response.arrayBuffer());
           const frames=Math.max(1,Math.floor(decodedAudio.sampleRate*totalFrames/exportFps)),looped=context.createBuffer(decodedAudio.numberOfChannels,frames,decodedAudio.sampleRate);
-          for(let channel=0;channel<decodedAudio.numberOfChannels;channel++){const source=decodedAudio.getChannelData(channel),destination=looped.getChannelData(channel);for(let index=0;index<frames;index++){const sourceIndex=index-Math.round(audioOffsetFrames*decodedAudio.sampleRate/exportFps);destination[index]=sourceIndex>=0&&sourceIndex<source.length?source[sourceIndex]:0;}}
+          for(let channel=0;channel<decodedAudio.numberOfChannels;channel++){const source=decodedAudio.getChannelData(channel),destination=looped.getChannelData(channel);for(let index=0;index<frames;index++){const sourceIndex=index+Math.round((bounds.start-audioOffsetFrames)*decodedAudio.sampleRate/exportFps);destination[index]=sourceIndex>=0&&sourceIndex<source.length?source[sourceIndex]:0;}}
           audioSource=new AudioBufferSource({codec:audioCodec,quality:new Quality('high')});output.addAudioTrack(audioSource);
           decodedAudio=looped;
         }
       }
       await output.start();
       for(let frame=0;frame<totalFrames;frame++){
-        seekFrame(frame,false,exportSource);
+        seekFrame(frame+bounds.start,false,exportSource);
         await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
         await videoSource.add(frame/exportFps,1/exportFps);
       }
@@ -1398,14 +1401,14 @@ export default function App() {
     let destination:MediaStreamAudioDestinationNode|null=null,stream:MediaStream|null=null,timer:number|undefined;
     setPlaying(false);setCloudError('');setExporting(true);setPngExport(false);
     try{
-      if(audioRef.current&&audioDataUrl){
+      if(exportAudio&&audioRef.current&&audioDataUrl){
         audioContextRef.current??=new AudioContext();
         audioSourceRef.current??=audioContextRef.current.createMediaElementSource(audioRef.current);
         destination=audioContextRef.current.createMediaStreamDestination();
         if(!audioOutputConnectedRef.current){audioSourceRef.current.connect(audioContextRef.current.destination);audioOutputConnectedRef.current=true;}
         audioSourceRef.current.connect(destination);await audioContextRef.current.resume();
       }
-      setAnimationDocument({...source,loop:{...source.loop,enabled:false}});seekFrame(0,false,source);
+      const bounds=exportBounds(source);setAnimationDocument({...source,loop:{...source.loop,enabled:false}});seekFrame(bounds.start,false,source);
       await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
       stream=new MediaStream([...canvasStream.getVideoTracks(),...(destination?.stream.getAudioTracks()??[])]);
       const recorder=new MediaRecorder(stream,{mimeType}),chunks:BlobPart[]=[];
@@ -1415,7 +1418,7 @@ export default function App() {
         recorder.onstop=()=>resolve();
       });
       recorder.start(200);setPlaying(true);
-      timer=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},source.durationFrames/source.fps*1000);
+      timer=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},(bounds.end-bounds.start+1)/source.fps*1000);
       await finished;
       const url=URL.createObjectURL(new Blob(chunks,{type:mimeType})),link=document.createElement('a');
       link.href=url;link.download=(sceneName||'craft-motion').replace(/[^a-z0-9-_]+/gi,'-')+'.webm';link.click();
@@ -1711,6 +1714,7 @@ export default function App() {
               <button className="small-action" onClick={exportBrushPreset}>Export brush preset</button><button className="small-action" onClick={()=>brushPresetInput.current?.click()}>Import brush preset</button><input ref={brushPresetInput} hidden type="file" accept=".json,application/json" onChange={event=>{void importBrushPreset(event.target.files?.[0]);event.target.value='';}}/>
               <button className="small-action" onClick={saveProjectBrushes}>Save project brushes</button><button className="small-action" onClick={loadProjectBrushes}>Load project brushes</button>
               <div className="draw-setting" aria-label="Brush preview"><svg viewBox="0 0 100 28" width="100" height="28" aria-hidden="true"><path d="M 5 20 Q 30 0 50 14 T 95 8" fill="none" stroke={drawColor} strokeWidth={drawWidth} strokeOpacity={brushOpacity} strokeLinecap="round"/></svg><button className="small-action" onClick={()=>{updateBrush({...defaultBrush});}}>Reset brush</button></div></>}
+              <label className="draw-setting">Export range <select aria-label="Export range" value={exportRange} onChange={event=>setExportRange(event.target.value as 'scene'|'work')}><option value="scene">Full scene</option><option value="work">Work area</option></select></label><label className="draw-setting"><input type="checkbox" checked={exportAudio} onChange={event=>setExportAudio(event.target.checked)}/> Include audio in video</label>
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
               <button className="small-action" onClick={exportGif} disabled={exporting}>Animated GIF</button><button className="small-action" onClick={exportWebp} disabled={exporting}>Animated WebP</button><button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><button className="small-action" onClick={exportSpriteSheet} disabled={exporting}>Sprite sheet PNG</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
