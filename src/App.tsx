@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2 } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
-import { animationDocumentFrameToScene, animationDocumentToScene, createBlankCel, duplicateCel, exposureAtFrame, mergeSceneIntoAnimationDocument, removeExposure, sceneToAnimationDocument, type AnimationDocument } from './animationDocument';
-import { hitTestStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, shapePoints, smoothStroke, translateStroke } from './drawing';
+import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, duplicateCel, exposureAtFrame, mergeSceneIntoAnimationDocument, paintArtworkMeshVertex, reparentLayer, removeExposure, sceneToAnimationDocument, type AnimationDocument, type Bone2 } from './animationDocument';
+import { hitTestStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -35,7 +35,7 @@ export default function App() {
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'lasso' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'bone'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'lasso' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'weight' | 'bone'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
   const [onionRange, setOnionRange] = useState(1);
@@ -64,6 +64,9 @@ export default function App() {
   const [boneDraftEnd, setBoneDraftEnd] = useState<Vec2 | null>(null);
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
   const [selectedStrokeIndices,setSelectedStrokeIndices]=useState<number[]>([]);
+  const [weightAmount,setWeightAmount]=useState(0.25);
+  const [weightMode,setWeightMode]=useState<'add'|'subtract'>('add');
+  const [selectedMeshVertex,setSelectedMeshVertex]=useState<number|null>(null);
   const [customRigBinding, setCustomRigBinding] = useState(false);
   const [zoom, setZoom] = useState(100);
   const [showCharacter, setShowCharacter] = useState(true);
@@ -275,7 +278,7 @@ export default function App() {
     };
     strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
     if(activeStroke) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } }
-    if(activeTool==='mesh'){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
+    if(activeTool==='mesh'||activeTool==='weight'){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
     // Simple full-body character blockout around the editable IK arm.
     const unit = scale;
@@ -515,6 +518,7 @@ export default function App() {
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='lasso'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     if(strokeDragRef.current){const point=canvasPoint(event);const drag=strokeDragRef.current;if(point){const delta={x:point.x-drag.start.x,y:point.y-drag.start.y};setStrokes(drag.original.map((stroke,index)=>drag.indices.includes(index)?{...stroke,points:translateStroke(stroke.points,delta)}:stroke));}return;}
+    if(activeTool==='weight'){const point=canvasPoint(event);if(point)paintWeightAt(point);return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
@@ -532,6 +536,47 @@ export default function App() {
     setRig(current => dragModeRef.current === 'root' ? ({ ...current, root: point }) : ({ ...current, target: point }));
   };
 
+  const transformSelectedStrokes=(operation:'rotate-left'|'rotate-right'|'scale-up'|'scale-down')=>{
+    if(!selectedStrokeIndices.length)return;
+    const selected=strokes.filter((_,index)=>selectedStrokeIndices.includes(index));
+    const points=selected.flatMap(stroke=>stroke.points);
+    if(!points.length)return;
+    const origin={x:points.reduce((sum,p)=>sum+p.x,0)/points.length,y:points.reduce((sum,p)=>sum+p.y,0)/points.length};
+    setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);
+    setStrokes(items=>items.map((stroke,index)=>!selectedStrokeIndices.includes(index)?stroke:{...stroke,points:operation.startsWith('rotate')?rotateStroke(stroke.points,operation==='rotate-left'?-Math.PI/12:Math.PI/12,origin):scaleStroke(stroke.points,operation==='scale-up'?1.1:.9,operation==='scale-up'?1.1:.9,origin)}));
+  };
+  const deleteSelectedStrokes=()=>{if(!selectedStrokeIndices.length)return;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>items.filter((_,index)=>!selectedStrokeIndices.includes(index)));setSelectedStrokeIndices([]);};
+  const createLayerGroup=()=>{
+    const base=animationDocument??sceneToAnimationDocument(createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),currentFrame);
+    const id='group-'+crypto.randomUUID();
+    setAnimationDocument({...base,layers:[...base.layers,{id,name:'Group '+(base.layers.filter(layer=>layer.type==='group').length+1),visible:true,locked:false,opacity:1,blendMode:'normal',type:'group',parentId:null,cels:[],exposures:[]}]});
+  };
+  const setLayerGroup=(layerId:string,parentId:string|null)=>{
+    if(!animationDocument)return;
+    try{setAnimationDocument({...animationDocument,layers:reparentLayer(animationDocument.layers,layerId,parentId)});}catch(error){setCloudError(error instanceof Error?error.message:'Could not change layer group');}
+  };
+  const bindActiveLayerMesh=()=>{
+    const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+    const base=animationDocument??sceneToAnimationDocument(scene,currentFrame);
+    const bones:Bone2[]=base.bones.length?base.bones:rig.bones.filter(bone=>bone.start&&bone.end).map(bone=>createBone(bone.id,bone.name,bone.start!,bone.end!,bone.parentId));
+    if(!bones.length){setCloudError('Create at least one custom bone before binding weights.');return;}
+    const layer=base.layers.find(item=>item.id===activeLayerId);if(!layer)return;
+    const triangles:[[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number],[number,number,number]]=[[0,1,4],[0,4,3],[1,2,5],[1,5,4],[3,4,7],[3,7,6],[4,5,8],[4,8,7]];
+    try{const nextLayer=createBoundArtworkMesh(layer,currentFrame,'mesh-'+crypto.randomUUID(),meshPoints,triangles,bones);setAnimationDocument({...base,layers:base.layers.map(item=>item.id===layer.id?nextLayer:item)});setActiveTool('weight');setCloudError('Mesh bound. Select a bone, then paint vertex weights on the canvas.');}catch(error){setCloudError(error instanceof Error?error.message:'Could not bind mesh');}
+  };
+  const paintWeightAt=(point:Vec2)=>{
+    const base=animationDocument;if(!base||!selectedBoneId)return;
+    const layer=base.layers.find(item=>item.id===activeLayerId),exposure=layer?exposureAtFrame(layer,currentFrame):null,cel=layer&&exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):null;
+    const mesh=cel?.meshes[cel.meshes.length-1];if(!layer||!mesh)return;
+    const canvas=canvasRef.current;if(!canvas)return;
+    const nearest=mesh.vertices.reduce((best,vertex,index)=>Math.hypot((vertex.position.x-point.x)*canvas.clientWidth,(vertex.position.y-point.y)*canvas.clientHeight)<Math.hypot((mesh.vertices[best].position.x-point.x)*canvas.clientWidth,(mesh.vertices[best].position.y-point.y)*canvas.clientHeight)?index:best,0);
+    const distance=Math.hypot((mesh.vertices[nearest].position.x-point.x)*canvas.clientWidth,(mesh.vertices[nearest].position.y-point.y)*canvas.clientHeight);
+    if(distance>34)return;
+    setSelectedMeshVertex(nearest);
+    try{const nextLayer=paintArtworkMeshVertex(layer,currentFrame,mesh.id,nearest,selectedBoneId,weightAmount,bonesFromDocument(base),weightMode);setAnimationDocument({...base,layers:base.layers.map(item=>item.id===layer.id?nextLayer:item)});}catch(error){setCloudError(error instanceof Error?error.message:'Weight paint failed');}
+  };
+  const bonesFromDocument=(document:AnimationDocument):Bone2[]=>document.bones.length?document.bones:rig.bones.filter(bone=>bone.start&&bone.end).map(bone=>createBone(bone.id,bone.name,bone.start!,bone.end!,bone.parentId));
+
   const handleCanvasPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
     pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
@@ -540,6 +585,7 @@ export default function App() {
     const point=canvasPoint(event);
     if(activeTool==='bone'){if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
     if(activeTool==='lasso'){if(point){setSelectedStrokeIndices([]);setActiveStroke([point]);}return;}
+    if(activeTool==='weight'){if(point)paintWeightAt(point);return;}
     if(activeTool==='mesh'){
       if(!point)return;
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
@@ -848,6 +894,7 @@ export default function App() {
           <button className={activeTool === 'eraser' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('eraser');setPlaying(false);}} aria-label="Stroke eraser tool"><Eraser size={19}/><small>Eraser</small></button>
           <button className={activeTool === 'fill' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('fill');setPlaying(false);}} aria-label="Fill closed shape tool"><PaintBucket size={19}/><small>Fill</small></button>
           <button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
+          <button className={activeTool === 'weight' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('weight');setPlaying(false);}} aria-label="Weight paint tool"><PaintBucket size={19}/><small>Weights</small></button>
           <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
           <div className="rail-spacer"/>
           <button className="rail-button" onClick={reset} aria-label="Reset rig"><RotateCcw size={18}/><small>Reset</small></button>
@@ -885,7 +932,7 @@ export default function App() {
             </div>
           </div>
           <div className="canvas-wrap">
-            <div className="canvas-label"><span>VIEWPORT {activeTool==='mesh'?'· MESH WARP':activeTool==='bone'?'· CUSTOM BONE AUTHORING':''}</span><span>{documentWidth} × {documentHeight}</span></div>
+            <div className="canvas-label"><span>VIEWPORT {activeTool==='mesh'?'· MESH WARP':activeTool==='weight'?'· WEIGHT PAINT':activeTool==='bone'?'· CUSTOM BONE AUTHORING':''}</span><span>{documentWidth} × {documentHeight}</span></div>
             <canvas ref={canvasRef} className={activeTool==='select'?'rig-canvas':'rig-canvas pan-mode'}
               onPointerDown={handleCanvasPointerDown}
               onPointerMove={updateTarget}
