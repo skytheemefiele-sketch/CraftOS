@@ -277,6 +277,11 @@ export default function App() {
       }
     };
     strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
+    if(selectedStrokeIndices.length){
+      const selected=strokes.filter((_,index)=>selectedStrokeIndices.includes(index));
+      const points=selected.flatMap(stroke=>stroke.points);
+      if(points.length){const minX=Math.min(...points.map(point=>point.x))*w,minY=Math.min(...points.map(point=>point.y))*h,maxX=Math.max(...points.map(point=>point.x))*w,maxY=Math.max(...points.map(point=>point.y))*h;ctx.save();ctx.strokeStyle='#ffb800';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(minX-5,minY-5,Math.max(10,maxX-minX+10),Math.max(10,maxY-minY+10));ctx.setLineDash([]);ctx.restore();}
+    }
     if(activeStroke) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } }
     if(activeTool==='mesh'||activeTool==='weight'){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
@@ -407,7 +412,7 @@ export default function App() {
     const timer = window.setInterval(() => {
       const duration=animationDocument?.durationFrames??73;
       const next=currentFrame>=duration-1?0:currentFrame+1;
-      seekFrame(next);
+      seekFrame(next,false);
     }, 1000/(animationDocument?.fps??24));
     return () => window.clearInterval(timer);
   }, [playing,keyframes,animationDocument,currentFrame]);
@@ -830,14 +835,14 @@ export default function App() {
   const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, root: starterRig().root, easing: 'linear' as const }]); };
   const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, boneAngles: Object.fromEntries(rig.bones.map(bone=>[bone.id,bone.angle])), easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
   const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
-  const seekFrame = (frame: number) => {
+  const seekFrame = (frame: number,stopPlayback=true) => {
     const duration=animationDocument?.durationFrames??73;
     const nextFrame=Math.max(0,Math.min(duration-1,Math.floor(frame)));
-    setPlaying(false);setCurrentFrame(nextFrame);
+    if(stopPlayback)setPlaying(false);setCurrentFrame(nextFrame);
     if(animationDocument){
       const template=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       const scene=animationDocumentFrameToScene(animationDocument,template,nextFrame);
-      setStrokes(scene.drawings);setLayers(scene.layers??layers);
+      setStrokes(scene.drawings);setLayers(scene.layers??layers);setSelectedStrokeIndices([]);
       setRig(current=>({...current,bones:current.bones.map(bone=>({...bone,angle:scene.rig.bones.find(item=>item.id===bone.id)?.angle??bone.angle}))}));
     }
     setRig(current => ({...current,target:sampleTarget(nextFrame),root:sampleRoot(nextFrame),bones:current.bones.map(bone=>({...bone,angle:animationDocument?.poseKeyframes.find(key=>key.frame===nextFrame)?.poses.find(pose=>pose.boneId===bone.id)?.angle??sampleBoneAngle(nextFrame,bone.id)}))}));
@@ -855,7 +860,9 @@ export default function App() {
     if(!layer||!exposure)return;
     const nextLayer=duplicateCel(layer,exposure.sourceCelId,currentFrame+1);
     const next={...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:currentFrame+1};
-    setAnimationDocument(next);seekFrame(currentFrame+1);
+    const nextExposure=exposureAtFrame(nextLayer,currentFrame+1),nextCel=nextExposure?nextLayer.cels.find(item=>item.id===nextExposure.sourceCelId):null;
+    setAnimationDocument(next);setCurrentFrame(currentFrame+1);setSelectedStrokeIndices([]);
+    setStrokes(items=>[...items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id),...(nextCel?.strokes??[]).map(stroke=>({points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,layerId:layer.id,fillColor:stroke.fillColor}))]);
   };
   const setCelHold=(hold:number)=>{
     if(!animationDocument)return;
@@ -869,7 +876,7 @@ export default function App() {
     const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer)return;
     const nextLayer=removeExposure(layer,currentFrame);
     setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item)});
-    seekFrame(currentFrame);
+    setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
   };
 
   return (
