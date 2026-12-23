@@ -40,3 +40,8 @@ export function isPointInPolygon(point: Vec2, polygon: Vec2[]): boolean {
   }
   return inside;
 }
+
+export function pressureWidth(baseWidth: number, pressure: number): number {
+  const normalized = Number.isFinite(pressure) ? Math.max(0.05, Math.min(1, pressure)) : 0.5;
+  return baseWidth * (0.35 + 0.65 * normalized);
+}
