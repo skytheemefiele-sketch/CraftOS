@@ -425,10 +425,12 @@ try {
   assert.ok(Math.abs(snapped*20-Math.round(snapped*20))<.1,'selection movement snaps to grid');
   await page.getByRole('button',{name:'Skew',exact:true}).click();
   await page.getByRole('button',{name:'↶ 15°',exact:true}).click();
+  await page.getByRole('button',{name:'Rectangle tool',exact:true}).click();
+  await drag(.1,.1,.3,.3);
   await page.getByRole('button',{name:'Fill closed shape tool',exact:true}).click();
-  await page.mouse.click(...v(.5,.5));
+  await page.mouse.click(...v(.2,.2));
   await page.getByRole('button',{name:'Eyedropper tool',exact:true}).click();
-  await page.mouse.click(...v(.35,.35));
+  await page.mouse.click(...v(.1,.1));
   const ink=page.getByLabel('Ink',{exact:true});
   const sampled=await ink.inputValue();
   assert.match(sampled,/^#[0-9a-f]{6}$/i);
