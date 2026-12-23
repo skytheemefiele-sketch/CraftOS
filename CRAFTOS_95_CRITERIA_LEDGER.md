@@ -93,6 +93,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Never route an unsuccessful object/bone selection to root/IK target movement.
 - Status: **IMPLEMENTED / UNVERIFIED**
 - Implementation evidence: Object Select and Rig Select have distinct active tools; a missed rig hit clears selectedBoneId. Browser interaction and pose/root regression acceptance pending.
+- Batch evidence: Missed object and bone selections now explicitly clear stale drag refs. Browser acceptance expanded; execution pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-13 — P0 — Fix the product's basic workspace model before adding more features
@@ -105,6 +106,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Separate stage camera transform from document-space coordinates so panning/zooming never modifies the art.
 - Status: **IMPLEMENTED / UNVERIFIED**
 - Implementation evidence: Viewport pan and zoom are separate state from document artwork; screenToDocument and zoomAtPoint are used. Verify coordinate round trips and browser interaction.
+- Batch evidence: Removed viewport coordinate clamping. Local reproduction of coordinate mapping and pointer-anchored zoom passed; committed tests/viewport-coordinates.test.mjs for CI. Browser acceptance pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-15 — P0 — Fix the product's basic workspace model before adding more features
@@ -132,6 +134,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Status: **PARTIAL**
 - Implementation evidence: Blank rigs hide rig-only panels and show document properties. Rig hierarchy and rig editing panels now appear only for rig-related tools; full contextual switching for every active tool and selection remains unverified.
 - Additional implementation evidence: Browser acceptance added for brush/eraser contextual controls and empty selection; execution pending.
+- Batch evidence: Contextual tool and frame inspector acceptance expanded to cover brush and rig selection; browser execution pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-19 — P0 — Fix the product's basic workspace model before adding more features
@@ -184,6 +187,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Status: **PARTIAL**
 - Implementation evidence: Inspector heading and blank-document properties are implemented, but this criterion specifically requires selected layer/cel/key properties, exposure duration, interpolation and frame operations. Timeline-specific acceptance is not established by the inspector heading change.
 - Additional implementation evidence: Frame inspector now displays the current cel identifier alongside exposure, hold, key interpolation and frame actions; browser execution remains pending.
+- Batch evidence: Frame inspector shows exposed cel ID, exposure and hold controls, and pose-key interpolation; expanded browser acceptance pending.
 - Regression/acceptance evidence: code committed; CI and browser acceptance pending.
 
 ### P0-27 — P0 — Fix the product's basic workspace model before adding more features
@@ -192,6 +196,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Implementation evidence: Empty-rig documents show document properties and an optional Add a rig action; no-selection behavior in documents containing rigs still needs work.
 - Additional implementation evidence: Empty object/rig selection now offers document properties and a document settings link; browser acceptance added, execution pending.
 - Additional implementation evidence: Unified duplicate empty-selection panels into one contextual document-properties fallback, including Pose; browser acceptance expanded.
+- Batch evidence: Unified document-properties fallback for empty selection; browser acceptance expanded for object and rig selection, execution pending.
 - Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
 
 ### P0-28 — P0 — Fix the product's basic workspace model before adding more features
