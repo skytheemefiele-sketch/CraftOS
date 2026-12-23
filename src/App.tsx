@@ -513,7 +513,7 @@ export default function App() {
           </div>
 
           <div className="canvas-wrap">
-            <div className="canvas-label"><span>VIEWPORT</span><span>PORTRAIT · 9:16</span></div>
+            <div className="canvas-label"><span>VIEWPORT {activeTool==='mesh'?'· MESH WARP':''}</span><span>PORTRAIT · 9:16 {activeTool==='mesh'&&<button className="small-action" onClick={()=>setMeshPoints(defaultMeshPoints())}>Reset mesh</button>}</span></div>
             <canvas
               ref={canvasRef}
               className={activeTool === 'select' ? 'rig-canvas' : 'rig-canvas pan-mode'}
