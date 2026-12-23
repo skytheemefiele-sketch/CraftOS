@@ -419,6 +419,7 @@ export default function App() {
         const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:presetParam==='blank'?'blank':'hero';
         const presetRig=createRigPreset(preset==='blank'?'hero':preset);
         setShowCharacter(preset!=='blank');
+        setActiveTool(preset==='blank'?'draw':'select');
         setSceneName(preset==='blank'?'Blank animation':presetRig.name);
         setRig(presetRig);
         setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Ink',visible:true,opacity:1}]); setActiveLayerId('layer-ink');
