@@ -136,3 +136,13 @@ export function createRigPreset(preset:RigPreset):CraftRig {
  else {rig.name='Hero';}
  return rig;
 }
+
+/** Evaluate the outgoing interpolation of a key, including stepped holds. */
+export function applyMotionEasing(value:number,easing:MotionEasing):number {
+  const t=Math.max(0,Math.min(1,value));
+  if(easing==='hold')return t>=1?1:0;
+  if(easing==='ease-in')return t*t;
+  if(easing==='ease-out')return 1-(1-t)*(1-t);
+  if(easing==='ease-in-out')return t<0.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+  return t;
+}
