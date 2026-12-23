@@ -404,3 +404,15 @@ test('new cel exposures truncate prior holds and never overlap',()=>{
   const checked={...doc,layers:[layer]};
   assert.deepEqual(animationModel.validateAnimationDocument(checked),[]);
 });
+
+
+test('vector cutting splits at the nearest segment and preserves pressure',()=>{
+  const points=[{x:0,y:0,pressure:.1},{x:.5,y:0,pressure:.5},{x:1,y:0,pressure:.9}];
+  const parts=advancedDrawing.splitStrokeAtPoint(points,{x:.5,y:.02},.05);
+  assert.ok(parts);
+  assert.equal(parts[0].length,3);
+  assert.equal(parts[1].length,2);
+  assert.equal(parts[0].at(-1).pressure,.5);
+  assert.equal(parts[1][0].pressure,.5);
+  assert.equal(advancedDrawing.splitStrokeAtPoint(points,{x:.5,y:.2},.05),null);
+});
