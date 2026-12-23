@@ -142,3 +142,12 @@ Regression tests were added for vector hit testing/transforms/lasso, layer repar
 Subsequent work integrated a dedicated lasso, node insertion and editing, Bézier handles and curved rendering, vector cutting, group controls, cel creation/duplication/hold/removal and frame-based canvas rendering, mesh weight painting and deformation, and a FABRIK chain solver. These are partial implementations, not full milestone acceptance. The latest verified CI run on commit `6a2e996ec1ddcd7cc1bd2fb71a1bbc883c721c80` passed server syntax, tests, typecheck and production build (run #51294560177). Browser/device acceptance has not been performed.
 
 Remaining work includes end-to-end validation of vector edits and selection, complete reusable artwork/rig libraries, explicit rig setup/pose modes and constraints/mirroring, mesh topology refinement and deformation acceptance, and full timeline track/frame operations and playback acceptance. M6–M10 remain open until their requirements are met; M16 remains gated. No production deployment or merge has been performed.
+
+### Continued implementation — 23 Dec 2026 (not acceptance)
+
+- Added atomic local scene/document writes and manual save/reopen of the complete document.
+- Added audio element playback, clock-based timeline playback, waveform decoding, audio offset and sync markers, with scene persistence.
+- Added keyed camera preview, safe-zone guides and raster-layer parallax; image artwork import and transform controls retain source data in the layer model.
+- Added camera-framed export at document dimensions, editor-overlay suppression, optional transparent PNG, bounded PNG sequence ZIP output and archive regression tests.
+- Added ripple operations across exposure, pose, camera and sync tracks, and explicit cloud conflict copy recovery.
+- **Not complete:** full M6–M15 acceptance remains open. In particular, comprehensive vector/rig/mesh editing, graph and retiming workflows, raster deformation, full effect/export fidelity, recovery and mobile/accessibility/performance hardening still require work and verification. Browser/device acceptance has not been performed. The latest code has not been verified by a consolidated CI run. M16 and its 30-minute interval remain gated. No merge or deployment.
