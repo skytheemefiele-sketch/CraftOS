@@ -207,9 +207,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-28 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Preserve per-tool settings when switching tools and persist brush presets per user/project.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Brush, pencil and sketch settings persist independently per user in local storage; explicit Save/Load project brushes stores the settings under the scene ID.
-- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
+- Regression/acceptance evidence: [CI run 51366836933](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51366836933) passed unit tests, typecheck, build and Chromium workspace acceptance. Browser checks independent brush/sketch settings, reload persistence, project preset save/load, lag and sizing controls; tests/brush-workflow.test.mjs covers independent defaults, preset validation, stabilization and zoom sizing. Verification is desktop Chromium and automated model tests, not physical stylus testing.
 
 ### P1-01 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush tool with pressure-sensitive variable width, pressure curve and fixed-width fallback.
@@ -225,9 +225,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-03 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Sketch pencil/rough pencil with quick rough-line workflow and independent settings.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Sketch creates editable rough strokes with independent persisted width, opacity, smoothing and live stabilization settings.
-- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
+- Regression/acceptance evidence: [CI run 51366836933](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51366836933) passed unit tests, typecheck, build and Chromium workspace acceptance. Browser checks independent brush/sketch settings, reload persistence, project preset save/load, lag and sizing controls; tests/brush-workflow.test.mjs covers independent defaults, preset validation, stabilization and zoom sizing. Verification is desktop Chromium and automated model tests, not physical stylus testing.
 
 ### P1-04 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Eraser with stroke/segment erasing, brush presets and pressure.
@@ -279,15 +279,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-12 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Adjustable stabilisation/smoothing with clear latency/lag control.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Smoothing and live stabilization lag are adjustable independently; lag filters incoming pointer samples before stroke completion.
-- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
+- Regression/acceptance evidence: [CI run 51366836933](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51366836933) passed unit tests, typecheck, build and Chromium workspace acceptance. Browser checks independent brush/sketch settings, reload persistence, project preset save/load, lag and sizing controls; tests/brush-workflow.test.mjs covers independent defaults, preset validation, stabilization and zoom sizing. Verification is desktop Chromium and automated model tests, not physical stylus testing.
 
 ### P1-13 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Zoom-independent brush cursor and configurable screen-space/document-space brush sizing.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: A zoom-aware brush cursor and screen/document-space sizing are wired to drawing and stored brush settings.
-- Regression/acceptance evidence: brush workflow unit tests added; browser/stylus acceptance and latest CI pending.
+- Regression/acceptance evidence: [CI run 51366836933](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51366836933) passed unit tests, typecheck, build and Chromium workspace acceptance. Browser checks independent brush/sketch settings, reload persistence, project preset save/load, lag and sizing controls; tests/brush-workflow.test.mjs covers independent defaults, preset validation, stabilization and zoom sizing. Verification is desktop Chromium and automated model tests, not physical stylus testing.
 
 ### P1-14 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Separate raster paint layers from vector drawing layers; imported images must be real editable scene layers, not just a translucent background image.
@@ -725,3 +725,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 
 ## Workspace verification follow-up
 - P0-14 and P0-27 promoted on the evidence above. Recount: 13 verified, 17 implemented/unverified, 65 partial, 0 not implemented; 82 open of 95. Browser coverage is Chromium, not physical device acceptance.
+
+
+## Brush verification batch
+- Promoted P0-28, P1-03, P1-12, P1-13 against CI run 51366836933 on 78320f18ddb7d9b6f663bcb7f043f4a369cc8565. Browser acceptance checks independent settings and project preset restore; brush-workflow tests cover stabilization and zoom sizing. Physical stylus acceptance is not claimed.
+- Recount: 17 verified, 13 implemented/unverified, 65 partial, 0 not implemented; 78 open of 95.
