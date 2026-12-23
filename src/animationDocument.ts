@@ -1,4 +1,4 @@
-import type { Vec2, MotionEasing, SceneChunk, SceneLayer, MotionKeyframe } from './rig';
+import type { Vec2, MotionEasing, SceneChunk, SceneLayer, MotionKeyframe, CraftRig } from './rig';
 
 /**
  * Craft Motion's editable animation document.
