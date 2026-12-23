@@ -32,6 +32,9 @@ test('blank studio route and new-project action use the empty-rig model', () => 
   assert.match(appSource, /name:'Drawing 1'/);
   assert.match(appSource, /rig\.bones\.length>=2&&<div className="inspector-section"><div className="section-title">INVERSE KINEMATICS/);
   assert.match(appSource, /rig\.bones\.length >= 2\s*\?\s*solveTwoBoneIK/);
+  assert.match(appSource, /cameraKeys,backgroundColor,backgroundTransparent/);
+  assert.match(appSource, /Transparent stage/);
+  assert.match(appSource, /&&!backgroundTransparent/);
   assert.match(appSource, /rig\.bones\.length===0&&<div className="inspector-section"><div className="section-title">DOCUMENT PROPERTIES/);
 });
 
