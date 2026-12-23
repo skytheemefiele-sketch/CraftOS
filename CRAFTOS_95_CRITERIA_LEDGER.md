@@ -579,9 +579,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-06 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Image sequence and transparent PNG export.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: PNG still, transparent PNG and PNG sequence ZIP actions are exposed in App.tsx; browser output fidelity pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Regression/acceptance evidence: [CI run 51382349892](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51382349892) passed on fe3347707c041003accb44d6691d3ee5a437da20. Chromium decoded opaque and transparent PNGs and all three PNG sequence ZIP frames, checking alpha, dimensions and frame names.
 
 ### P4-07 — P4 — Scene, camera, compositing, export and polish
 - Requirement: GIF/WebP export where supported.
@@ -753,3 +753,7 @@ No criterion is marked complete by this file's creation. Record each status tran
 - P3-04: browser independent cel and pose-key controls, interpolation and copy/paste; model tests cover independent evaluation.
 - [CI run 51381540531](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51381540531) passed tests, typecheck, build and Chromium acceptance at `885687a145dc3ae97e17a011b53d6d2b4114d387`. Camera controls and PNG download exercised, but P4-01 and P4-06 remain unverified pending full fidelity/sequence checks.
 - Recount: 28 verified, 2 implemented/unverified, 65 partial, 0 not implemented; 67 open of 95.
+
+## PNG sequence and alpha acceptance
+- P4-06 verified against [CI run 51382349892](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51382349892), code/test head fe3347707c041003accb44d6691d3ee5a437da20. Chromium decoded opaque/transparent PNGs and each of three ZIP frames, checking alpha, dimensions and names.
+- Recount: 29 verified, 1 implemented/unverified, 65 partial, 0 not implemented; 66 open of 95.
