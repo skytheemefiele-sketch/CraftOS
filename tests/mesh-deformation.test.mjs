@@ -16,3 +16,14 @@ test('translated mesh moves interior artwork by the same displacement',()=>{
   const poses=new Map([['b',{start:{x:.2,y:.4},end:{x:1.2,y:.4}}]]);
   near(deformPointWithArtworkMesh({x:.2,y:.3},mesh,[bone],poses),{x:.4,y:.7});
 });
+
+test('custom bone constraints survive scene/document round trips',()=>{
+  const scene={id:'test',name:'Test',width:100,height:100,fps:24,durationFrames:12,layers:[],drawings:[],keyframes:[],rig:{root:{x:0,y:0},target:{x:1,y:0},bones:[{id:'b',name:'B',parentId:null,start:{x:0,y:0},end:{x:1,y:0},angle:0,length:1,constraint:{min:-.4,max:.6}}]}};
+  return import('data:text/javascript;base64,'+Buffer.from(js).toString('base64')).then(model=>{
+    const doc=model.sceneToAnimationDocument(scene);
+    assert.deepEqual(doc.bones[0].constraint,{min:-.4,max:.6});
+    assert.deepEqual(model.animationDocumentFrameToScene(doc,scene,0).rig.bones[0].constraint,{min:-.4,max:.6});
+    doc.bones[0].constraint={min:1,max:-1};
+    assert.ok(model.validateAnimationDocument(doc).some(error=>error.includes('constraint')));
+  });
+});
