@@ -103,6 +103,23 @@ try {
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
   await page.getByRole('button',{name:'Select tool',exact:true}).click();
   assert.equal(await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).count(),1);
+  assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
+  assert.equal(await page.getByText('DOCUMENT PROPERTIES',{exact:true}).count(),1);
+  await page.getByRole('tab',{name:'Frame',exact:true}).click();
+  await page.getByText('FRAME PROPERTIES',{exact:true}).waitFor();
+  await page.getByText('Cel',{exact:true}).waitFor();
+  await page.getByText('Exposure',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Blank cel',exact:true}).click();
+  await page.getByLabel('Frame pose interpolation',{exact:true}).waitFor();
+  await page.getByRole('tab',{name:'Tool',exact:true}).click();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
+  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  const stage=page.locator('canvas.rig-canvas');const box=await stage.boundingBox();assert.ok(box);
+  await page.mouse.click(box.x+box.width*.1,box.y+box.height*.1);
+  await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
+  console.log('P0-12/18/26/27: missed selection, tool context and frame inspector');
   console.log('P0-18/20/21/27: contextual brush, eraser and empty selection controls');
   await page.goto(base+'/create');
   for (const name of ['Hero rig','Chibi rig','Tall rig']) {
