@@ -241,7 +241,7 @@ async function syncGpuRenderJobs(){
      if(!response.ok)throw new Error('gpu_provider_submit_'+response.status);
      const data=await response.json(),providerId=String(data.id||data.jobId||'');
      const allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']);
-     const status=allowed.has(data.status)?data.status:(providerId?'submitted':'failed');
+     const status=data.status==='queued'?'submitted':allowed.has(data.status)?data.status:(providerId?'submitted':'failed');
      const outputUrl=typeof data.outputUrl==='string'&&data.outputUrl.startsWith('https://')?data.outputUrl:null;
      const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
      const estimatedCost=Number.isFinite(Number(data.estimatedCost))?Math.max(0,Number(data.estimatedCost)):0;
@@ -254,7 +254,7 @@ async function syncGpuRenderJobs(){
    try{
     const response=await fetch(endpoint+'/jobs/'+encodeURIComponent(job.provider_job_id),{headers:{Authorization:'Bearer '+process.env.GPU_ENDPOINT_TOKEN},signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw new Error('gpu_provider_poll_'+response.status);
-    const data=await response.json(),allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']),status=allowed.has(data.status)?data.status:'running';
+    const data=await response.json(),allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']),status=data.status==='queued'?'submitted':allowed.has(data.status)?data.status:'running';
     const outputUrl=typeof data.outputUrl==='string'&&data.outputUrl.startsWith('https://')?data.outputUrl:null;
     const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
     await pool.query("update gpu_render_jobs set status=$2,progress=$3,output_url=coalesce($4,output_url),error_message=$5,actual_cost=greatest(actual_cost,$6),provider_payload=$7,updated_at=now(),completed_at=case when $2 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(data.error||'').slice(0,500),actualCost,data]);
