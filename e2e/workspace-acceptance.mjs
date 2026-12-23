@@ -367,7 +367,9 @@ try {
   const cameraStage=page.locator('canvas.rig-canvas');await cameraStage.waitFor();
   await page.getByRole('button',{name:'Rectangle tool',exact:true}).click();
   await cameraStage.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
   const cb=await cameraStage.boundingBox();assert.ok(cb);
+  console.log('Camera stage bounds',cb,await cameraStage.evaluate(el=>{const r=el.getBoundingClientRect();return document.elementFromPoint(r.x+r.width*.4,r.y+r.height*.4)?.outerHTML.slice(0,150);}));
   await page.mouse.move(cb.x+cb.width*.4,cb.y+cb.height*.4);
   await page.mouse.down();await page.mouse.move(cb.x+cb.width*.6,cb.y+cb.height*.6,{steps:8});await page.mouse.up();
   await page.getByRole('tab',{name:'Document',exact:true}).click();
