@@ -549,9 +549,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-01 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Scene camera object with pan, zoom, rotation, framing, safe zones and camera keyframes.
-- Status: **IMPLEMENTED / UNVERIFIED**
-- Implementation evidence: Scene camera key state, cameraAt, editCamera and camera preview UI expose pan, zoom, rotation, guides and keyframes. Export fidelity acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Scene camera key state, cameraAt, editCamera and camera preview UI expose pan, zoom, rotation, guides and keyframes. Camera framing and key controls integrated with export.
+- Regression/acceptance evidence: [CI run 51387914774](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51387914774) passed browser checks of camera key, guides, preview and actual PNG output bounds for centring, zoom, pan and rotation.
 
 ### P4-02 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Independent viewport navigation tools (pan/zoom/rotate) that never alter scene data.
@@ -757,3 +757,6 @@ No criterion is marked complete by this file's creation. Record each status tran
 ## PNG sequence and alpha acceptance
 - P4-06 verified against [CI run 51382349892](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51382349892), code/test head fe3347707c041003accb44d6691d3ee5a437da20. Chromium decoded opaque/transparent PNGs and each of three ZIP frames, checking alpha, dimensions and names.
 - Recount: 29 verified, 1 implemented/unverified, 65 partial, 0 not implemented; 66 open of 95.
+
+## Camera acceptance
+- P4-01 verified: [CI run 51387914774](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51387914774) passed at 2fcb3681f20fea49ff3743fdb844af3aa6b4a1ab, including PNG output bounds for camera framing, zoom, pan and rotation.
