@@ -24,33 +24,33 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ## Criterion register
 ### P0-01 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add Blank Animation as the first and default Create option.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Create hub presents Blank canvas first and routes to preset=blank in src/Hub.tsx. Browser flow still needs acceptance.
+- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
 
 ### P0-02 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Blank document starts with an empty stage, no starter character, no IK arm, no custom bones, no background reference and no binding.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: src/rig.ts createBlankRig() creates zero bones; src/App.tsx uses it for blank preset and new local projects, with no character, background or custom binding. Tests cover empty rig normalization. Browser acceptance pending.
+- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
 
 ### P0-03 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Create a default editable drawing layer named Drawing 1 so drawing can begin immediately.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Blank preset and newLocalProject initialize the editable layer as Drawing 1 in src/App.tsx. Browser/persistence acceptance pending.
+- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
 
 ### P0-04 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Initialize an empty rig collection; do not call starterRig() as a visual default for blank files.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: createBlankRig() and normalizeRig() now preserve an empty bone collection; only canonical legacy starterRig receives legacy defaults. Regression tests added in tests/scene-document.test.mjs.
+- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
 
 ### P0-05 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Keep Hero, Chibi and Tall as optional starter templates, never mandatory.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: src/Hub.tsx exposes Hero, Chibi and Tall as optional separate templates after Blank canvas. Browser acceptance pending.
+- Regression/acceptance evidence: automated empty-rig tests added; latest-head CI and browser acceptance pending.
 
 ### P0-06 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add document setup: width, height, aspect ratio, frame rate, duration/frame range, background colour/transparency and units.
