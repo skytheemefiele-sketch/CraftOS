@@ -261,7 +261,7 @@ export default function App() {
     const target = { x: rig.target.x * w, y: rig.target.y * h };
     if (onionSkin&&!exporting&&!cameraPreview) {
       const ghostFrames = new Set<number>();
-      for(let offset=1;offset<=onionRange;offset++){ghostFrames.add(Math.max(0,currentFrame-offset));ghostFrames.add(Math.min(72,currentFrame+offset));}
+      for(let offset=1;offset<=onionRange;offset++){ghostFrames.add(Math.max(0,currentFrame-offset));ghostFrames.add(Math.min((animationDocument?.durationFrames??73)-1,currentFrame+offset));}
       for (const ghostFrame of ghostFrames) {
         if (ghostFrame === currentFrame) continue;
         const ghostTarget = sampleTarget(ghostFrame);
