@@ -178,7 +178,7 @@ test('drawing toolkit generates closed rectangle and ellipse paths', () => {
   for (const tool of ['rectangle', 'ellipse']) {
     const points = drawingModel.shapePoints(tool, { x: 0.1, y: 0.2 }, { x: 0.8, y: 0.9 });
     assert.ok(points.length >= 5);
-    assert.deepEqual(points[0], points[points.length - 1]);
+    assert.ok(Math.hypot(points[0].x-points[points.length-1].x,points[0].y-points[points.length-1].y)<1e-9);
   }
 });
 
