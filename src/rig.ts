@@ -48,6 +48,8 @@ export type SceneChunk = {
   scanCleanup?: boolean;
   audioDataUrl?: string;
   audioName?: string;
+  audioOffsetFrames?: number;
+  audioMarkers?: Array<{ frame: number; label: string }>;
   glowEnabled?: boolean;
   onionRange?: number;
   onionOpacity?: number;
