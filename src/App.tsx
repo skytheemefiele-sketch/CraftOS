@@ -988,7 +988,7 @@ export default function App() {
                 <button className="small-action" onClick={duplicateTimelineCel} disabled={!animationDocument||!animationDocument.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Duplicate cel</button>
                 <button className="small-action" onClick={removeTimelineExposure} disabled={!animationDocument?.layers.some(layer=>layer.id===activeLayerId&&!!exposureAtFrame(layer,currentFrame))}>Clear exposure</button>
                 <label className="mini-range-label">Hold <input className="mini-range" aria-label="Cel exposure hold frames" type="number" min="1" max="999" value={animationDocument?.layers.find(layer=>layer.id===activeLayerId)?exposureAtFrame(animationDocument.layers.find(layer=>layer.id===activeLayerId)!,currentFrame)?.hold??1:1} onChange={event=>setCelHold(Number(event.target.value)||1)}/></label>
-                <button className="small-action" onClick={addKeyframe}>+ Pose key</button>
+                <button className="small-action" onClick={addKeyframe}>+ Pose key</button><button className="small-action" onClick={deleteKeyframe} disabled={!keyframes.some(key=>key.frame===currentFrame)||keyframes.length<=1}>Delete key</button>
               </div>
             </div>
             <div className="ruler">{Array.from({length:Math.ceil((animationDocument?.durationFrames??72)/12)},(_,index)=>index*12).map(frame=><button key={frame} onClick={()=>seekFrame(frame)}>{frame}</button>)}</div>
