@@ -272,7 +272,7 @@ export function validateAnimationDocument(value: unknown): string[] {
             }
           });
         }, true);
-      }, true));
+      }), true);
       inspectArray(cel, 'strokes', celPath, (strokes, strokesPath) => inspectRecords(strokes, strokesPath, (stroke, strokePath) => {
         inspectArray(stroke, 'points', strokePath, (points, pointsPath) => inspectRecords(points, pointsPath), true);
       }), true);
