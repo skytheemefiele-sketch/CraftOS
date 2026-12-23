@@ -502,3 +502,19 @@ test('moving exposures preserves holds and rejects overlaps and locked layers',(
   assert.throws(()=>animationModel.moveExposure({...layer,locked:true},exposure.id,3,doc.durationFrames));
   assert.throws(()=>animationModel.moveExposure(layer,exposure.id,-1,doc.durationFrames));
 });
+
+test('merge preserves layer edits and does not resurrect deleted pose keys', () => {
+  const rig = sceneModel.starterRig();
+  const key = frame => ({ frame, root: rig.root, target: rig.target, easing: 'linear' });
+  const scene = sceneModel.createSceneChunk(rig, [], [key(0), key(12)]);
+  const document = animationModel.sceneToAnimationDocument(scene);
+  scene.keyframes = [key(0)];
+  scene.layers[0] = { ...scene.layers[0], name: 'Changed', visible: false, locked: true, opacity: 0.4, blendMode: 'multiply' };
+  const merged = animationModel.mergeSceneIntoAnimationDocument(scene, document, 0);
+  assert.deepEqual(merged.poseKeyframes.map(k => k.frame), [0]);
+  assert.equal(merged.layers[0].name, 'Changed');
+  assert.equal(merged.layers[0].visible, false);
+  assert.equal(merged.layers[0].locked, true);
+  assert.equal(merged.layers[0].opacity, 0.4);
+  assert.equal(merged.layers[0].blendMode, 'multiply');
+});
