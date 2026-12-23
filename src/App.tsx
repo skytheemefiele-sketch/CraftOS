@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2 } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { animationDocumentToScene, sceneToAnimationDocument } from './animationDocument';
-import { isPointInPolygon, shapePoints, smoothStroke } from './drawing';
+import { isPointInPolygon, pressureWidth, shapePoints, smoothStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -56,6 +56,7 @@ export default function App() {
   const [drawColor,setDrawColor] = useState('#ff5ca8');
   const [drawWidth,setDrawWidth] = useState(3);
   const [drawSmoothing,setDrawSmoothing] = useState(25);
+  const [brushPreset,setBrushPreset] = useState<'ink'|'marker'|'fine'|'custom'>('ink');
   const [activeStroke, setActiveStroke] = useState<Array<Vec2 & {pressure?:number}> | null>(null);
   const drawingStartRef = useRef<Vec2 | null>(null);
   const [boneDraftStart, setBoneDraftStart] = useState<Vec2 | null>(null);
@@ -266,7 +267,7 @@ export default function App() {
         const previous=transformed[index-1],current=transformed[index];
         ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);ctx.lineTo(current.x*w,current.y*h);
         const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;
-        ctx.lineWidth=width*(0.35+0.65*clamp(pressure,0.05,1));ctx.stroke();
+        ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();
       }
     };
     strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
@@ -357,7 +358,7 @@ export default function App() {
         if (points.length < 2) return;
         if(fillColor){ctx.beginPath();points.forEach((point,index)=>{if(index===0)ctx.moveTo(point.x*w,point.y*h);else ctx.lineTo(point.x*w,point.y*h);});ctx.closePath();ctx.fillStyle=fillColor;ctx.fill();}
         ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
-        for(let index=1;index<points.length;index++){const previous=points[index-1],current=points[index];ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);ctx.lineTo(current.x*w,current.y*h);const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;ctx.lineWidth=width*(0.35+0.65*clamp(pressure,0.05,1));ctx.stroke();}
+        for(let index=1;index<points.length;index++){const previous=points[index-1],current=points[index];ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);ctx.lineTo(current.x*w,current.y*h);const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();}
       };
       strokes.forEach(stroke => {
         const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));
@@ -819,9 +820,10 @@ export default function App() {
               {gpuJob&&<span className="fps-pill">GPU {gpuJob.status} {gpuJob.progress}%</span>}
               {gpuJob?.output_url&&<a className="small-action" href={gpuJob.output_url} target="_blank" rel="noreferrer">Open rendered video</a>}
               <button className="small-action" onClick={exportVideo} disabled={exporting}>{exporting?'Recording…':'Export video'}</button>
-              <label className="draw-setting">Ink <input type="color" value={drawColor} onChange={event=>setDrawColor(event.target.value)}/></label>
-              <label className="draw-setting">Size <input type="range" min="1" max="24" value={drawWidth} onChange={event=>setDrawWidth(Number(event.target.value))}/></label>
-              <label className="draw-setting">Smooth <input type="range" min="0" max="100" step="5" value={drawSmoothing} onChange={event=>setDrawSmoothing(Number(event.target.value))}/></label>
+              <label className="draw-setting">Preset <select aria-label="Brush preset" value={brushPreset} onChange={event=>{const preset=event.target.value as typeof brushPreset;setBrushPreset(preset);if(preset==='ink'){setDrawColor('#ff5ca8');setDrawWidth(3);setDrawSmoothing(25);}else if(preset==='marker'){setDrawColor('#e6e8ef');setDrawWidth(12);setDrawSmoothing(10);}else if(preset==='fine'){setDrawColor('#1f2937');setDrawWidth(1);setDrawSmoothing(45);}}}><option value="ink">Ink</option><option value="marker">Marker</option><option value="fine">Fine line</option><option value="custom">Custom</option></select></label>
+              <label className="draw-setting">Ink <input type="color" value={drawColor} onChange={event=>{setDrawColor(event.target.value);setBrushPreset('custom');}}/></label>
+              <label className="draw-setting">Size <input type="range" min="1" max="24" value={drawWidth} onChange={event=>{setDrawWidth(Number(event.target.value));setBrushPreset('custom');}}/></label>
+              <label className="draw-setting">Smooth <input type="range" min="0" max="100" step="5" value={drawSmoothing} onChange={event=>{setDrawSmoothing(Number(event.target.value));setBrushPreset('custom');}}/></label>
               <button className="small-action" onClick={exportFrame}><Download size={14}/> PNG</button>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
               <button className="small-action" onClick={exportJson}>Scene JSON</button>
