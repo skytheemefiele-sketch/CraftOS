@@ -23,7 +23,7 @@ export type CraftRig = {
 };
 
 export type SceneLayer = { id: string; name: string; visible: boolean; opacity: number; blendMode?: 'normal' | 'multiply' | 'screen' | 'add' | 'overlay'; locked?: boolean; swapGroup?: string; swapOption?: string };
-export type SceneStroke = { points: Array<Vec2 & { pressure?: number }>; color: string; width: number; layerId?: string; fillColor?: string };
+export type SceneStroke = { points: Array<Vec2 & { pressure?: number; handleIn?: Vec2; handleOut?: Vec2 }>; color: string; width: number; layerId?: string; fillColor?: string };
 export type MotionEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
 export type MotionKeyframe = { frame: number; target: Vec2; root?: Vec2; boneAngles?: Record<string, number>; easing: MotionEasing; channelEasing?: Record<string, MotionEasing> };
 
