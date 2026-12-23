@@ -53,3 +53,8 @@ npm start
 - No fake wallet credits or ad rewards are issued.
 - Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials, bucket settings and bucket CORS rules are supplied. YouTube/Monetag, email and GPU integrations remain disabled until credentials and provider verification flows are configured.
 - Cloud project quota defaults to 5 active projects; free asset storage defaults to 50 MB per user.
+
+
+### Account verification
+- New registrations create a 24-hour, single-use email verification token. Verification links work across devices and can be resent from the signed-in account panel.
+- Configure `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, and `APP_BASE_URL` to deliver verification mail. Existing accounts are marked verified by migration 009 to avoid locking out earlier users.
