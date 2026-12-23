@@ -198,7 +198,9 @@ export default function App() {
   };
 
   const angles = useMemo(
-    () => solveTwoBoneIK(rig.root, rig.target, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1),
+    () => rig.bones.length >= 2
+      ? solveTwoBoneIK(rig.root, rig.target, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1)
+      : { shoulder: 0, elbow: 0, relativeElbow: 0 },
     [rig]
   );
 
