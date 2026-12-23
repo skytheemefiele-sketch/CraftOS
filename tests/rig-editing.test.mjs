@@ -64,3 +64,23 @@ test('rotate and scale selected branches around a shared pivot without double tr
  near(out[1].length,2);assert.deepEqual(out[2],input[2]);
  assert.deepEqual(input[0].end,{x:1,y:0});
 });
+
+test('independent facial and finger chains retain hierarchy under branch edits',()=>{
+ const make=(id,parentId,x,y,ex,ey)=>({...bone(id,parentId),start:{x,y},end:{x:ex,y:ey},length:Math.hypot(ex-x,ey-y)});
+ const input=[
+  make('hand',null,.1,.2,.2,.2),
+  make('index','hand',.2,.2,.25,.2),
+  make('index-tip','index',.25,.2,.3,.2),
+  make('thumb','hand',.2,.2,.23,.25),
+  make('face',null,.6,.2,.7,.2),
+  make('brow','face',.7,.2,.75,.2),
+  make('helper','brow',.75,.2,.8,.2)
+ ];
+ const moved=translateRigBranches(input,['hand'],{x:.1,y:.1});
+ const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-8);
+ for(let i=0;i<4;i++){near(moved[i].start.x,input[i].start.x+.1);near(moved[i].end.y,input[i].end.y+.1);assert.equal(moved[i].parentId,input[i].parentId);}
+ for(let i=4;i<7;i++)assert.deepEqual(moved[i],input[i]);
+ const face=moveRigJoint(moved,'face','end',{x:.8,y:.3});
+ near(face[6].end.x,.9);near(face[6].end.y,.3);
+ assert.deepEqual(face[2],moved[2]);
+});
