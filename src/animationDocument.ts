@@ -175,8 +175,14 @@ export function bindVertexToNearestBones(position: Vec2, bones: Bone2[], count =
 
 export function insertExposure(layer: AnimationLayer, frame: number, sourceCelId: string, hold = 1): AnimationLayer {
   if (!Number.isInteger(frame) || frame < 0 || !Number.isInteger(hold) || hold < 1) throw new Error('Invalid exposure range');
-  const exposure: CelExposure = { id: cryptoSafeId(), frame, sourceCelId, hold };
-  return { ...layer, exposures: [...layer.exposures.filter(item => item.frame !== frame), exposure].sort((a, b) => a.frame - b.frame) };
+  if(!layer.cels.some(cel=>cel.id===sourceCelId))throw new Error('Exposure source cel does not exist in this layer');
+  const retained=layer.exposures.filter(item=>item.frame!==frame).map(item=>({...item}));
+  const previous=[...retained].filter(item=>item.frame<frame).sort((a,b)=>b.frame-a.frame)[0];
+  const next=[...retained].filter(item=>item.frame>frame).sort((a,b)=>a.frame-b.frame)[0];
+  if(previous&&previous.frame+previous.hold>frame)previous.hold=frame-previous.frame;
+  const boundedHold=next?Math.min(hold,next.frame-frame):hold;
+  const exposure: CelExposure = { id: cryptoSafeId(), frame, sourceCelId, hold:Math.max(1,boundedHold) };
+  return { ...layer, exposures: [...retained, exposure].sort((a, b) => a.frame - b.frame) };
 }
 
 export function shiftExposures(layer: AnimationLayer, fromFrame: number, delta: number): AnimationLayer {
@@ -527,14 +533,14 @@ export function createBlankCel(layer:AnimationLayer,frame:number,hold=1):Animati
   if(!Number.isInteger(frame)||frame<0||!Number.isInteger(hold)||hold<1)throw new Error('Invalid cel exposure');
   const id=cryptoSafeId();
   const cel:DrawingCel={id,layerId:layer.id,strokes:[],meshes:[]};
-  return {...layer,cels:[...layer.cels,cel],exposures:[...layer.exposures.filter(item=>item.frame!==frame),{id:cryptoSafeId(),frame,sourceCelId:id,hold}].sort((a,b)=>a.frame-b.frame)};
+  return insertExposure({...layer,cels:[...layer.cels,cel]},frame,id,hold);
 }
 export function duplicateCel(layer:AnimationLayer,sourceCelId:string,frame:number):AnimationLayer {
   if(layer.locked)throw new Error('Cannot edit a locked layer');
   const source=layer.cels.find(cel=>cel.id===sourceCelId);if(!source)throw new Error('Source cel does not exist');
   const id=cryptoSafeId();
   const cel:DrawingCel={...source,id,layerId:layer.id,strokes:source.strokes.map(stroke=>({...stroke,id:stroke.id+'-'+id,points:stroke.points.map(point=>({...point}))})),meshes:source.meshes.map(mesh=>({...mesh,id:mesh.id+'-'+id,vertices:mesh.vertices.map(vertex=>({...vertex,position:{...vertex.position},influences:vertex.influences.map(item=>({...item}))})),triangles:mesh.triangles.map(triangle=>[...triangle] as [number,number,number])}))};
-  return {...layer,cels:[...layer.cels,cel],exposures:[...layer.exposures.filter(item=>item.frame!==frame),{id:cryptoSafeId(),frame,sourceCelId:id,hold:1}].sort((a,b)=>a.frame-b.frame)};
+  return insertExposure({...layer,cels:[...layer.cels,cel]},frame,id,1);
 }
 export function removeExposure(layer:AnimationLayer,frame:number):AnimationLayer {
   return {...layer,exposures:layer.exposures.filter(item=>item.frame!==frame)};
