@@ -114,9 +114,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-16 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Make shortcuts and tooltips discoverable; show the active tool name and cursor intent.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Help panel lists keyboard shortcuts and canvas hints identify several tools. Complete tooltip and cursor-intent coverage not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-17 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Replace the fixed Rig inspector heading with a contextual Properties inspector.
@@ -132,45 +132,45 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-19 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Define four context tabs inspired by Animate: Tool, Object, Frame, Document.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **NOT IMPLEMENTED**
+- Implementation evidence: Inspector is a Properties panel with sections; four explicit Tool/Object/Frame/Document context tabs were not found in the inspected UI.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-20 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Draw/Brush is active: brush preset, size, opacity, colour, smoothing/stabilisation, pressure response, spacing, tip/shape, texture, taper and preview.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Brush controls expose preset, size, colour and smoothing; pressure sampling exists. Full opacity, pressure curve, spacing, tip, texture, taper and preview UI not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-21 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Eraser is active: eraser preset, size, hardness/shape, opacity and pressure.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Stroke eraser tool exists; full eraser preset, hardness, opacity and pressure settings not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-22 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Select Object is active: selection mode, transform values, bounds, rotate, scale, skew, alignment and snapping.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Selection tools expose rotate, scale and delete actions. Full numeric bounds, skew, alignment and snapping controls not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-23 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Point Edit is active: selected point coordinates, Bezier handle mode, add/remove point, weld, smooth and curve controls.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Point Edit exposes node and handle dragging plus smooth/clear handles. Full coordinate, weld and node operation UI not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-24 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Bone/Rig Select is active: selected bone name, parent, pivot, angle, length, strength/weight, lock/visibility and constraints.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Selected custom bone inspector exposes name, parent, rotation, length and angular limits. Full strength, lock and visibility controls not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-25 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Mesh is active: mesh resolution, add/subdivide, vertex/edge/face mode, selected vertex weights, brush radius/strength and weight operations.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Mesh and weight tools expose bind, refine, bone selection and add/subtract weight controls. Full vertex/edge/face modes and brush radius not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-26 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Timeline is active: selected layer/cel/key properties, exposure duration, interpolation and frame operations.
@@ -186,9 +186,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-28 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Preserve per-tool settings when switching tools and persist brush presets per user/project.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Brush preset and settings state exist; per-tool and per-user/project preset persistence not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-01 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush tool with pressure-sensitive variable width, pressure curve and fixed-width fallback.
@@ -198,87 +198,87 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-02 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Pencil tool with editable centreline and thickness.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Pencil tool creates editable stroke points and uses a narrower width. Dedicated centreline/thickness editing acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-03 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Sketch pencil/rough pencil with quick rough-line workflow and independent settings.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Sketch tool creates a stroke with distinct width scaling. Independent persistent rough-pencil settings not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-04 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Eraser with stroke/segment erasing, brush presets and pressure.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Stroke eraser is exposed; segment erasing, pressure and preset coverage not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-05 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Line, polyline, rectangle, ellipse, polygon and freeform shape tools.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Line, rectangle and ellipse tools are exposed. Polyline, polygon and freeform shape-specific workflows not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-06 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Fill/bucket, colour picker/eyedropper, stroke/outline controls.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Fill closed shape tool and colour control exist. Eyedropper and complete outline controls not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-07 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Lasso and marquee selection.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Lasso tool and lassoStrokeIndices exist; marquee selection not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-08 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Transform handles for selected objects: move, rotate, scale, skew.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Selection inspector exposes rotate and scale actions; full interactive transform handles and skew not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-09 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Point/subselection editor with Bezier handles, node add/delete, weld and curve smoothing.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Point editing, Bezier handles, smooth and clear controls exist. Full node add/delete/weld UI acceptance not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-10 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Cutter/trim tool for overshoots and selected artwork.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Cut tool and splitStrokeAtPoint are present; complete selected-artwork trim workflow not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-11 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush preview, reusable presets, import/export presets and reset-tool settings.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Ink, marker, fine and custom preset selection exists; preview and preset import/export/reset not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-12 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Adjustable stabilisation/smoothing with clear latency/lag control.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Smooth slider controls smoothStroke on stroke completion. Explicit latency/lag control not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-13 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Zoom-independent brush cursor and configurable screen-space/document-space brush sizing.
 - Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Implementation evidence: Viewport zoom and brush width controls exist; screen-space cursor and selectable sizing mode need targeted review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-14 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Separate raster paint layers from vector drawing layers; imported images must be real editable scene layers, not just a translucent background image.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Image layer transforms and scene layer controls exist; separate raster painting workflow not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-15 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Layer groups, clipping/masks, blend modes, reorder, lock, hide, duplicate, merge and non-destructive transforms.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Layer UI supports grouping, reorder, lock, hide, copy and blend modes. Clipping/masks and merge acceptance not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-16 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Separate Rig Setup from Rig Pose/Animate modes.
@@ -288,69 +288,69 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-17 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Add bone by click-drag; child bone begins at an existing joint; branch can begin at any joint.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Bone tool supports drawing custom bones and parent relationships; joint snapping and arbitrary branch interaction need acceptance.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-18 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Bone Select, Translate, Rotate, Scale and Manipulate/pose tools with distinct documented behaviour.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Rig Select, Pose and Bone tools exist. Distinct translate, rotate and scale tool workflows not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-19 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Drag bone base to reposition the joint and drag tip to change length/direction.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Custom bone drag state and endpoint hit-testing exist; full joint reposition and tip behavior acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-20 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Selecting a bone by clicking anywhere on its shaft; Shift-click multi-select; click blank space to deselect.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Rig Select shaft hit-testing and blank deselection exist; Shift-click multi-selection not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-21 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Branch and chain manipulation with correct parent-child propagation.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Parent-child rig model and chain solving exist; interactive branch/chain propagation acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-22 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Independent root chains, fingers, facial/helper bones and arbitrary-length hierarchies.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Custom bones and parent selection support arbitrary hierarchy model; independent roots and full facial/finger workflow acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-23 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Rename, recolour, hide, lock, duplicate, mirror, reparent and delete.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Custom bone name, parent and mirror branch controls exist. Full recolour, hide, lock, duplicate and delete workflow not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-24 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Safe delete options: delete descendants, detach children or reparent children.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: deleteBone supports deleting descendants or detaching in document model; explicit user-facing choice of all safe delete options not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-25 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Pivot/rest-pose editing and visible joint/pivot labels.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Bone pivot and rest controls exist for some rig workflows; visible labels and complete custom rest-pose editing not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-26 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Angle limits, pin/target, preferred bend, stretch and rotation-inheritance constraints.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Angular constraints and IK bend controls exist; pin, stretch and rotation inheritance coverage not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-27 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Save/reuse rigs independently from animation scenes.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: Studio library exposes Save custom rig and Insert; browser save/reload/instantiate acceptance pending.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-28 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Preserve a no-rig state indefinitely; rigging is optional.
@@ -367,14 +367,14 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P2-02 — P2 — Artwork binding and deformation
 - Requirement: Explicit bind-pose capture and reset/rebind workflow.
 - Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Implementation evidence: Binding and refinement controls exist; explicit bind-pose capture/reset/rebind workflow requires targeted review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-03 — P2 — Artwork binding and deformation
 - Requirement: Separate layer binding (rigid follow) from point/mesh binding (deform).
 - Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Implementation evidence: Mesh binding exists; distinct rigid layer binding versus deforming point binding requires targeted review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-04 — P2 — Artwork binding and deformation
 - Requirement: Generate mesh from artwork bounds/contours, not a fixed 3×3 grid only.
@@ -421,20 +421,20 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P2-11 — P2 — Artwork binding and deformation
 - Requirement: Pins/handles, joint falloff and local mesh constraints.
 - Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Implementation evidence: Bone constraints and mesh controls exist; pins, joint falloff and local mesh constraints require targeted review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-12 — P2 — Artwork binding and deformation
 - Requirement: Corrective shapes for shoulders, elbows, wrists, hips, knees and face.
 - Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Implementation evidence: Corrective shapes require targeted source and UI review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-13 — P2 — Artwork binding and deformation
 - Requirement: Bone, curve, envelope and free-form deformation modes, with mode-specific properties.
 - Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Implementation evidence: Mesh and bone deformation exist; curve, envelope and free-form modes require targeted review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P2-14 — P2 — Artwork binding and deformation
 - Requirement: Raster/image-layer binding and deformation.
@@ -553,8 +553,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P4-05 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Real-time playback with performance diagnostics.
 - Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Implementation evidence: Playback timing helpers exist; performance diagnostics and real-time acceptance require targeted review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-06 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Image sequence and transparent PNG export.
@@ -565,8 +565,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P4-07 — P4 — Scene, camera, compositing, export and polish
 - Requirement: GIF/WebP export where supported.
 - Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Implementation evidence: PNG and video export exist; GIF/WebP export requires targeted review.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-08 — P4 — Scene, camera, compositing, export and polish
 - Requirement: MP4/WebM export with capability detection, fallback notices and memory-safe rendering.
@@ -582,9 +582,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-10 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Keyboard shortcuts, undo/redo across all operations, screen-reader labels and configurable workspace density.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: Help lists shortcuts and many controls have accessible labels; comprehensive undo/redo, screen-reader and density acceptance not established.
+- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P4-11 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Autosave recovery and versioned document migration tests.
@@ -642,3 +642,6 @@ No criterion is marked complete by this file's creation. Record each status tran
 ## Timeline and export source review
 - Reviewed P3-01–13 and P4-01–04, 06, 08–09, 11 against the current application and document model. No browser acceptance is inferred.
 - CI [#591](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51326784333) passed on code commit `3d583bb39d331556395f49426de1364c9caca768`: server syntax, automated tests, typecheck and production build.
+
+## Additional source triage
+- Workspace, drawing and rig controls were reviewed against App.tsx and document helpers. Remaining UNVERIFIED entries explicitly need targeted review; no criterion is closed solely on this triage.
