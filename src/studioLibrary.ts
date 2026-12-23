@@ -86,3 +86,11 @@ export function moveRigJoint(bones:Bone[],id:string,joint:'start'|'end',point:{x
   return {...b,start:{...point},end:{x:b.end.x+dx,y:b.end.y+dy}};
  });
 }
+
+/** Translate selected branches once, even if both parent and child are selected. */
+export function translateRigBranches(bones:Bone[],ids:string[],delta:{x:number;y:number}):Bone[]{
+ const moving=new Set(ids.filter(id=>bones.some(b=>b.id===id&&!b.locked)));
+ let changed=true;
+ while(changed){changed=false;for(const b of bones)if(b.parentId&&moving.has(b.parentId)&&!moving.has(b.id)&&!b.locked){moving.add(b.id);changed=true;}}
+ return bones.map(b=>moving.has(b.id)&&b.start&&b.end?{...b,start:{x:b.start.x+delta.x,y:b.start.y+delta.y},end:{x:b.end.x+delta.x,y:b.end.y+delta.y}}:b);
+}
