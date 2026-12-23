@@ -371,7 +371,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Save/reuse rigs independently from animation scenes.
 - Status: **IMPLEMENTED / UNVERIFIED**
 - Implementation evidence: Studio library exposes Save custom rig and Insert; browser save/reload/instantiate acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Regression/acceptance evidence: `tests/rig-library-reuse.test.mjs` verifies storage round trip, independent IDs, parent remapping and copy isolation. [CI run 51376704960](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51376704960), head `f4ad109b0e330180cd3c2855b7ecdf831866c11d`, passed npm tests, typecheck, build and Chromium acceptance. Full browser save/reload/insert workflow remains pending.
 
 ### P1-28 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Preserve a no-rig state indefinitely; rigging is optional.
@@ -477,9 +477,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-02 — P3 — Real animation timeline and exposure sheet
 - Requirement: Add per-layer drawing cels and exposure cells.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: AnimationLayer contains cels and exposures; exposureAtFrame resolves held drawings. Browser and persistence acceptance pending.
-- Regression/acceptance evidence: Targeted tests in `tests/criterion-frame-binding.test.mjs` passed. [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance. Full editor workflow acceptance remains outstanding.
+- Regression/acceptance evidence: Model serialization and bounded exposure tests plus Chromium create, duplicate, hold, move and clear controls passed. [CI run 51376704960](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51376704960), head `f4ad109b0e330180cd3c2855b7ecdf831866c11d`, passed npm tests, typecheck, build and Chromium acceptance.
 
 ### P3-03 — P3 — Real animation timeline and exposure sheet
 - Requirement: Create blank frame, duplicate drawing, extend/hold exposure, insert, delete and ripple operations.
@@ -740,3 +740,9 @@ No criterion is marked complete by this file's creation. Record each status tran
 - P2-06, P3-02 and P3-04: new passing regression tests for normalized editable weights, cel exposures and serialization, and independent pose/cel evaluation. Retain implemented/unverified until editor workflow acceptance is established.
 - [CI run 51373197122](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51373197122), code/test head `35124b91d9f93608516024583e7cd55b726ec5f7` passed npm tests, typecheck, build and Chromium acceptance.
 - Recount: 24 verified, 6 implemented/unverified, 65 partial, 0 not implemented; 71 open of 95.
+
+## Cel and rig library batch
+- P3-02 verified: per-layer cel and exposure editing exercised in Chromium, with model serialization regression.
+- P1-27: independent rig library round-trip regression passed; browser workflow still pending.
+- [CI run 51376704960](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51376704960), head `f4ad109b0e330180cd3c2855b7ecdf831866c11d`, passed npm tests, typecheck, build and Chromium acceptance.
+- Recount: 25 verified, 5 implemented/unverified, 65 partial, 0 not implemented; 70 open of 95.
