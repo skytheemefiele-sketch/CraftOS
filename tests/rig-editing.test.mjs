@@ -4,7 +4,7 @@ import {readFile} from 'node:fs/promises';
 import ts from 'typescript';
 const source=await readFile(new URL('../src/studioLibrary.ts',import.meta.url),'utf8');
 const js=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
-const {removeRigBone,duplicateRigBranch,mirrorRigBranch,moveRigJoint}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+const {removeRigBone,duplicateRigBranch,mirrorRigBranch,moveRigJoint,translateRigBranches}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
 const bone=(id,parentId=null)=>({id,name:id,parentId,start:{x:.2,y:.3},end:{x:.4,y:.5},length:.28,angle:0});
 const bones=[bone('root'),bone('child','root'),bone('tip','child'),bone('other')];
 test('safe deletion detaches, reparents or removes descendants',()=>{
@@ -34,4 +34,12 @@ test('joint movement preserves attached branches and changes bone length',()=>{
  const base=moveRigJoint(input,'root','start',{x:.1,y:.2});
  assert.deepEqual(base[0].end,input[0].end);
  assert.deepEqual(base[2].start,{x:.1,y:.2});
+});
+
+test('translation moves a selected branch only once and respects locked bones',()=>{
+ const input=[bone('root'),bone('child','root'),bone('other'),{...bone('locked','root'),locked:true}];
+ const moved=translateRigBranches(input,['root','child'],{x:.1,y:.2});
+ assert.ok(Math.abs(moved[0].start.x-.3)<1e-8);
+ assert.ok(Math.abs(moved[1].start.x-.3)<1e-8);
+ assert.deepEqual(moved[2],input[2]);assert.deepEqual(moved[3],input[3]);
 });
