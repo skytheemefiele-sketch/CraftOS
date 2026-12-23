@@ -434,11 +434,15 @@ export default function App() {
     const originalRig=rig,originalFrame=currentFrame;
     setExporting(true);setCloudError('');
     try{
-      const {Output,Mp4OutputFormat,BufferTarget,CanvasSource,AudioBufferSource,Quality,getFirstEncodableVideoCodec,getFirstEncodableAudioCodec}=await import('mediabunny');
+      const picker=(window as unknown as {showSaveFilePicker?: (options:unknown)=>Promise<{createWritable:()=>Promise<WritableStream<unknown>>}>}).showSaveFilePicker;
+      const fileName=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase()+'.mp4';
+      const fileHandlePromise=picker?picker({suggestedName:fileName,types:[{description:'MP4 video',accept:{'video/mp4':['.mp4']}}]}):null;
+      const {Output,Mp4OutputFormat,BufferTarget,StreamTarget,CanvasSource,AudioBufferSource,Quality,getFirstEncodableVideoCodec,getFirstEncodableAudioCodec}=await import('mediabunny');
       const format=new Mp4OutputFormat({fastStart:'in-memory'});
       const codec=await getFirstEncodableVideoCodec(format.getSupportedVideoCodecs(),{width:canvas.width,height:canvas.height});
       if(!codec)throw new Error('This browser does not expose a compatible MP4 video encoder.');
-      const target=new BufferTarget();
+      const fileHandle=fileHandlePromise?await fileHandlePromise:null;
+      const target=fileHandle?new StreamTarget(await fileHandle.createWritable() as never,{chunked:true,chunkSize:4*1024*1024}):new BufferTarget();
       const output=new Output({format,target});
       const videoSource=new CanvasSource(canvas,{codec,quality:new Quality('high'),transform:{frameRate:24}});
       output.addVideoTrack(videoSource);
@@ -465,10 +469,13 @@ export default function App() {
       if(audioSource&&decodedAudio)await audioSource.add(decodedAudio);
       videoSource.close();audioSource?.close();
       await output.finalize();
-      const buffer=target.buffer;if(!buffer)throw new Error('MP4 output was empty.');
-      const blob=new Blob([buffer],{type:'video/mp4'}),url=URL.createObjectURL(blob),link=document.createElement('a');
-      link.href=url;link.download=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase()+'.mp4';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
-      setSaved('saved');
+      if(fileHandle){setCloudError('MP4 exported directly to the selected file.');setSaved('saved');}
+      else{
+        const buffer=(target as InstanceType<typeof BufferTarget>).buffer;if(!buffer)throw new Error('MP4 output was empty.');
+        const blob=new Blob([buffer],{type:'video/mp4'}),url=URL.createObjectURL(blob),link=document.createElement('a');
+        link.href=url;link.download=fileName;link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+        setSaved('saved');
+      }
     }catch(error){setCloudError(error instanceof Error?'MP4 export unavailable: '+error.message:'MP4 export failed. Use WebM preview on this browser.');}
     finally{setCurrentFrame(originalFrame);setRig(originalRig);setExporting(false);}
   };
