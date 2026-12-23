@@ -349,3 +349,17 @@ test('merging a frame edit preserves all other v2 cel exposures and meshes',()=>
   assert.equal(merged.layers[0].exposures.find(item=>item.frame===10).sourceCelId,'later');
   assert.equal(merged.layers[0].cels[0].strokes[0].points[0].x,.8);
 });
+
+
+test('bound artwork mesh creates normalized nearest-bone weights and supports painting',()=>{
+  const doc=animationModel.createAnimationDocument('weighted');
+  const bones=[animationModel.createBone('left','Left',{x:0,y:0},{x:.5,y:0}),animationModel.createBone('right','Right',{x:1,y:0},{x:1,y:1})];
+  const layer=animationModel.createBoundArtworkMesh(doc.layers[0],0,'mesh-1',[{x:0,y:0},{x:1,y:0},{x:.5,y:1}],[[0,1,2]],bones);
+  const mesh=layer.cels[0].meshes[0];
+  assert.equal(mesh.vertices.length,3);
+  assert.equal(mesh.triangles.length,1);
+  assert.ok(Math.abs(mesh.vertices[0].influences.reduce((sum,item)=>sum+item.weight,0)-1)<1e-9);
+  const painted=animationModel.paintArtworkMeshVertex(layer,0,'mesh-1',1,'left',.3,bones);
+  assert.ok(painted.cels[0].meshes[0].vertices[1].influences.some(item=>item.boneId==='left'));
+  assert.throws(()=>animationModel.createBoundArtworkMesh(doc.layers[0],0,'bad',[],[],bones),/topology/);
+});
