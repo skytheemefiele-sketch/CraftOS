@@ -59,3 +59,12 @@ Commit 66e0c446c5d6828d26f54579dbec0cfde1079bc5 preserves the final frame at non
 - The `verify` job completed successfully: dependency installation, server syntax check, `npm test`, `npm run typecheck`, and `npm run build` all passed.
 - This confirms the automated checks for that exact head only. It does not establish browser/device acceptance or complete the integrated acceptance criteria for M6–M15.
 - M6–M15 remain open; M16 remains gated until all implementation milestones are genuinely complete and the 30-minute post-build interval has elapsed. No merge or deployment is authorised.
+
+
+## Lasso edge-intersection hardening — 23 December 2026
+- Fixed the vector lasso's segment/edge intersection predicate in `src/drawing.ts`: orientation classification now uses a small floating-point tolerance and explicit collinear on-segment checks instead of exact `=== 0` comparisons.
+- Added regression coverage in `tests/scene-document.test.mjs` for outside-to-outside stroke crossings, near-collinear boundary overlap, and a genuinely non-intersecting stroke.
+- Implementation commit: [8c99859](https://github.com/skytheemefiele-sketch/CraftOS/commit/8c99859ce25cd10641f0926bdea9a07ad7ff1f03).
+- Test commit: [42b7423](https://github.com/skytheemefiele-sketch/CraftOS/commit/42b74238b25a02ded7bee7e5e62c49386d818765).
+- CI lookup on the test commit returned no workflow run and no status checks at the time of this checkpoint. The new regression tests are therefore **not yet CI-verified**.
+- This closes a narrow numerical robustness defect in the M6 lasso primitive; it does not complete M6 or any milestone's integrated acceptance. M6–M15 remain partial; M16 remains gated. Browser/device interaction and the full creator journey remain unverified.
