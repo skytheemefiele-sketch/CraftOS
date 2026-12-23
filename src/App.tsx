@@ -1063,7 +1063,9 @@ export default function App() {
         return {bone:b,start:distance(point,start),end:distance(point,end),shaft:distanceToSegment({x:point.x*w,y:point.y*h},{x:start.x*w,y:start.y*h},{x:end.x*w,y:end.y*h})};
       }).sort((a,b)=>Math.min(a.start,a.end,a.shaft)-Math.min(b.start,b.end,b.shaft));
       const hit=candidates[0];
-      if(hit&&Math.min(hit.start,hit.end)<26){
+      const jointRadius=event.pointerType==='touch'?36:event.pointerType==='pen'?22:16;
+      const shaftRadius=event.pointerType==='touch'?24:event.pointerType==='pen'?16:12;
+      if(hit&&Math.min(hit.start,hit.end)<jointRadius){
         setSelectedBoneId(hit.bone.id);
         if(activeTool==='pose'){
           const pivot=posedBonesRef.current.get(hit.bone.id)?.start??hit.bone.start!;
@@ -1074,7 +1076,14 @@ export default function App() {
         customBoneDragRef.current={id:hit.bone.id,part,offset:{x:point.x-anchor.x,y:point.y-anchor.y}};
         return;
       }
-      if(hit&&hit.shaft<12){setSelectedBoneId(hit.bone.id);return;}
+      if(hit&&hit.shaft<shaftRadius){
+        setSelectedBoneId(hit.bone.id);
+        if(activeTool==='pose'){
+          const pivot=posedBonesRef.current.get(hit.bone.id)?.start??hit.bone.start!;
+          if(distance(point,pivot)>1)poseDragRef.current={id:hit.bone.id,pivot,initialPointerAngle:Math.atan2((point.y-pivot.y)*h,(point.x-pivot.x)*w),initialBoneAngle:hit.bone.angle};
+        }
+        return;
+      }
       setSelectedBoneId(null);return;
     }
     if(point){
