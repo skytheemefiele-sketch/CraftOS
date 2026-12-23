@@ -263,7 +263,6 @@ export default function App() {
     const viewScale=exporting?1:zoom/100;
     ctx.translate((exporting?0:viewportPan.x)+w/2*(1-viewScale),(exporting?0:viewportPan.y)+h/2*(1-viewScale));
     ctx.scale(viewScale,viewScale);
-    ctx.translate(-w/2,-h/2);
 
     if (backgroundImage && imageRef.current?.complete) {
       ctx.globalAlpha = 0.42;
