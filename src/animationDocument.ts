@@ -496,7 +496,7 @@ export function animationDocumentToScene(document: AnimationDocument, template: 
   const keyframes: MotionKeyframe[] = document.poseKeyframes.map(key => ({
     frame: key.frame, target: { ...template.rig.target }, root: { ...template.rig.root },
     boneAngles: Object.fromEntries(key.poses.map(pose => [pose.boneId, pose.angle])),
-    easing: key.easing
+    easing: key.easing, channelEasing: key.channelEasing ? {...key.channelEasing} : undefined
   }));
   return {
     ...template,
