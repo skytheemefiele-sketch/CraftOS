@@ -97,10 +97,16 @@ export function scaleStroke<T extends DrawingPoint>(points:T[], scaleX:number, s
 export function lassoStrokeIndices(strokes:Vec2[][],polygon:Vec2[]):number[]{
   if(polygon.length<3)return [];
   const intersects=(a:Vec2,b:Vec2,c:Vec2,d:Vec2)=>{
+    const epsilon=1e-10;
     const cross=(p:Vec2,q:Vec2,r:Vec2)=>(q.x-p.x)*(r.y-p.y)-(q.y-p.y)*(r.x-p.x);
-    const on=(p:Vec2,q:Vec2,r:Vec2)=>Math.min(p.x,r.x)-1e-9<=q.x&&q.x<=Math.max(p.x,r.x)+1e-9&&Math.min(p.y,r.y)-1e-9<=q.y&&q.y<=Math.max(p.y,r.y)+1e-9;
-    const abC=cross(a,b,c),abD=cross(a,b,d),cdA=cross(c,d,a),cdB=cross(c,d,b);
-    return (abC===0&&on(a,c,b))||(abD===0&&on(a,d,b))||(cdA===0&&on(c,a,d))||(cdB===0&&on(c,b,d))||((abC>0)!==(abD>0)&&(cdA>0)!==(cdB>0));
+    const on=(p:Vec2,q:Vec2,r:Vec2)=>Math.min(p.x,r.x)-epsilon<=q.x&&q.x<=Math.max(p.x,r.x)+epsilon&&Math.min(p.y,r.y)-epsilon<=q.y&&q.y<=Math.max(p.y,r.y)+epsilon;
+    const sign=(value:number)=>value>epsilon?1:value< -epsilon?-1:0;
+    const abC=sign(cross(a,b,c)),abD=sign(cross(a,b,d)),cdA=sign(cross(c,d,a)),cdB=sign(cross(c,d,b));
+    if(abC===0&&on(a,c,b))return true;
+    if(abD===0&&on(a,d,b))return true;
+    if(cdA===0&&on(c,a,d))return true;
+    if(cdB===0&&on(c,b,d))return true;
+    return abC!==abD&&cdA!==cdB;
   };
   return strokes.flatMap((points,index)=>{
     if(points.some(point=>isPointInPolygon(point,polygon))||polygon.some(point=>hitTestStroke(point,points,1e-4)))return [index];
