@@ -1105,7 +1105,21 @@ export default function App() {
 
   useEffect(()=>{if(!gpuJobId)return;let active=true;const poll=()=>{void getGpuRenderJob(gpuJobId).then(job=>{if(active)setGpuJob(job);}).catch(error=>{if(active)setCloudError(error instanceof Error?error.message:'Could not refresh render job');});};poll();const timer=window.setInterval(()=>{if(!gpuJob||!['succeeded','failed','cancelled'].includes(gpuJob.status))poll();},5000);return()=>{active=false;window.clearInterval(timer);};},[gpuJobId,gpuJob?.status]);
 
-  const exportFrame = () => { const canvas=canvasRef.current; if(!canvas)return; canvas.toBlob(blob=>{setExporting(false);setPngExport(false);if(!blob){setCloudError('Could not export this frame.');return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;const base=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase();link.download=base+'-frame-'+String(currentFrame).padStart(3,'0')+'.png';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/png'); };
+  const exportFrame = async () => {
+    const canvas=canvasRef.current;if(!canvas)return;
+    const originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
+    const source=snapshotCurrentDocument();
+    setPlaying(false);setPngExport(true);setExporting(true);setCloudError('');
+    try{
+      seekFrame(originalFrame,false,source);
+      await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+      const blob=await new Promise<Blob>((resolve,reject)=>canvas.toBlob(value=>value?resolve(value):reject(new Error('Could not export this frame.')),'image/png'));
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase()+'-frame-'+String(originalFrame).padStart(3,'0')+'.png';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),1500);
+    }catch(error){setCloudError(error instanceof Error?error.message:'Could not export this frame.');}
+    finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);setPngExport(false);}
+  };
 
   const exportSequence=async()=>{
     const canvas=canvasRef.current;if(!canvas)return;
