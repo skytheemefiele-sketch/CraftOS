@@ -27,3 +27,14 @@ test('custom bone constraints survive scene/document round trips',()=>{
     assert.ok(model.validateAnimationDocument(doc).some(error=>error.includes('constraint')));
   });
 });
+
+test('document pose sampling interpolates channels and respects hold and limits',async()=>{
+  const model=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+  const scene={id:'test',name:'Test',width:100,height:100,fps:24,durationFrames:12,layers:[],drawings:[],keyframes:[],rig:{root:{x:0,y:0},target:{x:1,y:0},bones:[{id:'b',name:'B',parentId:null,start:{x:0,y:0},end:{x:1,y:0},angle:0,length:1,constraint:{min:-.5,max:.5}}]}};
+  const doc=model.sceneToAnimationDocument(scene);
+  doc.poseKeyframes=[{id:'a',frame:0,poses:[{boneId:'b',angle:0}],easing:'linear'},{id:'z',frame:10,poses:[{boneId:'b',angle:1}],easing:'linear'}];
+  assert.equal(model.animationDocumentFrameToScene(doc,scene,5).rig.bones[0].angle,.5);
+  doc.poseKeyframes[0].channelEasing={b:'hold'};
+  assert.equal(model.animationDocumentFrameToScene(doc,scene,5).rig.bones[0].angle,0);
+  assert.equal(model.animationDocumentFrameToScene(doc,scene,10).rig.bones[0].angle,.5);
+});
