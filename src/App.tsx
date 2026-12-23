@@ -3,7 +3,7 @@ import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Gri
 import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, createBlankRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { editMeshVertex, restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { brushDefaults, defaultBrush, parseBrush, stabilizedPoint, documentBrushWidth, type BrushKind, type BrushSettings } from './brushWorkflow';
-import { eraseStrokeAtPoint, resampleStroke, deleteStrokeNode, moveStrokeNode, strokeIntersectsRect, joinStrokes, strokeBounds, transformStroke } from './drawing';
+import { eraseStrokeAtPoint, resampleStroke, deleteStrokeNode, moveStrokeNode, strokeIntersectsRect } from './drawing';
 import { taperStroke, distanceToSegment, hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { playbackFrame, timelineFrameAt } from './playback';
