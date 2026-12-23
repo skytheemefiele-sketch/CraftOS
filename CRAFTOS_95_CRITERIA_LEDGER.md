@@ -76,9 +76,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-09 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Test direct /motion/... links with no preset, with each named preset, and with an existing saved scene. A no-preset route must produce blank.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: src/App.tsx loads an existing saved scene before applying preset fallback; all unsaved routes default to blank regardless of ID; hero/chibi/tall must be explicitly requested. Source-level route regression tests added; direct browser URL acceptance pending.
-- Regression/acceptance evidence: source integration tests added; CI #579 passed. Direct-route browser tests for blank and named presets added; new CI and saved-scene route acceptance remain pending.
+- Regression/acceptance evidence: [CI run 51363754587](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51363754587) passed 117 tests, typecheck, build and Chromium workspace acceptance. Direct no-preset and named-preset routes and saved-scene reopening were exercised; saved document dimensions and transparency were restored.
 
 ### P0-10 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Replace the ambiguous Select tool with explicit Object Select, Point Edit, Rig Select and Pose/Manipulate tools.
