@@ -172,9 +172,11 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-23 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Point Edit is active: selected point coordinates, Bezier handle mode, add/remove point, weld, smooth and curve controls.
-- Status: **PARTIAL**
-- Implementation evidence: Point Edit supports numeric node coordinates and node deletion in addition to insertion and handle editing; selected strokes can be joined at nearby endpoints. Full weld acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Point Edit supports numeric node coordinates and node deletion in addition to insertion and handle editing; selected strokes can be joined at nearby endpoints. Endpoint weld and undo/redo verified in Chromium.
 - Regression/acceptance evidence: [CI run 51398077220](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51398077220) passed browser insertion, numeric editing, smooth/clear handles and deletion, plus unit tests, typecheck and build. Endpoint weld UI acceptance remains outstanding.
+
+- Endpoint weld acceptance: [CI run 51399708137](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51399708137) passed on commit `d5f30e0541fe8693d92d071901bcd33243e6b3da`: two strokes joined via UI, backup confirms one stroke, undo restores two and redo restores one.
 
 ### P0-24 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Bone/Rig Select is active: selected bone name, parent, pivot, angle, length, strength/weight, lock/visibility and constraints.
@@ -262,9 +264,11 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-09 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Point/subselection editor with Bezier handles, node add/delete, weld and curve smoothing.
-- Status: **PARTIAL**
-- Implementation evidence: Numeric node coordinates, node deletion and endpoint joining added alongside Bézier handles and smoothing. Full weld acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Numeric node coordinates, node deletion and endpoint joining added alongside Bézier handles and smoothing. Endpoint weld and undo/redo verified in Chromium.
 - Regression/acceptance evidence: [CI run 51398077220](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51398077220) passed browser insertion, numeric editing, smooth/clear handles and deletion, plus unit tests, typecheck and build. Endpoint weld UI acceptance remains outstanding.
+
+- Endpoint weld acceptance: [CI run 51399708137](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51399708137) passed on commit `d5f30e0541fe8693d92d071901bcd33243e6b3da`: two strokes joined via UI, backup confirms one stroke, undo restores two and redo restores one.
 
 ### P1-10 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Cutter/trim tool for overshoots and selected artwork.
