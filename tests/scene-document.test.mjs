@@ -255,3 +255,9 @@ test('pressure width uses pen pressure and a stable fallback', () => {
   assert.ok(drawingModel.pressureWidth(10, 1) > drawingModel.pressureWidth(10, 0.1));
   assert.equal(drawingModel.pressureWidth(10, Number.NaN), drawingModel.pressureWidth(10, 0.5));
 });
+
+test('document validation rejects malformed fill colours', () => {
+  const doc = animationModel.createAnimationDocument();
+  doc.layers[0].cels[0].strokes.push({ id: 'bad-fill', points: [{x:0.1,y:0.1}], color: '#fff', width: 2, tool: 'brush', fillColor: ' ' });
+  assert.ok(animationModel.validateAnimationDocument(doc).some(error => error.includes('fillColor: expected a non-empty colour')));
+});
