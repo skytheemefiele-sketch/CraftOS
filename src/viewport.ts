@@ -9,8 +9,8 @@ export function screenToDocument(
   const offsetX = rect.width / 2 * (1 - scale);
   const offsetY = rect.height / 2 * (1 - scale);
   return {
-    x: Math.max(0.01, Math.min(0.99, (clientX - rect.left - pan.x - offsetX) / (rect.width * scale))),
-    y: Math.max(0.01, Math.min(0.99, (clientY - rect.top - pan.y - offsetY) / (rect.height * scale)))
+    x: (clientX - rect.left - pan.x - offsetX) / (rect.width * scale),
+    y: (clientY - rect.top - pan.y - offsetY) / (rect.height * scale)
   };
 }
 
