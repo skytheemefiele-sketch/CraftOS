@@ -23,7 +23,7 @@ export type CraftRig = {
 };
 
 export type SceneLayer = { id: string; name: string; visible: boolean; opacity: number; blendMode?: 'normal' | 'multiply' | 'screen' | 'add' | 'overlay'; locked?: boolean; swapGroup?: string; swapOption?: string };
-export type SceneStroke = { points: Array<Vec2 & { pressure?: number }>; color: string; width: number; layerId?: string };
+export type SceneStroke = { points: Array<Vec2 & { pressure?: number }>; color: string; width: number; layerId?: string; fillColor?: string };
 export type MotionEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out';
 export type MotionKeyframe = { frame: number; target: Vec2; root?: Vec2; boneAngles?: Record<string, number>; easing: MotionEasing; channelEasing?: Record<string, MotionEasing> };
 
@@ -31,7 +31,9 @@ export type SceneChunk = {
   version: 1;
   id: string;
   name: string;
-  fps: 24;
+  fps: number;
+  width?: number;
+  height?: number;
   durationFrames: number;
   rig: CraftRig;
   updatedAt: number;
@@ -93,12 +95,14 @@ export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, b
   return { shoulder, relativeElbow, elbow: shoulder + relativeElbow };
 }
 
-export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, glowEnabled = false, onionRange = 1, onionOpacity = 0.32, sceneId = 'scene-001', sceneName = 'Untitled scene', layers: SceneLayer[] = [{id:'layer-ink',name:'Ink',visible:true,opacity:1}], effectMode: SceneChunk['effectMode'] = 'none', meshPoints: Vec2[] = defaultMeshPoints(), customRigBinding = false, showCharacter = true): SceneChunk {
+export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, glowEnabled = false, onionRange = 1, onionOpacity = 0.32, sceneId = 'scene-001', sceneName = 'Untitled scene', layers: SceneLayer[] = [{id:'layer-ink',name:'Ink',visible:true,opacity:1}], effectMode: SceneChunk['effectMode'] = 'none', meshPoints: Vec2[] = defaultMeshPoints(), customRigBinding = false, showCharacter = true, width = 1080, height = 1920): SceneChunk {
   return {
     version: 1,
     id: sceneId,
     name: sceneName,
     fps: 24,
+    width: Math.max(1, Math.round(width)),
+    height: Math.max(1, Math.round(height)),
     durationFrames: 72,
     rig,
     drawings,
