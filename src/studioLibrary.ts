@@ -48,3 +48,24 @@ export function mirrorRigBranch(bones:Bone[],rootId:string,id:()=>string):Bone[]
     constraint:b.constraint?{min:-b.constraint.max,max:-b.constraint.min}:undefined
   }));
 }
+
+/** Delete a bone with an explicit policy for its children. */
+export function removeRigBone(bones:Bone[], id:string, policy:'descendants'|'detach'|'reparent'):Bone[] {
+  const root=bones.find(b=>b.id===id);
+  if(!root)return bones;
+  const removed=new Set([id]);
+  if(policy==='descendants'){
+    let changed=true;
+    while(changed){changed=false;for(const bone of bones)if(bone.parentId&&removed.has(bone.parentId)&&!removed.has(bone.id)){removed.add(bone.id);changed=true;}}
+  }
+  return bones.filter(b=>!removed.has(b.id)).map(b=>b.parentId===id?{...b,parentId:policy==='reparent'?root.parentId:null}:b);
+}
+/** Copy a branch without reflecting it, retaining internal links. */
+export function duplicateRigBranch(bones:Bone[], rootId:string, id:()=>string):Bone[] {
+  const root=bones.find(b=>b.id===rootId&&b.start&&b.end);
+  if(!root)return [];
+  const branch=[root],seen=new Set([root.id]);
+  for(let i=0;i<branch.length;i++)for(const b of bones)if(b.parentId===branch[i].id&&b.start&&b.end&&!seen.has(b.id)){seen.add(b.id);branch.push(b);}
+  const ids=new Map(branch.map(b=>[b.id,id()]));
+  return branch.map(b=>({...b,id:ids.get(b.id)!,name:b.name+' copy',parentId:b.id===rootId?root.parentId:(b.parentId?ids.get(b.parentId)??null:null),start:b.start?{...b.start}:undefined,end:b.end?{...b.end}:undefined,constraint:b.constraint?{...b.constraint}:undefined}));
+}
