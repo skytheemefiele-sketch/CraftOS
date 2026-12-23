@@ -418,7 +418,7 @@ export function taperStroke<T extends DrawingPoint>(points:T[],startAmount=0,end
   let travelled=0;
   return points.map((point,index)=>{
     if(index)travelled+=Math.hypot(point.x-points[index-1].x,point.y-points[index-1].y);
-    const t=travelled/total,factor=Math.min(1,Math.max(0,1-startAmount*(1-t)*5),Math.max(0,1-endAmount*t*5));
+    const t=travelled/total,startFactor=startAmount===0?1:Math.min(1,t/startAmount),endFactor=endAmount===0?1:Math.min(1,(1-t)/endAmount),factor=Math.min(startFactor,endFactor);
     return {...point,pressure:normalizePressure(point.pressure)*factor};
   });
 }
