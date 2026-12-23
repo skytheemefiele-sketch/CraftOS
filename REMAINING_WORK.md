@@ -1,16 +1,19 @@
 # Remaining work
 Use ACCEPTANCE_CHECKLIST.md and issue #1 as the gate. This is a working queue, not a claim of completion.
 
-## Implementation
-- M6: verify vector selection, transforms, node/handle editing and cuts through save/reopen.
-- M7: finish reusable artwork organisation and layer operations, including supported blend behavior.
-- M8: complete rig setup/pose, constraints, IK, mirror and reusable rigs.
-- M9: finish interactive binding, weight inspection/painting, mesh refinement and supported deformation.
-- M10: finish exposure/track editing, playback, retiming and graph workflow.
+## Implementation queue (source audit, 23 December 2026)
+
+The source already contains substantial M6–10 functionality. Do not rebuild it from this queue. The entries below distinguish code present from remaining acceptance; none of M6–10 is declared fully accepted.
+
+- M6: selection, lasso, transforms, node/handle editing and cutting are wired into the canvas. Verify locked/hidden layers, undo and save/reopen across these operations.
+- M7: layer creation, duplication, reorder, visibility, locks, groups, blend modes, swap controls and local artwork/rig library exist. Group naming, nesting and inherited group locks added; verify hierarchy, persistence, compositing and asset round trips.
+- M8: setup/pose, custom bones, parent editing, mirroring, constraints and IK exist. Rotation controls and curve edits now clamp to authored limits. Verify pose keying and constraint behaviour through playback and reopen.
+- M9: mesh binding, weight painting, refinement and deformation are implemented. Verify interactive binding, deformation and persistence across frames and exports.
+- M10: cels, exposures, hold editing, frame ripple, tracks, pose keys, retiming, easing and curve preview exist. Verify multi-track playback, frame edits and save/reopen without data loss.
 - M11: validate drawing/rig onion skin and audio import, scrubbing and sync.
 - M12: validate camera framing, safe zones, parallax and export consistency.
-- M13: complete prioritised effects and supported import/export fidelity.
-- M14: complete recovery, sync and conflict handling, and reopen/data integrity.
+- M13: complete and validate prioritised effects and supported import/export fidelity.
+- M14: complete and validate recovery, sync, conflict handling and reopen integrity.
 - M15: responsive/mobile, accessibility, performance, memory bounds, errors, migrations and regression coverage. Security review remains a separate outstanding requirement.
 - M16: only after M1–15 are complete, wait 30 minutes, then run comprehensive acceptance; fix and rerun. Device access and provider credentials may block specific checks.
 
