@@ -76,3 +76,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   .inspector.mobile-open .panel-heading{position:sticky;top:0;z-index:1;background:#111720}
   .mobile-inspector-close{margin-left:auto}
 }
+
+/* Timeline zoom changes track width, not scene data. */
+.timeline-scroll { overflow-x: auto; min-width: 0; }
+.timeline-scroll > div { min-width: 100%; }
