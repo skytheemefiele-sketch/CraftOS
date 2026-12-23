@@ -54,9 +54,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-06 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add document setup: width, height, aspect ratio, frame rate, duration/frame range, background colour/transparency and units.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **PARTIAL**
+- Implementation evidence: src/App.tsx now exposes document width, height, background colour and a pixel-dimension/aspect display; timeline controls expose FPS, duration and work area; transparent PNG is an export option. Missing full document setup semantics (for example explicit background transparency as a document property and unit handling); persistence/browser acceptance remains pending.
+- Regression/acceptance evidence: code committed; CI and browser acceptance pending.
 
 ### P0-07 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add New, Open, Save, Save As / Duplicate, and Recover Autosave semantics. New must not mean Reset Rig.
@@ -174,9 +174,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-26 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Timeline is active: selected layer/cel/key properties, exposure duration, interpolation and frame operations.
-- Status: **UNVERIFIED**
-- Implementation evidence: pending audit
-- Regression/acceptance evidence: pending
+- Status: **IMPLEMENTED / UNVERIFIED**
+- Implementation evidence: src/App.tsx now changes the inspector heading to Properties, hides starter-rig placeholders and rig-only panels when the document has no bones, and displays document properties/help with an optional Add a rig action.
+- Regression/acceptance evidence: code committed; CI and browser acceptance pending.
 
 ### P0-27 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When no object is selected and no tool properties exist: show document properties/help, not a random rig inspector.
@@ -594,3 +594,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ## Closure record
 No criterion is marked complete by this file's creation. Record each status transition, commit SHA, test name/result, and any browser/device evidence here as work is completed.
+
+
+## Implementation batch — blank-document foundation
+- Commits: `4afdac4` empty-rig factory/normalization; `d794fcd` blank initialization and new-project semantics; `4cb13b1` regression tests; `827be80` Drawing 1 layer; `8541522` empty-rig-safe inspector guard; `2ebd7d9` document background metadata/control; `68e2f20` contextual inspector; `46ac5c6` hides legacy placeholder bone hierarchy; `71bbf69` canvas redraw/autosave dependencies; `ac19a5b` CI push trigger for the master-build branch.
+- Automated tests added for empty rig creation and normalization. CI run lookup for latest branch head `ac19a5bf911aaaf9335dda998de43165053f0847` has not yet returned a run; no pass is claimed.
+- P0-01–05 are implemented but awaiting CI/browser acceptance. P0-06 is partial. P0-26 is implemented but awaiting CI/browser acceptance.
