@@ -23,6 +23,21 @@ test('new blank scene can persist hidden starter-character visibility', () => {
   assert.equal(scene.name, 'Blank animation');
 });
 
+test('blank rig factory creates an empty rig with no starter bones', () => {
+  const blank = sceneModel.createBlankRig('blank-project');
+  assert.equal(blank.id, 'blank-project');
+  assert.equal(blank.name, 'Blank animation');
+  assert.deepEqual(blank.bones, []);
+  assert.deepEqual(sceneModel.normalizeRig(blank).bones, []);
+});
+
+test('normalizing an empty user rig never injects legacy starter bones', () => {
+  const blank = sceneModel.createBlankRig('empty-user-rig');
+  const normalized = sceneModel.normalizeRig(blank);
+  assert.equal(normalized.id, 'empty-user-rig');
+  assert.equal(normalized.bones.length, 0);
+});
+
 test('legacy scene factory defaults to a visible character', () => {
   const scene = sceneModel.createSceneChunk(sceneModel.starterRig());
   assert.equal(scene.showCharacter, true);
