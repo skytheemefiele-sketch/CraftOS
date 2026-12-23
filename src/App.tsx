@@ -687,6 +687,12 @@ export default function App() {
               <input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event=>{void importScan(event.target.files?.[0]);event.target.value='';}}/>
               <button className="small-action" onClick={undoDrawing} disabled={!strokeUndo.length}>Undo</button>
               <button className="small-action" onClick={redoDrawing} disabled={!strokeRedo.length}>Redo</button>
+              <button className="small-action" onClick={clearDrawings} disabled={!strokes.length}>Clear ink</button>
+              {backgroundImage&&<><label className="mini-range-label">Threshold <input type="range" min="40" max="220" step="5" value={vectorThreshold} onChange={event=>setVectorThreshold(Number(event.target.value))}/></label><button className="small-action" onClick={vectorizeScan}>Vectorize</button><button className="small-action" onClick={()=>{setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}
+              <button className="small-action" onClick={queueGpuRender} disabled={gpuBusy}>{gpuBusy?'Queueing…':'GPU render'}</button>
+              {gpuJob&&<span className="fps-pill">GPU {gpuJob.status} {gpuJob.progress}%</span>}
+              {gpuJob?.output_url&&<a className="small-action" href={gpuJob.output_url} target="_blank" rel="noreferrer">Open rendered video</a>}
+              <button className="small-action" onClick={exportVideo} disabled={exporting}>{exporting?'Recording…':'Export video'}</button>
               <label className="draw-setting">Ink <input type="color" value={drawColor} onChange={event=>setDrawColor(event.target.value)}/></label>
               <label className="draw-setting">Size <input type="range" min="1" max="12" value={drawWidth} onChange={event=>setDrawWidth(Number(event.target.value))}/></label>
               <button className="small-action" onClick={exportFrame}><Download size={14}/> PNG</button>
