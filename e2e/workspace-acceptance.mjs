@@ -466,4 +466,27 @@ try {
   await page.getByText('2 SELECTED',{exact:true}).waitFor();
   console.log('P0-22/P1-06/P1-07/P1-10: vector selection, transform, fill/sample, cut and lasso controls');
 
-} finally { await browser.close(); }
+  // Multi-vertex and freehand closed vector shapes persist as editable strokes.
+  await page.goto(base+'/motion/shape-acceptance?preset=blank');
+  const shapeStage=page.locator('canvas.rig-canvas');await shapeStage.waitFor();
+  const shapeClick=async(x,y)=>{await shapeStage.scrollIntoViewIfNeeded();const b=await shapeStage.boundingBox();assert.ok(b);await page.mouse.click(b.x+b.width*x,b.y+b.height*y);};
+  await page.getByRole('button',{name:'polyline tool',exact:true}).click();
+  await shapeClick(.15,.15);await shapeClick(.3,.2);await shapeClick(.4,.15);
+  await page.getByRole('button',{name:'Finish shape',exact:true}).click();
+  await page.getByRole('button',{name:'polygon tool',exact:true}).click();
+  await shapeClick(.5,.2);await shapeClick(.7,.2);await shapeClick(.6,.4);
+  await page.getByRole('button',{name:'Finish shape',exact:true}).click();
+  await page.getByRole('button',{name:'freeform tool',exact:true}).click();
+  await shapeStage.scrollIntoViewIfNeeded();const sb=await shapeStage.boundingBox();assert.ok(sb);
+  await page.mouse.move(sb.x+sb.width*.2,sb.y+sb.height*.5);await page.mouse.down();
+  for(const [x,y] of [[.3,.5],[.35,.6],[.25,.65],[.2,.5]])await page.mouse.move(sb.x+sb.width*x,sb.y+sb.height*y,{steps:5});
+  await page.mouse.up();
+  const shapeBackup=page.waitForEvent('download');
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByRole('button',{name:'Backup project',exact:true}).click();
+  const shapeDoc=JSON.parse(await readFile(await (await shapeBackup).path(),'utf8'));
+  const shapes=shapeDoc.scene.drawings;assert.equal(shapes.length,3);
+  assert.equal(shapes[0].points.length,3);
+  for(const shape of shapes.slice(1)){const first=shape.points[0],last=shape.points.at(-1);assert.ok(Math.hypot(first.x-last.x,first.y-last.y)<1e-6);}
+  console.log('P1-05: polyline, polygon and freeform persisted');
+
