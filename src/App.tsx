@@ -1239,6 +1239,7 @@ export default function App() {
       scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;
       const document=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
       await saveProject(scene,document);
+      await saveRecoverySnapshot(scene,document);
       setSaved('saved');
     } catch(error) { setSaved('error');setCloudError(error instanceof Error?error.message:'Could not save local project'); }
   };
