@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, Camera, Music2, CircleHelp, Download, FolderOpen, Grid3X3, Hand, Move, Pencil, Play, RotateCcw, Save, Sparkles, ZoomIn } from 'lucide-react';
+import { Activity, Camera, Music2, CircleHelp, Download, FolderOpen, Grid3X3, Hand, Move, Pencil, Play, RotateCcw, Save, Sparkles } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { deleteScene, listScenes, loadScene, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
