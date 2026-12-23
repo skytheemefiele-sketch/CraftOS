@@ -4,7 +4,7 @@ import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints
 import { restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
-import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveProject, saveScene } from './storage';
+import { deleteProject, listScenes, loadAnimationDocument, loadScene, saveProject } from './storage';
 import { readLibrary, writeLibrary, instantiateLibraryRig, type LibraryEntry } from './studioLibrary';
 import { traceScanContours } from './vectorize';
 import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from './skinning';
@@ -1037,7 +1037,7 @@ export default function App() {
   };
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
   const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
-  const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await Promise.all([deleteScene(id),deleteAnimationDocument(id)]); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
+  const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await deleteProject(id); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
   const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
 
     const duplicateLocalProject = async (id:string) => {
@@ -1046,9 +1046,8 @@ export default function App() {
       if(!source)throw new Error('Project could not be found');
       const copyId=`scene-${crypto.randomUUID()}`;
       const copy={...source,id:copyId,name:`${source.name} copy`,updatedAt:Date.now()};
-      await saveScene(copy);
       const artworkDocument=await loadAnimationDocument(id);
-      if(artworkDocument)await saveAnimationDocument({...artworkDocument,id:copyId,name:copy.name});
+      await saveProject(copy,artworkDocument?{...artworkDocument,id:copyId,name:copy.name}:sceneToAnimationDocument(copy,0));
       await refreshLocalProjects();
     } catch(error) { setCloudError(error instanceof Error?error.message:'Could not duplicate local project'); }
   };
