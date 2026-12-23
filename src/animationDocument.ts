@@ -627,7 +627,7 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
       points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,
       tool:'brush' as const,fillColor:stroke.fillColor
     }));
-    return {...next,parallax:baseLayer.parallax,imageDataUrl:baseLayer.imageDataUrl,imageTransform:baseLayer.imageTransform,parentId:previous.parentId,type:baseLayer.imageDataUrl?'raster':previous.type,cels:next.cels.map(cel=>cel.id===celId?{...cel,strokes}:cel)};
+    return {...next,name:baseLayer.name,visible:baseLayer.visible,locked:baseLayer.locked,opacity:baseLayer.opacity,blendMode:baseLayer.blendMode,parallax:baseLayer.parallax,imageDataUrl:baseLayer.imageDataUrl,imageTransform:baseLayer.imageTransform,parentId:previous.parentId,type:baseLayer.imageDataUrl?'raster':previous.type,cels:next.cels.map(cel=>cel.id===celId?{...cel,strokes}:cel)};
   });
   const preservedGroups=source.layers.filter(layer=>layer.type==='group'&&!base.layers.some(item=>item.id===layer.id));
   const bones=base.bones.length?base.bones:source.bones;
