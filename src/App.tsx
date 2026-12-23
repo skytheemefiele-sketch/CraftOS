@@ -54,6 +54,7 @@ export default function App() {
   const [selectedBoneId, setSelectedBoneId] = useState<string | null>(null);
   const [customRigBinding, setCustomRigBinding] = useState(false);
   const [zoom, setZoom] = useState(100);
+  const [viewportPan, setViewportPan] = useState<Vec2>({x:0,y:0});
   const [currentFrame, setCurrentFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -79,6 +80,7 @@ export default function App() {
   const audioOutputConnectedRef = useRef(false);
   const dragRef = useRef(false);
   const dragModeRef = useRef<'target' | 'root'>('target');
+  const panDragRef = useRef<{startX:number;startY:number;panX:number;panY:number}|null>(null);
   const meshDragRef = useRef<number | null>(null);
   const customBoneDragRef = useRef<{id:string;part:'start'|'end';offset:Vec2}|null>(null);
   const selectedCustomBone = rig.bones.find(bone => bone.id === selectedBoneId && bone.start && bone.end);
@@ -132,6 +134,8 @@ export default function App() {
     ctx.clearRect(0, 0, w, h);
     ctx.fillStyle = '#10141d';
     ctx.fillRect(0, 0, w, h);
+    // Workspace pan changes the view only; document coordinates remain stable.
+    ctx.translate(viewportPan.x, viewportPan.y);
 
     if (backgroundImage && imageRef.current?.complete) {
       ctx.globalAlpha = 0.42;
@@ -323,7 +327,7 @@ export default function App() {
     ctx.fillText('ELBOW', elbow.x - 19, elbow.y - 16);
     ctx.fillText('DRAG TARGET', target.x + 17, target.y - 12);
     ctx.shadowBlur = 0;
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -408,11 +412,12 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId]);
 
-  const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top)/rect.height,0.01,0.99)}; };
+  const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); return {x:clamp((event.clientX-rect.left-viewportPan.x)/rect.width,0.01,0.99),y:clamp((event.clientY-rect.top-viewportPan.y)/rect.height,0.01,0.99)}; };
 
   const warpPoint = (point:Vec2):Vec2 => { const gx=clamp(point.x*2,0,2), gy=clamp(point.y*2,0,2); const col=Math.min(1,Math.floor(gx)), row=Math.min(1,Math.floor(gy)); const u=gx-col, v=gy-row; const a=meshPoints[row*3+col], b=meshPoints[row*3+col+1], c=meshPoints[(row+1)*3+col], d=meshPoints[(row+1)*3+col+1]; return {x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+(1-u)*v*c.x+u*v*d.x,y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+(1-u)*v*c.y+u*v*d.y}; };
 
   const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
+    if(activeTool==='hand' && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
     if(customBoneDragRef.current){const point=canvasPoint(event);const drag=customBoneDragRef.current;if(point)setRig(current=>({...current,bones:current.bones.map(bone=>{if(bone.id!==drag.id||!bone.start||!bone.end)return bone;const next={x:clamp(point.x-drag.offset.x,0.01,0.99),y:clamp(point.y-drag.offset.y,0.01,0.99)};if(drag.part==='start'){const dx=next.x-bone.start.x,dy=next.y-bone.start.y;return {...bone,start:next,end:{x:clamp(bone.end.x+dx,0.01,0.99),y:clamp(bone.end.y+dy,0.01,0.99)}};}const length=Math.hypot(next.x-bone.start.x,next.y-bone.start.y);return {...bone,end:next,length:Math.max(0.02,Math.min(0.8,length))};})}));return;}
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
@@ -432,6 +437,7 @@ export default function App() {
 
   const handleCanvasPointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
     event.currentTarget.setPointerCapture(event.pointerId);
+    if(activeTool==='hand'){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
     const point=canvasPoint(event);
     if(activeTool==='bone'){if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
     if(activeTool==='mesh'){
@@ -709,7 +715,7 @@ export default function App() {
               onPointerDown={handleCanvasPointerDown}
               onPointerMove={updateTarget}
               onPointerUp={()=>{
-                dragRef.current=false;meshDragRef.current=null;
+                dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;
                 if(customBoneDragRef.current){customBoneDragRef.current=null;return;}
                 if(activeTool==='bone'){
                   if(boneDraftStart&&boneDraftEnd){
