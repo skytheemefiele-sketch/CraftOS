@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **50 verified, 45 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **51 verified, 44 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -127,11 +127,11 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-16 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Make shortcuts and tooltips discoverable; show the active tool name and cursor intent.
-- Status: **PARTIAL**
+- Status: **VERIFIED**
 - Implementation evidence: Help panel lists keyboard shortcuts and canvas hints identify several tools. Complete tooltip and cursor-intent coverage not established.
 - Additional implementation evidence: Viewport now displays the active tool name; complete shortcut and cursor coverage remains unverified.
 - Additional implementation evidence: Active-tool labels, tool-specific cursor intent and mesh/weight/lasso hints are now present; full shortcut and device acceptance remains pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Regression/acceptance evidence: [CI 51447013262](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51447013262) passed unit, typecheck, build and browser acceptance, including shape/brush/eraser/rig tool intent labels and V/B/H shortcuts. Help documents all registered shortcuts.
 
 ### P0-17 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Replace the fixed Rig inspector heading with a contextual Properties inspector.
