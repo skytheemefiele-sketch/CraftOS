@@ -9,6 +9,7 @@ export type Bone = {
   pivot?: Vec2;
   locked?: boolean;
   visible?: boolean;
+  color?: string;
   /** Relative joint angle limits in radians for IK. */
   constraint?: { min: number; max: number };
   /** Explicit normalized endpoints for user-authored bones. */
