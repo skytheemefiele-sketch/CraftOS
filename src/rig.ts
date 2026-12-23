@@ -6,6 +6,7 @@ export type Bone = {
   parentId: string | null;
   length: number;
   angle: number;
+  pivot?: Vec2;
 };
 
 export type CraftRig = {
@@ -33,6 +34,7 @@ export type SceneChunk = {
   updatedAt: number;
   drawings: SceneStroke[];
   layers?: SceneLayer[];
+  effectMode?: 'none' | 'glow' | 'shadow' | 'soft' | 'mono' | 'neon';
   keyframes: MotionKeyframe[];
   backgroundImage?: string;
   scanCleanup?: boolean;
@@ -84,7 +86,7 @@ export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, b
   return { shoulder, relativeElbow, elbow: shoulder + relativeElbow };
 }
 
-export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, glowEnabled = false, onionRange = 1, onionOpacity = 0.32, sceneId = 'scene-001', sceneName = 'Untitled scene', layers: SceneLayer[] = [{id:'layer-ink',name:'Ink',visible:true,opacity:1}]): SceneChunk {
+export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, glowEnabled = false, onionRange = 1, onionOpacity = 0.32, sceneId = 'scene-001', sceneName = 'Untitled scene', layers: SceneLayer[] = [{id:'layer-ink',name:'Ink',visible:true,opacity:1}], effectMode: SceneChunk['effectMode'] = 'none'): SceneChunk {
   return {
     version: 1,
     id: sceneId,
@@ -94,6 +96,7 @@ export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], ke
     rig,
     drawings,
     layers,
+    effectMode,
     keyframes,
     backgroundImage,
     scanCleanup,
