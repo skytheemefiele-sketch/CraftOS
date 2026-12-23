@@ -606,7 +606,7 @@ export default function App() {
   };
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints) }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding) }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
