@@ -71,3 +71,6 @@ Commit 66e0c446c5d6828d26f54579dbec0cfde1079bc5 preserves the final frame at non
 
 
 - Follow-up review tightened the general-position branch to require strict opposite orientation signs; zero-orientation cases are accepted only through the bounded on-segment checks. Added a regression ensuring a collinear extension outside the lasso edge is not selected. Correction commit: [07bfa90](https://github.com/skytheemefiele-sketch/CraftOS/commit/07bfa90ea23ee7038ca32f0cc91b24c3b2f05dd9); regression commit: [f9ea79c](https://github.com/skytheemefiele-sketch/CraftOS/commit/f9ea79cbba929beb952c3fe2c47350d6878027f9). CI for these follow-up commits remains pending.
+
+
+- GitHub Actions run [#519](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51321063247) was subsequently observed for exact PR head `d6f43b06d1301747b4edc82cf41f27c7cd3e4dfe`. At this checkpoint the `verify` job was in progress: checkout and Node setup passed; dependency installation was running; server syntax, tests, typecheck and build had not yet run. No pass is claimed. The next run should inspect the final result and, if the branch has advanced, check CI for the new head separately.
