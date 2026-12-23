@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
-import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
+import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
@@ -160,14 +160,14 @@ export default function App() {
   const nodeDragRef=useRef<{strokeIndex:number;pointIndex:number;handle?:'in'|'out'}|null>(null);
   const selectedCustomBone = rig.bones.find(bone => bone.id === selectedBoneId && bone.start && bone.end);
 
-  const applyEasing = (value:number, easing:MotionKeyframe['easing']) => easing==='hold'?(value>=1?1:0):easing==='ease-in'?value*value:easing==='ease-out'?1-(1-value)*(1-value):easing==='ease-in-out'?(value<0.5?4*value*value*value:1-Math.pow(-2*value+2,3)/2):value;
+
   const sampleChannel = (frame: number, channel: 'target' | 'root'): Vec2 => {
     const ordered = [...keyframes].sort((a,b) => a.frame-b.frame);
     const left = [...ordered].reverse().find(k => k.frame <= frame) ?? ordered[0];
     const right = ordered.find(k => k.frame >= frame) ?? ordered[ordered.length-1];
     if (!left || !right) return channel === 'root' ? rig.root : rig.target;
     let t = clamp((frame-left.frame)/Math.max(1,right.frame-left.frame),0,1);
-    t=applyEasing(t,left.channelEasing?.[channel] ?? left.easing ?? 'linear');
+    t=applyMotionEasing(t,left.channelEasing?.[channel] ?? left.easing ?? 'linear');
     const from = left[channel] ?? (channel === 'root' ? rig.root : rig.target);
     const to = right[channel] ?? from;
     return { x:from.x+(to.x-from.x)*t, y:from.y+(to.y-from.y)*t };
@@ -182,7 +182,7 @@ export default function App() {
     const fallback = rig.bones.find(b => b.id === boneId)?.angle ?? 0;
     if (!left || !right) return fallback;
     let t = clamp((frame-left.frame)/Math.max(1,right.frame-left.frame),0,1);
-    t=applyEasing(t,left.channelEasing?.[boneId] ?? left.easing ?? 'linear');
+    t=applyMotionEasing(t,left.channelEasing?.[boneId] ?? left.easing ?? 'linear');
     const from = left.boneAngles?.[boneId] ?? fallback;
     const to = right.boneAngles?.[boneId] ?? from;
     const delta = Math.atan2(Math.sin(to-from),Math.cos(to-from));
