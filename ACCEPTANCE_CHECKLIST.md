@@ -32,3 +32,11 @@ Earlier CI run 51294560177 passed at 6a2e996ec1ddcd7cc1bd2fb71a1bbc883c721c80. S
 - PR head 0715d63d2aef5b232d199f08385db8e249ef275c: CI run 51300344934 failed npm test (45/46 passed); channel easing lost on legacy scene restore. Typecheck/build not verified in this run.
 - Fix c924bfcfe5f3a133e9a47a5d3a431a88aa964916 restores channelEasing in animationDocumentToScene. Fresh CI required; do not mark verified until observed.
 - M6–15 remain open and M16 gated. Expand requirement-level evidence as implementation continues.
+
+## Latest implementation pass — 23 December 2026
+- Previous head 12bc0638d8ace3c973d34df8e08e46d899cb70bb: CI run 51300561435 passed. This does not verify the newer changes.
+- Cloud reopen now restores camera keys, audio offsets and sync markers.
+- Added stepped/hold interpolation, pose-key copy/paste and work-area/loop controls.
+- Corrected document merge so deleted/retimed pose keys do not reappear and edited layer metadata persists.
+- Snapshot current artwork before seeking, playback and timeline cel operations; PNG sequence and MP4 export use a snapshot of pending edits. Added regression tests for merge and motion easing.
+- Code head 6bd566e52021a47d6929163f83efc41ce6380d0e: fresh CI not yet observed. These changes are not browser/device-accepted. M6–15 remain partial; M16 remains gated. See REMAINING_WORK.md for outstanding requirements.
