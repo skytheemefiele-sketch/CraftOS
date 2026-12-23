@@ -416,3 +416,22 @@ test('vector cutting splits at the nearest segment and preserves pressure',()=>{
   assert.equal(parts[1][0].pressure,.5);
   assert.equal(advancedDrawing.splitStrokeAtPoint(points,{x:.5,y:.2},.05),null);
 });
+
+
+test('weighted artwork mesh deforms vector points from nearby vertex influences',()=>{
+  const bone=animationModel.createBone('bone-a','Bone A',{x:0,y:0},{x:1,y:0});
+  const mesh={id:'mesh-a',layerId:'ink',vertices:[
+    {position:{x:0,y:0},influences:[{boneId:'bone-a',weight:1}]},
+    {position:{x:1,y:0},influences:[{boneId:'bone-a',weight:1}]},
+    {position:{x:0,y:1},influences:[{boneId:'bone-a',weight:1}]}
+  ],triangles:[[0,1,2]]};
+  const posed=new Map([['bone-a',{start:{x:0,y:0.5},end:{x:1,y:0.5}}]]);
+  const point=animationModel.deformPointWithArtworkMesh({x:0,y:0},mesh,[bone],posed);
+  assert.deepEqual(point,{x:0,y:0.5});
+});
+
+test('lasso indices remain mapped to original strokes after active-layer filtering',()=>{
+  const strokes=[[{x:0,y:0},{x:1,y:1}],[{x:.1,y:.1},{x:.9,y:.9}]];
+  const polygon=[{x:.4,y:.4},{x:.6,y:.4},{x:.6,y:.6},{x:.4,y:.6}];
+  assert.deepEqual(advancedDrawing.lassoStrokeIndices(strokes,polygon),[0,1]);
+});
