@@ -289,6 +289,12 @@ try {
   await page.getByRole('button',{name:'Duplicate branch',exact:true}).click();
   await page.getByLabel('Custom bone name',{exact:true}).waitFor();
   assert.match(await page.getByLabel('Custom bone name',{exact:true}).inputValue(),/copy/);
+  const copyName=await page.getByLabel('Custom bone name',{exact:true}).inputValue();
+  await page.getByRole('button',{name:originalBoneName,exact:true}).first().click({modifiers:['Shift']});
+  await page.getByText('2 SELECTED',{exact:true}).waitFor();
+  await page.getByRole('button',{name:originalBoneName,exact:true}).first().click({modifiers:['Shift']});
+  await page.getByText('1 SELECTED',{exact:true}).waitFor();
+  await page.getByRole('button',{name:copyName,exact:true}).first().click();
   await page.getByLabel('Bone delete policy',{exact:true}).selectOption('detach');
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
   await page.mouse.click(boneBox.x+boneBox.width*.45,boneBox.y+boneBox.height*.45);
