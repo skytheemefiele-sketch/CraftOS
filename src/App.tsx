@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, createBlankRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { editMeshVertex, restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
+import { brushDefaults, defaultBrush, parseBrush, stabilizedPoint, documentBrushWidth, type BrushKind, type BrushSettings } from './brushWorkflow';
 import { taperStroke, distanceToSegment, hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { playbackFrame, timelineFrameAt } from './playback';
@@ -113,21 +114,21 @@ export default function App() {
   const [strokeRedo,setStrokeRedo] = useState<SceneChunk['drawings'][]>([]);
   const [eraserSize,setEraserSize]=useState<number>(()=>{try{const n=Number(localStorage.getItem('craftos.eraser-size'));return n>=1&&n<=100?n:20;}catch{return 20;}});
   useEffect(()=>{try{localStorage.setItem('craftos.eraser-size',String(eraserSize));}catch{/* storage unavailable */}},[eraserSize]);
-  type BrushKind = 'draw'|'pencil'|'sketch';
-  type BrushSettings = {color:string;width:number;smoothing:number;opacity:number;gamma:number;start:number;end:number;preset:'ink'|'marker'|'fine'|'custom'};
-  const defaultBrush:BrushSettings={color:'#ff5ca8',width:3,smoothing:25,opacity:1,gamma:1,start:0,end:0,preset:'ink'};
   const [brushSettings,setBrushSettings]=useState<Record<BrushKind,BrushSettings>>(()=>{
-    const defaults={draw:{...defaultBrush},pencil:{...defaultBrush,width:2},sketch:{...defaultBrush,width:5,opacity:0.6}};
+    const defaults=brushDefaults();
     try {
       const saved=JSON.parse(localStorage.getItem('craftos.brush-settings.v1')??'null');
-      if(saved&&typeof saved==='object')for(const key of ['draw','pencil','sketch'] as const){
-        const v=saved[key];if(!v||typeof v!=='object')continue;
-        const number=(n:unknown,fallback:number,min:number,max:number)=>typeof n==='number'&&Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
-        defaults[key]={color:typeof v.color==='string'&&/^#[0-9a-f]{6}$/i.test(v.color)?v.color:defaults[key].color,width:number(v.width,defaults[key].width,1,24),smoothing:number(v.smoothing,25,0,100),opacity:number(v.opacity,1,0.05,1),gamma:number(v.gamma,1,0.25,3),start:number(v.start,0,0,1),end:number(v.end,0,0,1),preset:['ink','marker','fine','custom'].includes(v.preset)?v.preset:'custom'};
-      }
-    } catch { /* unavailable or invalid local preferences */ }
+      if(saved)for(const key of ['draw','pencil','sketch'] as const)if(saved[key])defaults[key]=parseBrush(saved[key],defaults[key]);
+    }catch{/* unavailable or invalid preferences */}
     return defaults;
   });
+  const brushPresetInput=useRef<HTMLInputElement>(null);
+  const brushCursor=useRef<HTMLDivElement>(null);
+  const saveProjectBrushes=()=>{try{localStorage.setItem('craftos.project-brushes.'+sceneId,JSON.stringify(brushSettings));setCloudError('Project brush settings saved.');}catch{setCloudError('Could not save project brush settings.');}};
+  const loadProjectBrushes=()=>{try{const raw=localStorage.getItem('craftos.project-brushes.'+sceneId);if(!raw)throw new Error('No brush settings saved for this project.');const saved=JSON.parse(raw),defaults=brushDefaults();for(const key of ['draw','pencil','sketch'] as const)if(saved[key])defaults[key]=parseBrush(saved[key],defaults[key]);setBrushSettings(defaults);}catch(error){setCloudError(error instanceof Error?error.message:'Could not load project brushes.');}};
+  const exportBrushPreset=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({format:'craftos-brush',version:1,brush:brushSettings[brushKind]},null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='craftos-'+brushKind+'-brush.json';a.click();window.setTimeout(()=>URL.revokeObjectURL(url),2000);};
+  const importBrushPreset=async(file?:File)=>{if(!file)return;try{if(file.size>65536)throw new Error('Brush preset is too large');const data=JSON.parse(await file.text());if(data.format!=='craftos-brush'||data.version!==1)throw new Error('Invalid brush preset');const next=parseBrush(data.brush);setBrushSettings(previous=>({...previous,[brushKind]:next}));}catch(error){setCloudError(error instanceof Error?error.message:'Could not import brush preset');}};
+  const updateBrushCursor=(event:PointerEvent<HTMLCanvasElement>)=>{const el=brushCursor.current;if(!el)return;const size=brush.sizeSpace==='screen'?brush.width:brush.width*zoom/100;el.style.display='block';el.style.width=size+'px';el.style.height=size+'px';el.style.left=event.clientX+'px';el.style.top=event.clientY+'px';};
   const brushKind:BrushKind=activeTool==='pencil'||activeTool==='sketch'?activeTool:'draw';
   const brush=brushSettings[brushKind];
   const updateBrush=(patch:Partial<BrushSettings>)=>setBrushSettings(previous=>({...previous,[brushKind]:{...previous[brushKind],...patch}}));
@@ -638,7 +639,7 @@ export default function App() {
         if(layer?.visible!==false){
           ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
           ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
-          drawBlankStroke(activeStroke,drawColor,drawWidth,undefined,brushOpacity);
+          drawBlankStroke(activeStroke,drawColor,documentBrushWidth(drawWidth,zoom,brush.sizeSpace),undefined,brushOpacity);
           ctx.restore();
         }
       }
@@ -827,7 +828,7 @@ export default function App() {
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
-    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:Math.pow(event.pressure||0.5,pressureGamma);const sample={...point,pressure};setActiveStroke(points=>points?[...points,sample]:[sample]);}return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:Math.pow(event.pressure||0.5,pressureGamma);const sample={...point,pressure};setActiveStroke(points=>points?[...points,stabilizedPoint(points[points.length-1],sample,brush.lag)]:[sample]);}return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
     // but empty-space clicks must never fall through to moving the preset IK rig.
     if (activeTool === 'select' || activeTool === 'rig-select' || activeTool === 'pose') return;
@@ -1685,6 +1686,10 @@ export default function App() {
               <label className="draw-setting">Pressure curve · {pressureGamma.toFixed(2)} <input aria-label="Pressure curve" type="range" min="0.25" max="3" step="0.25" value={pressureGamma} onChange={event=>setPressureGamma(Number(event.target.value))}/></label>
               <label className="draw-setting">Start taper <input aria-label="Start taper" type="range" min="0" max="1" step="0.05" value={taperStart} onChange={event=>setTaperStart(Number(event.target.value))}/></label>
               <label className="draw-setting">End taper <input aria-label="End taper" type="range" min="0" max="1" step="0.05" value={taperEnd} onChange={event=>setTaperEnd(Number(event.target.value))}/></label>
+              <label className="draw-setting">Live stabilization · {Math.round(brush.lag*100)}% lag <input aria-label="Live stabilization lag" type="range" min="0" max="0.9" step="0.05" value={brush.lag} onChange={event=>updateBrush({lag:Number(event.target.value)})}/></label>
+              <label className="draw-setting">Brush sizing <select aria-label="Brush sizing space" value={brush.sizeSpace} onChange={event=>updateBrush({sizeSpace:event.target.value as BrushSettings['sizeSpace']})}><option value="document">Document space</option><option value="screen">Screen space</option></select></label>
+              <button className="small-action" onClick={exportBrushPreset}>Export brush preset</button><button className="small-action" onClick={()=>brushPresetInput.current?.click()}>Import brush preset</button><input ref={brushPresetInput} hidden type="file" accept=".json,application/json" onChange={event=>{void importBrushPreset(event.target.files?.[0]);event.target.value='';}}/>
+              <button className="small-action" onClick={saveProjectBrushes}>Save project brushes</button><button className="small-action" onClick={loadProjectBrushes}>Load project brushes</button>
               <div className="draw-setting" aria-label="Brush preview"><svg viewBox="0 0 100 28" width="100" height="28" aria-hidden="true"><path d="M 5 20 Q 30 0 50 14 T 95 8" fill="none" stroke={drawColor} strokeWidth={drawWidth} strokeOpacity={brushOpacity} strokeLinecap="round"/></svg><button className="small-action" onClick={()=>{updateBrush({...defaultBrush});}}>Reset brush</button></div></>}
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
               <button className="small-action" onClick={exportGif} disabled={exporting}>Animated GIF</button><button className="small-action" onClick={exportWebp} disabled={exporting}>Animated WebP</button><button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><button className="small-action" onClick={exportSpriteSheet} disabled={exporting}>Sprite sheet PNG</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
@@ -1692,11 +1697,11 @@ export default function App() {
               <button className="small-action" onClick={exportJson}>Backup project</button><button className="small-action" onClick={()=>backupInputRef.current?.click()}>Restore backup</button><input ref={backupInputRef} type="file" accept=".json,application/json" hidden onChange={event=>{void importProjectBackup(event.target.files?.[0]);event.target.value='';}}/>
             </div>
           </div>
-          <div className="canvas-wrap">
+          <div ref={brushCursor} aria-hidden="true" style={{display:'none',position:'fixed',pointerEvents:'none',zIndex:20,border:'1px solid #fff',boxShadow:'0 0 0 1px #111',borderRadius:'50%',transform:'translate(-50%,-50%)'}}/><div className="canvas-wrap">
             <div className="canvas-label"><span>{cameraPreview?"CAMERA PREVIEW · ":""}VIEWPORT {activeTool==='mesh'?'· MESH WARP':activeTool==='weight'?'· WEIGHT PAINT':activeTool==='bone'?'· CUSTOM BONE AUTHORING':''}</span><span>{documentWidth} × {documentHeight}</span></div>
             <canvas ref={canvasRef} className={activeTool==='select'?'rig-canvas':'rig-canvas pan-mode'}
               onPointerDown={event=>{if(!cameraPreview)handleCanvasPointerDown(event);}}
-              onPointerMove={updateTarget}
+              onPointerMove={event=>{if(!cameraPreview&&(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'))updateBrushCursor(event);else if(brushCursor.current)brushCursor.current.style.display='none';updateTarget(event);}} onPointerLeave={()=>{if(brushCursor.current)brushCursor.current.style.display='none';}}
               onPointerUp={event=>{
                 pointersRef.current.delete(event.pointerId);if(pointersRef.current.size<2)pinchRef.current=null;
                 dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;strokeDragRef.current=null;nodeDragRef.current=null;
@@ -1721,7 +1726,7 @@ export default function App() {
                 }
                 const completed=activeStroke;
                 if(activeTool==='lasso'&&completed&&completed.length>=3){const candidates=strokes.map((stroke,index)=>({stroke,index})).filter(({stroke})=>(stroke.layerId??layers[0]?.id)===activeLayerId);setSelectedStrokeIndices(lassoStrokeIndices(candidates.map(({stroke})=>stroke.points),completed).map(index=>candidates[index].index));setActiveStroke(null);drawingStartRef.current=null;return;}
-                if(completed&&completed.length>1){const points=taperStroke((activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?smoothStroke(completed,drawSmoothing):completed,taperStart,taperEnd);const width=activeTool==='pencil'?Math.max(1,drawWidth*0.65):activeTool==='sketch'?Math.max(1,drawWidth*0.8):drawWidth;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points,color:drawColor,width,opacity:brushOpacity,layerId:activeLayerId}]);}
+                if(completed&&completed.length>1){const points=taperStroke((activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?smoothStroke(completed,drawSmoothing):completed,taperStart,taperEnd);const baseWidth=documentBrushWidth(drawWidth,zoom,brush.sizeSpace);const width=activeTool==='pencil'?Math.max(1,baseWidth*0.65):activeTool==='sketch'?Math.max(1,baseWidth*0.8):baseWidth;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points,color:drawColor,width,opacity:brushOpacity,layerId:activeLayerId}]);}
                 drawingStartRef.current=null;
                 setActiveStroke(null);
               }}
