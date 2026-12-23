@@ -614,7 +614,13 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
     const previous=source.layers.find(layer=>layer.id===baseLayer.id);
     if(!previous)return baseLayer;
     let next=previous;
+    const frameDrawings=scene.drawings.filter(stroke=>(stroke.layerId??scene.layers?.[0]?.id)===baseLayer.id);
     let exposure=exposureAtFrame(next,activeFrame);
+    // A blank frame must remain blank when saving or seeking. Only create a
+    // cel when the user has actually drawn on this previously empty frame.
+    if(!exposure && !frameDrawings.length){
+      return {...next,name:baseLayer.name,visible:baseLayer.visible,locked:baseLayer.locked,opacity:baseLayer.opacity,blendMode:baseLayer.blendMode,parallax:baseLayer.parallax,imageDataUrl:baseLayer.imageDataUrl,imageTransform:baseLayer.imageTransform,type:baseLayer.imageDataUrl?'raster':previous.type};
+    }
     if(!exposure){
       const celId=cryptoSafeId();
       const cel:DrawingCel={id:celId,layerId:next.id,strokes:[],meshes:[]};
@@ -622,7 +628,7 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
       exposure=exposureAtFrame(next,activeFrame);
     }
     const celId=exposure!.sourceCelId;
-    const strokes=scene.drawings.filter(stroke=>(stroke.layerId??scene.layers?.[0]?.id)===baseLayer.id).map((stroke,index)=>({
+    const strokes=frameDrawings.map((stroke,index)=>({
       id:'stroke-'+scene.id+'-'+baseLayer.id+'-'+activeFrame+'-'+index,
       points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,
       tool:'brush' as const,fillColor:stroke.fillColor
