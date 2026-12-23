@@ -1,4 +1,4 @@
-import { createSceneChunk, starterRig, type Vec2, type MotionEasing, type SceneChunk, type SceneLayer, type MotionKeyframe } from './rig';
+import type { Vec2, MotionEasing, SceneChunk, SceneLayer, MotionKeyframe } from './rig';
 
 /**
  * Craft Motion's editable animation document.
@@ -30,7 +30,7 @@ export type CelExposure = { id: string; frame: number; sourceCelId: string; hold
 export type DrawingCel = {
   id: string;
   layerId: string;
-  strokes: Array<{ id: string; points: Array<Vec2 & { pressure?: number; time?: number }>; color: string; width: number; tool: 'brush' | 'eraser' }>;
+  strokes: Array<{ id: string; points: Array<Vec2 & { pressure?: number; time?: number }>; color: string; width: number; tool: 'brush' | 'eraser'; fillColor?: string }>;
   meshes: ArtworkMesh[];
 };
 export type AnimationLayer = {
@@ -421,7 +421,8 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
           points: stroke.points.map(point => ({ ...point })),
           color: stroke.color,
           width: stroke.width,
-          tool: 'brush' as const
+          tool: 'brush' as const,
+          fillColor: stroke.fillColor
         })),
         meshes: []
       }],
@@ -457,8 +458,11 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
   };
 }
 
-/** Restore a v2 document without silently flattening multi-cel animation. */
-export function animationDocumentToScene(document: AnimationDocument): SceneChunk {
+/** Restore a v2 document into a supplied legacy renderer template.
+ * The caller supplies the renderer's base rig so this module stays pure and
+ * can be tested without a browser/runtime import cycle.
+ */
+export function animationDocumentToScene(document: AnimationDocument, template: SceneChunk): SceneChunk {
   assertValidAnimationDocument(document);
   for (const layer of document.layers) {
     if (layer.cels.length > 1 || layer.exposures.length > 1 ||
@@ -472,23 +476,23 @@ export function animationDocumentToScene(document: AnimationDocument): SceneChun
   }));
   const drawings = document.layers.flatMap(layer => layer.cels.flatMap(cel => cel.strokes.map(stroke => ({
     points: stroke.points.map(point => ({ ...point })),
-    color: stroke.color, width: stroke.width, layerId: layer.id
+    color: stroke.color, width: stroke.width, layerId: layer.id, fillColor: stroke.fillColor
   }))));
-  const base = starterRig();
   const customBones = document.bones.map(bone => ({
     id: bone.id, name: bone.name, parentId: bone.parentId, length: bone.length, angle: bone.angle,
     pivot: { ...bone.pivot }, start: { ...bone.bindStart }, end: { ...bone.bindEnd }
   }));
-  const rig = { ...base, bones: [...base.bones, ...customBones] };
+  const rig = { ...template.rig, bones: [...template.rig.bones, ...customBones] };
   const keyframes: MotionKeyframe[] = document.poseKeyframes.map(key => ({
-    frame: key.frame, target: { ...base.target }, root: { ...base.root },
+    frame: key.frame, target: { ...template.rig.target }, root: { ...template.rig.root },
     boneAngles: Object.fromEntries(key.poses.map(pose => [pose.boneId, pose.angle])),
     easing: key.easing
   }));
-  return createSceneChunk(
-    rig, drawings, keyframes.length ? keyframes : [{ frame: 0, target: base.target, root: base.root, easing: 'linear' }],
-    undefined, false, undefined, undefined, false, 1, 0.32, document.id, document.name,
-    layers.length ? layers : [{ id: 'layer-ink', name: 'Ink', visible: true, opacity: 1 }],
-    'none', undefined, false, false, document.width, document.height
-  );
+  return {
+    ...template,
+    id: document.id, name: document.name, width: document.width, height: document.height,
+    fps: document.fps, durationFrames: document.durationFrames,
+    rig, drawings, layers: layers.length ? layers : template.layers,
+    keyframes: keyframes.length ? keyframes : [{ frame: 0, target: template.rig.target, root: template.rig.root, easing: 'linear' }]
+  };
 }
