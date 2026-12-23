@@ -1,34 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
-import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle } from 'lucide-react';
+import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2 } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
-import { sceneToAnimationDocument } from './animationDocument';
-import { deleteScene, listScenes, loadScene, saveScene, saveAnimationDocument } from './storage';
+import { animationDocumentToScene, sceneToAnimationDocument } from './animationDocument';
+import { isPointInPolygon, shapePoints, smoothStroke } from './drawing';
+import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
 import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from './skinning';
 import { archiveCloudProject, createCloudProject, createGpuRenderJob, getCloudProject, getGpuRenderJob, listCloudProjects, updateCloudProject, type CloudProject, type GpuRenderJob } from './api';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
-}
-
-function shapePoints(tool: 'line' | 'rectangle' | 'ellipse', start: Vec2, end: Vec2): Vec2[] {
-  if (tool === 'line') return [start, end];
-  const left = Math.min(start.x, end.x), right = Math.max(start.x, end.x);
-  const top = Math.min(start.y, end.y), bottom = Math.max(start.y, end.y);
-  if (tool === 'rectangle') return [{x:left,y:top},{x:right,y:top},{x:right,y:bottom},{x:left,y:bottom},{x:left,y:top}];
-  const cx = (left + right) / 2, cy = (top + bottom) / 2;
-  const rx = Math.max((right-left)/2, 0.001), ry = Math.max((bottom-top)/2, 0.001);
-  return Array.from({length:49}, (_,index) => { const angle=index/48*Math.PI*2; return {x:cx+Math.cos(angle)*rx,y:cy+Math.sin(angle)*ry}; });
-}
-
-function smoothStroke(points: Array<Vec2 & {pressure?:number}>, amount: number): Array<Vec2 & {pressure?:number}> {
-  if (amount <= 0 || points.length < 3) return points;
-  const radius = Math.max(1, Math.round(amount / 25));
-  return points.map((point,index) => {
-    if (index===0 || index===points.length-1) return point;
-    const slice=points.slice(Math.max(0,index-radius),Math.min(points.length,index+radius+1));
-    return {x:slice.reduce((sum,p)=>sum+p.x,0)/slice.length,y:slice.reduce((sum,p)=>sum+p.y,0)/slice.length,pressure:slice.reduce((sum,p)=>sum+(p.pressure??0.5),0)/slice.length};
-  });
 }
 
 function isCustomDescendant(bones: CraftRig['bones'], candidateId: string, ancestorId: string): boolean {
@@ -47,9 +28,13 @@ export default function App() {
   const [rig, setRig] = useState<CraftRig>(() => starterRig());
   const [sceneId, setSceneId] = useState(() => location.pathname.split('/').filter(Boolean).pop() || 'scene-001');
   const [sceneName, setSceneName] = useState('Untitled scene');
+  const [documentWidth, setDocumentWidth] = useState(1080);
+  const [documentHeight, setDocumentHeight] = useState(1920);
+  const [showProjectSettings, setShowProjectSettings] = useState(false);
+  const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'eraser' | 'mesh' | 'bone'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'bone'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
   const [onionRange, setOnionRange] = useState(1);
@@ -65,8 +50,8 @@ export default function App() {
   const [strokes, setStrokes] = useState<SceneChunk['drawings']>([]);
   const [layers, setLayers] = useState<SceneLayer[]>([{id:'layer-ink',name:'Ink',visible:true,opacity:1}]);
   const [activeLayerId, setActiveLayerId] = useState('layer-ink');
-  const [strokeUndo,setStrokeUndo] = useState<{points:Vec2[];color:string;width:number}[][]>([]);
-  const [strokeRedo,setStrokeRedo] = useState<{points:Vec2[];color:string;width:number}[][]>([]);
+  const [strokeUndo,setStrokeUndo] = useState<SceneChunk['drawings'][]>([]);
+  const [strokeRedo,setStrokeRedo] = useState<SceneChunk['drawings'][]>([]);
   const [drawColor,setDrawColor] = useState('#ff5ca8');
   const [drawWidth,setDrawWidth] = useState(3);
   const [drawSmoothing,setDrawSmoothing] = useState(25);
@@ -248,7 +233,7 @@ export default function App() {
       const pose={start,end,angle:worldAngle};customPose.set(boneId,pose);customVisiting.delete(boneId);return pose;
     };
     // Freehand vector strokes are stored in normalized scene coordinates.
-    const paintStroke = (points: Array<Vec2 & {pressure?:number}>, color: string, width: number) => {
+    const paintStroke = (points: Array<Vec2 & {pressure?:number}>, color: string, width: number, fillColor?: string) => {
       if (points.length < 2) return;
       const transformed=points.map(point=>{
         let source:Vec2=point;
@@ -275,6 +260,7 @@ export default function App() {
         return {...warped,pressure:point.pressure??0.5};
       });
       ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
+      if(fillColor && transformed.length >= 3){ctx.beginPath();transformed.forEach((point,index)=>{if(index===0)ctx.moveTo(point.x*w,point.y*h);else ctx.lineTo(point.x*w,point.y*h);});ctx.closePath();ctx.fillStyle=fillColor;ctx.fill();}
       for(let index=1;index<transformed.length;index++){
         const previous=transformed[index-1],current=transformed[index];
         ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);ctx.lineTo(current.x*w,current.y*h);
@@ -282,7 +268,7 @@ export default function App() {
         ctx.lineWidth=width*(0.35+0.65*clamp(pressure,0.05,1));ctx.stroke();
       }
     };
-    strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
+    strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
     if(activeStroke) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } }
     if(activeTool==='mesh'){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
@@ -366,21 +352,18 @@ export default function App() {
     }
     // A blank document has no visible starter rig, but its artwork must still render.
     if (!showCharacter) {
-      const drawBlankStroke = (points: Vec2[], color: string, width: number) => {
+      const drawBlankStroke = (points: Array<Vec2 & {pressure?:number}>, color: string, width: number, fillColor?: string) => {
         if (points.length < 2) return;
-        ctx.beginPath();
-        points.forEach((point,index) => {
-          const x=point.x*w,y=point.y*h;
-          if(index===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
-        });
-        ctx.strokeStyle=color;ctx.lineWidth=width;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();
+        if(fillColor){ctx.beginPath();points.forEach((point,index)=>{if(index===0)ctx.moveTo(point.x*w,point.y*h);else ctx.lineTo(point.x*w,point.y*h);});ctx.closePath();ctx.fillStyle=fillColor;ctx.fill();}
+        ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
+        for(let index=1;index<points.length;index++){const previous=points[index-1],current=points[index];ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);ctx.lineTo(current.x*w,current.y*h);const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;ctx.lineWidth=width*(0.35+0.65*clamp(pressure,0.05,1));ctx.stroke();}
       };
       strokes.forEach(stroke => {
         const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));
         if(layer?.visible===false)return;
         ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1);
         ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over';
-        drawBlankStroke(stroke.points,stroke.color,stroke.width);
+        drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor);
         ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
       });
       if(activeStroke){
@@ -426,11 +409,21 @@ export default function App() {
   }, [playing,keyframes]);
 
   useEffect(() => {
+    const down = (event: KeyboardEvent) => { if(event.code==='Space' && !(event.target instanceof HTMLInputElement) && !(event.target instanceof HTMLTextAreaElement) && !(event.target instanceof HTMLSelectElement)){event.preventDefault();spacePanRef.current=true;} };
+    const up = (event: KeyboardEvent) => { if(event.code==='Space')spacePanRef.current=false; };
+    window.addEventListener('keydown',down);window.addEventListener('keyup',up);
+    return ()=>{window.removeEventListener('keydown',down);window.removeEventListener('keyup',up);spacePanRef.current=false;};
+  }, []);
+
+  useEffect(() => {
     let active = true;
     setHydrated(false);
-    loadScene(sceneId).then(scene => {
+    Promise.all([loadScene(sceneId), loadAnimationDocument(sceneId)]).then(([legacyScene, animationDocument]) => {
       if (!active) return;
+      const scene = legacyScene ?? (animationDocument ? animationDocumentToScene(animationDocument) : null);
       if (scene?.rig) {
+        setDocumentWidth(scene.width ?? animationDocument?.width ?? 1080);
+        setDocumentHeight(scene.height ?? animationDocument?.height ?? 1920);
         setSceneName(scene.name);
         setShowCharacter(scene.showCharacter ?? true);
         setRig(normalizeRig(scene.rig));
@@ -449,6 +442,7 @@ export default function App() {
         setAudioName(scene.audioName);
         setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]);
       } else {
+        setDocumentWidth(1080); setDocumentHeight(1920);
         const presetParam=new URLSearchParams(location.search).get('preset');
         const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:(presetParam==='blank'||sceneId.startsWith('scene-'))?'blank':'hero';
         const presetRig=createRigPreset(preset==='blank'?'hero':preset);
@@ -476,13 +470,26 @@ export default function App() {
     if (!hydrated || cloudProjectId) return;
     const timer = window.setTimeout(() => {
       setSaved('saving');
-      const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter);
+      const scene=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       Promise.all([saveScene(scene),saveAnimationDocument(sceneToAnimationDocument(scene,currentFrame))]).then(()=>setSaved('saved')).catch(()=>setSaved('error'));
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current; if(!canvas) return null; const rect=canvas.getBoundingClientRect(); const scale=zoom/100; const offsetX=rect.width/2*(1-scale),offsetY=rect.height/2*(1-scale); return {x:clamp((event.clientX-rect.left-viewportPan.x-offsetX)/(rect.width*scale),0.01,0.99),y:clamp((event.clientY-rect.top-viewportPan.y-offsetY)/(rect.height*scale),0.01,0.99)}; };
+
+  const fillAt = (point: Vec2) => {
+    const layer = layers.find(item => item.id === activeLayerId);
+    if (!layer || layer.locked || !layer.visible) return;
+    const targetIndex = [...strokes].map((stroke, index) => ({ stroke, index })).reverse().find(({ stroke }) =>
+      stroke.layerId === activeLayerId && stroke.points.length >= 4 &&
+      Math.hypot(stroke.points[0].x - stroke.points[stroke.points.length - 1].x, stroke.points[0].y - stroke.points[stroke.points.length - 1].y) < 0.02 &&
+      isPointInPolygon(point, stroke.points)
+    )?.index;
+    if (targetIndex === undefined) return;
+    setStrokeUndo(items => [...items, strokes]); setStrokeRedo([]);
+    setStrokes(items => items.map((stroke, index) => index === targetIndex ? { ...stroke, fillColor: drawColor } : stroke));
+  };
 
   const eraseAt = (point:Vec2) => {
     const canvas=canvasRef.current;if(!canvas)return;
@@ -496,7 +503,7 @@ export default function App() {
 
   const updateTarget = (event: PointerEvent<HTMLCanvasElement>) => {
     if(pinchRef.current){pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});const pair=[...pointersRef.current.values()].slice(0,2);if(pair.length===2){const distance=Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y));const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};setZoom(clamp(pinchRef.current.zoom*distance/pinchRef.current.distance,25,400));setViewportPan({x:pinchRef.current.pan.x+center.x-pinchRef.current.center.x,y:pinchRef.current.pan.y+center.y-pinchRef.current.center.y});}return;}
-    if(activeTool==='hand' && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
+    if((activeTool==='hand' || spacePanRef.current) && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
     if(customBoneDragRef.current){const point=canvasPoint(event);const drag=customBoneDragRef.current;if(point)setRig(current=>({...current,bones:current.bones.map(bone=>{if(bone.id!==drag.id||!bone.start||!bone.end)return bone;const next={x:clamp(point.x-drag.offset.x,0.01,0.99),y:clamp(point.y-drag.offset.y,0.01,0.99)};if(drag.part==='start'){const dx=next.x-bone.start.x,dy=next.y-bone.start.y;return {...bone,start:next,end:{x:clamp(bone.end.x+dx,0.01,0.99),y:clamp(bone.end.y+dy,0.01,0.99)}};}const length=Math.hypot(next.x-bone.start.x,next.y-bone.start.y);return {...bone,end:next,length:Math.max(0.02,Math.min(0.8,length))};})}));return;}
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
@@ -520,7 +527,7 @@ export default function App() {
     event.currentTarget.setPointerCapture(event.pointerId);
     pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
     if(pointersRef.current.size>=2){const pair=[...pointersRef.current.values()].slice(0,2);const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};pinchRef.current={distance:Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y)),zoom,center,pan:viewportPan};setActiveStroke(null);drawingStartRef.current=null;dragRef.current=false;panDragRef.current=null;return;}
-    if(activeTool==='hand'){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
+    if(activeTool==='hand' || spacePanRef.current){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
     const point=canvasPoint(event);
     if(activeTool==='bone'){if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
     if(activeTool==='mesh'){
@@ -531,6 +538,7 @@ export default function App() {
       meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);return;
     }
     if(activeTool==='eraser'){if(point)eraseAt(point);return;}
+    if(activeTool==='fill'){if(point)fillAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){if(layers.find(layer=>layer.id===activeLayerId)?.locked||!point)return;drawingStartRef.current=point;setActiveStroke(shapePoints(activeTool,point,point));return;}
     if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;if(point){const pressure=event.pointerType==='mouse'?0.5:(event.pressure||0.5);setActiveStroke([{...point,pressure}]);}return;}
     if(activeTool==='select'&&point){
@@ -617,26 +625,29 @@ export default function App() {
 
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
   const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
-  const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await deleteScene(id); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
-  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled animation'); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined); setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]); setViewportPan({x:0,y:0}); setZoom(100); };
+  const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await Promise.all([deleteScene(id),deleteAnimationDocument(id)]); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
+  const newLocalProject = () => { setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setSceneId(`scene-${crypto.randomUUID()}`); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined); setKeyframes([{frame:0,target:starterRig().target,root:starterRig().root,easing:'linear'}]); setViewportPan({x:0,y:0}); setZoom(100); };
 
     const duplicateLocalProject = async (id:string) => {
     try {
       const source=await loadScene(id);
       if(!source)throw new Error('Project could not be found');
-      const copy={...source,id:`scene-${crypto.randomUUID()}`,name:`${source.name} copy`,updatedAt:Date.now()};
+      const copyId=`scene-${crypto.randomUUID()}`;
+      const copy={...source,id:copyId,name:`${source.name} copy`,updatedAt:Date.now()};
       await saveScene(copy);
+      const artworkDocument=await loadAnimationDocument(id);
+      if(artworkDocument)await saveAnimationDocument({...artworkDocument,id:copyId,name:copy.name});
       await refreshLocalProjects();
     } catch(error) { setCloudError(error instanceof Error?error.message:'Could not duplicate local project'); }
   };
   const refreshCloudProjects = async () => { setCloudBusy(true); setCloudError(''); try { setCloudProjects(await listCloudProjects()); } catch (error) { setCloudError(error instanceof Error ? error.message : 'Could not load cloud projects'); } finally { setCloudBusy(false); } };
   const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); setSceneName(project.name); setShowCharacter(scene.showCharacter ?? true); setRig(normalizeRig(scene.rig)); setCustomRigBinding(scene.customRigBinding ?? false); setStrokes(scene.drawings ?? []); const restoredLayers=scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id); setStrokeUndo([]); setStrokeRedo([]); setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setGlowEnabled(scene.glowEnabled ?? false); setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')); setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()); setOnionRange(scene.onionRange ?? 1); setOnionOpacity(scene.onionOpacity ?? 0.32); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
   const removeCloudProject = async (id:string) => { if(!window.confirm('Archive this cloud project?'))return; setCloudBusy(true); try{await archiveCloudProject(id);if(id===cloudProjectId){setCloudProjectId(null);setCloudRevision(null);}await refreshCloudProjects();}catch(error){setCloudError(error instanceof Error?error.message:'Could not archive cloud project');}finally{setCloudBusy(false);} };
-  const cloudSave = async () => { setSaved('saving'); setCloudError(''); try { const document=createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter); const project=cloudProjectId && cloudRevision ? await updateCloudProject(cloudProjectId,document,cloudRevision,sceneName.trim() || 'Untitled scene') : await createCloudProject(sceneName.trim() || 'Untitled scene',document); setCloudProjectId(project.id); setCloudRevision(project.revision ?? 1); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Cloud save failed'); setSaved('error'); } };
+  const cloudSave = async () => { setSaved('saving'); setCloudError(''); try { const document=createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter, documentWidth, documentHeight); const project=cloudProjectId && cloudRevision ? await updateCloudProject(cloudProjectId,document,cloudRevision,sceneName.trim() || 'Untitled scene') : await createCloudProject(sceneName.trim() || 'Untitled scene',document); setCloudProjectId(project.id); setCloudRevision(project.revision ?? 1); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Cloud save failed'); setSaved('error'); } };
   const queueGpuRender = async () => {
     setGpuBusy(true);setCloudError('');
     try {
-      const document=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter);
+      const document=createSceneChunk(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       let projectId=cloudProjectId;
       if(projectId&&cloudRevision){const project=await updateCloudProject(projectId,document,cloudRevision,sceneName.trim()||'Untitled scene');setCloudRevision(project.revision??cloudRevision);}
       else{const project=await createCloudProject(sceneName.trim()||'Untitled scene',document);projectId=project.id;setCloudProjectId(project.id);setCloudRevision(project.revision??1);}
@@ -744,7 +755,7 @@ export default function App() {
   };
 
   const exportJson = () => {
-    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter) }, null, 2)], { type: 'application/json' });
+    const blob = new Blob([JSON.stringify({ ...createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter, documentWidth, documentHeight) }, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url; link.download = 'craft-motion-scene.json'; link.click();
@@ -778,6 +789,7 @@ export default function App() {
           <button className={activeTool === 'rectangle' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('rectangle');setPlaying(false);}} aria-label="Rectangle tool"><Square size={19}/><small>Rect</small></button>
           <button className={activeTool === 'ellipse' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('ellipse');setPlaying(false);}} aria-label="Ellipse tool"><Circle size={19}/><small>Ellipse</small></button>
           <button className={activeTool === 'eraser' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('eraser');setPlaying(false);}} aria-label="Stroke eraser tool"><Eraser size={19}/><small>Eraser</small></button>
+          <button className={activeTool === 'fill' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('fill');setPlaying(false);}} aria-label="Fill closed shape tool"><PaintBucket size={19}/><small>Fill</small></button>
           <button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
           <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);}} aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
           <div className="rail-spacer"/>
@@ -789,12 +801,14 @@ export default function App() {
             <div className="phase-tabs"><button className="phase active">01 Setup</button><button className="phase">02 Animate</button><button className="phase">03 Render</button></div>
             <div className="toolbar-right">
               <span className="fps-pill">24 FPS</span>
+              <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button>
               <button className="small-action" onClick={()=>setShowGrid(v=>!v)}>{showGrid?'Hide grid':'Show grid'}</button>
               <button className="small-action" onClick={()=>setOnionSkin(v=>!v)}>{onionSkin?'Onion on':'Onion off'}</button>
               <button className="small-action" onClick={()=>scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>
               <button className="small-action" onClick={()=>audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>
               <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/>
               <input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event=>{void importScan(event.target.files?.[0]);event.target.value='';}}/>
+              {showProjectSettings&&<div className="project-settings"><label>Width <input aria-label="Document width" type="number" min="64" max="8192" value={documentWidth} onChange={event=>setDocumentWidth(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Height <input aria-label="Document height" type="number" min="64" max="8192" value={documentHeight} onChange={event=>setDocumentHeight(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><span>Canvas metadata is saved with the project.</span></div>}
               <button className="small-action" onClick={undoDrawing} disabled={!strokeUndo.length}>Undo</button>
               <button className="small-action" onClick={redoDrawing} disabled={!strokeRedo.length}>Redo</button>
               <button className="small-action" onClick={clearDrawings} disabled={!strokes.length}>Clear ink</button>
@@ -844,10 +858,10 @@ export default function App() {
                 setActiveStroke(null);
               }}
               onPointerCancel={event=>{pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
-              onWheel={event=>{event.preventDefault();setZoom(value=>clamp(value*Math.exp(-event.deltaY*0.001),25,400));}}
+              onWheel={event=>{event.preventDefault();const rect=event.currentTarget.getBoundingClientRect();const localX=event.clientX-rect.left,localY=event.clientY-rect.top;const next=clamp(zoom*Math.exp(-event.deltaY*0.001),25,400);const oldScale=zoom/100,newScale=next/100;const oldOffsetX=rect.width/2*(1-oldScale),oldOffsetY=rect.height/2*(1-oldScale);const docX=(localX-viewportPan.x-oldOffsetX)/oldScale,docY=(localY-viewportPan.y-oldOffsetY)/oldScale;const newOffsetX=rect.width/2*(1-newScale),newOffsetY=rect.height/2*(1-newScale);setViewportPan({x:localX-docX*newScale-newOffsetX,y:localY-docY*newScale-newOffsetY});setZoom(next);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
-            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'BRUSH':activeTool==='pencil'?'PENCIL':activeTool==='sketch'?'SKETCH':activeTool==='line'?'LINE':activeTool==='rectangle'?'RECTANGLE':activeTool==='ellipse'?'ELLIPSE':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':activeTool==='eraser'?'ERASER':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?'Draw directly on the canvas':(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse')?'Drag to define the shape':activeTool==='eraser'?'Drag across a stroke to erase the touched vector stroke':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · empty space does not move the rig':'Drag root pivot to move character · target to pose arm'}</div>
+            <div className="canvas-hint"><span className="hint-key">{activeTool==='draw'?'BRUSH':activeTool==='pencil'?'PENCIL':activeTool==='sketch'?'SKETCH':activeTool==='line'?'LINE':activeTool==='rectangle'?'RECTANGLE':activeTool==='ellipse'?'ELLIPSE':activeTool==='fill'?'FILL':activeTool==='bone'?'BONE':activeTool==='hand'?'VIEW':activeTool==='eraser'?'ERASER':'SELECT'}</span> {activeTool==='hand'?'Drag to pan the workspace; use the zoom controls to change magnification':(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?'Draw directly on the canvas':(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse')?'Drag to define the shape':activeTool==='eraser'?'Drag across a stroke to erase the touched vector stroke':activeTool==='fill'?'Tap inside a closed shape on the active layer to fill it':activeTool==='bone'?(boneDraftStart?'Drag to the end joint, then release to create the bone':'Drag from a start joint to an end joint'):activeTool==='select'?'Select and drag custom bone joints · empty space does not move the rig':'Drag root pivot to move character · target to pose arm'}</div>
             <div className="zoom-control"><button onClick={()=>setZoom(v=>clamp(v-10,25,400))}>−</button><span>{zoom}%</span><button onClick={()=>setZoom(v=>clamp(v+10,25,400))}>+</button></div>
           </div>
 
@@ -874,7 +888,7 @@ export default function App() {
           </div>
           <div className="inspector-section"><div className="section-title">FK LIMB POSE <span>6 JOINTS</span></div>{[['left-upper','Left upper arm'],['left-fore','Left forearm'],['left-thigh','Left thigh'],['left-shin','Left shin'],['right-thigh','Right thigh'],['right-shin','Right shin']].map(([id,label])=>{const bone=rig.bones.find(item=>item.id===id);return bone?<div className="property fk-property" key={id}><span>{label} · {Math.round(bone.angle*180/Math.PI)}° · {bone.length.toFixed(2)}L</span><input className="bone-slider" aria-label={`${label} angle`} type="range" min="-3.14" max="3.14" step="0.03" value={bone.angle} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,angle:Number(event.target.value)}:item)}))}/><input className="bone-slider length-slider" aria-label={`${label} length`} type="range" min="0.06" max="0.42" step="0.01" value={bone.length} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,length:Number(event.target.value)}:item)}))}/><label className="pivot-control">Pivot X <input aria-label={`${label} pivot x`} type="range" min="-0.15" max="0.15" step="0.01" value={bone.pivot?.x??0} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,pivot:{...(item.pivot??{x:0,y:0}),x:Number(event.target.value)}}:item)}))}/></label><label className="pivot-control">Y <input aria-label={`${label} pivot y`} type="range" min="-0.15" max="0.15" step="0.01" value={bone.pivot?.y??0} onChange={event=>setRig(current=>({...current,bones:current.bones.map(item=>item.id===id?{...item,pivot:{...(item.pivot??{x:0,y:0}),y:Number(event.target.value)}}:item)}))}/></label><label className="channel-ease">Curve <select aria-label={`${label} easing`} value={keyframes.find(key=>key.frame===currentFrame)?.channelEasing?.[id]??keyframes.find(key=>key.frame===currentFrame)?.easing??'linear'} onChange={event=>setKeyframes(items=>items.map(key=>key.frame===currentFrame?{...key,channelEasing:{...key.channelEasing,[id]:event.target.value as MotionKeyframe['easing']}}:key))}><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option></select></label></div>:null})}</div><div className="inspector-section"><div className="section-title">INVERSE KINEMATICS <span className="status-tag">ON</span></div><div className="property"><span>Solver</span><strong>Analytical · 2 Bone</strong></div><div className="property"><span>Upper length</span><strong>{rig.bones[0].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Upper arm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[0].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===0?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Forearm length</span><strong>{rig.bones[1].length.toFixed(2)}</strong></div><input className="bone-slider" aria-label="Forearm length" type="range" min="0.08" max="0.36" step="0.01" value={rig.bones[1].length} onChange={event=>setRig(current=>({...current,bones:current.bones.map((bone,index)=>index===1?{...bone,length:Number(event.target.value)}:bone)}))}/><div className="property"><span>Bend direction</span><button className="small-action" onClick={()=>setRig(current=>({...current,bend:current.bend===-1?1:-1}))}>{rig.bend===-1?'Reverse':'Forward'}</button></div><div className="property"><span>Root pivot X / Y</span><strong>{rig.root.x.toFixed(2)} / {rig.root.y.toFixed(2)}</strong></div><div className="property"><span>Target X / Y</span><strong>{rig.target.x.toFixed(2)} / {rig.target.y.toFixed(2)}</strong></div></div>
           <div className="inspector-section ai-card"><div className="ai-icon"><Sparkles size={16}/></div><div><strong>Craft AI</strong><p>AI tools will unlock after local studio foundations.</p><span>COMING IN PHASE 2</span></div></div>
-          <div className="inspector-footer">{localPanel && <div className="cloud-panel"><div className="section-title">LOCAL PROJECTS <button className="small-action" onClick={()=>void refreshLocalProjects()}>Refresh</button></div><button className="small-action" onClick={newLocalProject}>＋ New local project</button>{localProjects.map(project=><div className="local-project-row" key={project.id}><button className="cloud-project-row" onClick={()=>void openLocalProject(project.id)}><strong>{project.name}</strong><small>{new Date(project.updatedAt).toLocaleString()}</small></button><button className="small-action" aria-label={'Duplicate '+project.name} onClick={()=>void duplicateLocalProject(project.id)}>Copy</button><button className="small-action delete-project" aria-label={'Delete '+project.name} onClick={()=>void removeLocalProject(project.id)}>Delete</button></div>)}{!localProjects.length && <small>No saved local projects found.</small>}</div>}{cloudPanel && <div className="cloud-panel"><div className="section-title">CLOUD PROJECTS <button className="small-action" onClick={()=>void refreshCloudProjects()} disabled={cloudBusy}>Refresh</button></div><button className="small-action" onClick={()=>{setCloudProjectId(null);setCloudRevision(null);setCloudPanel(false);setCloudError('');}}>＋ Save as new cloud project</button>{cloudBusy && <small>Loading cloud files…</small>}{cloudProjects.map(project=><div className="local-project-row" key={project.id}><button className="cloud-project-row" onClick={()=>void loadCloudProject(project.id)} disabled={cloudBusy}><strong>{project.name}</strong><small>{new Date(project.updated_at).toLocaleString()} · rev {project.revision}</small></button><button className="small-action delete-project" aria-label={'Archive '+project.name} disabled={cloudBusy} onClick={()=>void removeCloudProject(project.id)}>Archive</button></div>)}{!cloudBusy && !cloudProjects.length && !cloudError && <small>No cloud projects yet.</small>}</div>}{cloudError && <small className="cloud-error">{cloudError}</small>}<button className="folder-button" onClick={() => {const next=!localPanel;setLocalPanel(next);if(next)void refreshLocalProjects();setCloudPanel(false);}}><FolderOpen size={15}/> {localPanel ? 'Close local' : 'Local projects'}</button><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> {cloudProjectId ? 'Sync cloud' : 'Cloud save'}</button><button className="folder-button" onClick={() => {const next=!cloudPanel;setCloudPanel(next);if(next)void refreshCloudProjects();}}><FolderOpen size={15}/> {cloudPanel ? 'Close cloud' : 'Cloud projects'}</button><button className="folder-button" onClick={() => loadScene(sceneId).then(scene => scene && (setCloudProjectId(null),setCloudRevision(null),setSceneName(scene.name),setShowCharacter(scene.showCharacter ?? true),setRig(normalizeRig(scene.rig)), setCustomRigBinding(scene.customRigBinding ?? false), setStrokes(scene.drawings ?? []), setLayers(scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]), setActiveLayerId(scene.layers?.[0]?.id ?? 'layer-ink'), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), setAudioDataUrl(scene.audioDataUrl), setAudioName(scene.audioName), setGlowEnabled(scene.glowEnabled ?? false), setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')), setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()), setOnionRange(scene.onionRange ?? 1), setOnionOpacity(scene.onionOpacity ?? 0.32), setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
+          <div className="inspector-footer">{localPanel && <div className="cloud-panel"><div className="section-title">LOCAL PROJECTS <button className="small-action" onClick={()=>void refreshLocalProjects()}>Refresh</button></div><button className="small-action" onClick={newLocalProject}>＋ New local project</button>{localProjects.map(project=><div className="local-project-row" key={project.id}><button className="cloud-project-row" onClick={()=>void openLocalProject(project.id)}><strong>{project.name}</strong><small>{new Date(project.updatedAt).toLocaleString()}</small></button><button className="small-action" aria-label={'Duplicate '+project.name} onClick={()=>void duplicateLocalProject(project.id)}>Copy</button><button className="small-action delete-project" aria-label={'Delete '+project.name} onClick={()=>void removeLocalProject(project.id)}>Delete</button></div>)}{!localProjects.length && <small>No saved local projects found.</small>}</div>}{cloudPanel && <div className="cloud-panel"><div className="section-title">CLOUD PROJECTS <button className="small-action" onClick={()=>void refreshCloudProjects()} disabled={cloudBusy}>Refresh</button></div><button className="small-action" onClick={()=>{setCloudProjectId(null);setCloudRevision(null);setCloudPanel(false);setCloudError('');}}>＋ Save as new cloud project</button>{cloudBusy && <small>Loading cloud files…</small>}{cloudProjects.map(project=><div className="local-project-row" key={project.id}><button className="cloud-project-row" onClick={()=>void loadCloudProject(project.id)} disabled={cloudBusy}><strong>{project.name}</strong><small>{new Date(project.updated_at).toLocaleString()} · rev {project.revision}</small></button><button className="small-action delete-project" aria-label={'Archive '+project.name} disabled={cloudBusy} onClick={()=>void removeCloudProject(project.id)}>Archive</button></div>)}{!cloudBusy && !cloudProjects.length && !cloudError && <small>No cloud projects yet.</small>}</div>}{cloudError && <small className="cloud-error">{cloudError}</small>}<button className="folder-button" onClick={() => {const next=!localPanel;setLocalPanel(next);if(next)void refreshLocalProjects();setCloudPanel(false);}}><FolderOpen size={15}/> {localPanel ? 'Close local' : 'Local projects'}</button><button className="save-button" onClick={() => saveScene(createSceneChunk(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter, documentWidth, documentHeight)).then(() => setSaved('saved')).catch(() => setSaved('error'))}><Save size={15}/> Save project</button><button className="folder-button" onClick={cloudSave}><Save size={15}/> {cloudProjectId ? 'Sync cloud' : 'Cloud save'}</button><button className="folder-button" onClick={() => {const next=!cloudPanel;setCloudPanel(next);if(next)void refreshCloudProjects();}}><FolderOpen size={15}/> {cloudPanel ? 'Close cloud' : 'Cloud projects'}</button><button className="folder-button" onClick={() => loadScene(sceneId).then(scene => scene && (setCloudProjectId(null),setCloudRevision(null),setSceneName(scene.name),setShowCharacter(scene.showCharacter ?? true),setRig(normalizeRig(scene.rig)), setCustomRigBinding(scene.customRigBinding ?? false), setStrokes(scene.drawings ?? []), setLayers(scene.layers?.length?scene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]), setActiveLayerId(scene.layers?.[0]?.id ?? 'layer-ink'), setBackgroundImage(scene.backgroundImage), setScanCleanup(scene.scanCleanup ?? false), setAudioDataUrl(scene.audioDataUrl), setAudioName(scene.audioName), setGlowEnabled(scene.glowEnabled ?? false), setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')), setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()), setOnionRange(scene.onionRange ?? 1), setOnionOpacity(scene.onionOpacity ?? 0.32), setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]))).catch(() => setSaved('error'))}><FolderOpen size={15}/> Reopen local</button></div>
         </aside>
       </section>
       <footer className="statusbar"><span><i/> LOCAL-FIRST MODE</span><span>CRAFT MOTION ENGINE · V0.1</span><span>IndexedDB autosave · {saved === 'error' ? 'Storage unavailable' : 'Ready'}</span></footer>
