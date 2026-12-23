@@ -30,3 +30,6 @@ Added studio help and keyboard controls (V select, B brush, H pan, K playback, a
 - WebM export now uses a frozen timeline snapshot, document-sized canvas and full timeline rather than the work-area loop, and restores the original loop settings afterwards.
 - Curved vector fills on blank documents now follow Bézier handles.
 - These changes require fresh CI and browser acceptance. They do not establish full M13 or M15 completion. SVG/GIF output, import scope, compositing fidelity and remaining acceptance requirements still need evaluation.
+
+- Raster and vector content now composite in layer stack order rather than drawing all raster content behind all vectors. Blank-document vector rendering also respects parent group visibility and opacity.
+- Latest code commit before this ledger: ec8e3730a0d657e0119cb7dd756f5576bdc05e29. No matching workflow run was returned at the time of this update. Browser and device acceptance remains pending.
