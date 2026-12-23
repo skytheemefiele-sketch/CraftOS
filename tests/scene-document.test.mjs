@@ -470,3 +470,20 @@ test('smooth Bézier handles are symmetric and can be cleared',()=>{
   assert.equal(cleared[1].handleIn,undefined);
   assert.equal(cleared[1].handleOut,undefined);
 });
+
+
+test('mesh refinement preserves corners and interpolates normalized weights',()=>{
+  const bones=[animationModel.createBone('a','A',{x:0,y:0},{x:1,y:0}),animationModel.createBone('b','B',{x:0,y:0},{x:0,y:1})];
+  const mesh={id:'mesh',layerId:'layer',vertices:[
+    {position:{x:0,y:0},influences:[{boneId:'a',weight:1}]},
+    {position:{x:1,y:0},influences:[{boneId:'a',weight:1}]},
+    {position:{x:0,y:1},influences:[{boneId:'b',weight:1}]}
+  ],triangles:[[0,1,2]]};
+  const refined=animationModel.refineArtworkMesh(mesh,bones);
+  assert.equal(mesh.vertices.length,3);
+  assert.equal(refined.vertices.length,4);
+  assert.deepEqual(refined.triangles,[[0,1,3],[1,2,3],[2,0,3]]);
+  assert.ok(Math.abs(refined.vertices[3].position.x-1/3)<1e-9);
+  assert.ok(Math.abs(refined.vertices[3].influences.reduce((sum,item)=>sum+item.weight,0)-1)<1e-9);
+  assert.throws(()=>animationModel.refineArtworkMesh({...mesh,triangles:[[0,0,2]]},bones));
+});
