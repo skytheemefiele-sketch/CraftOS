@@ -5,7 +5,7 @@ import ts from 'typescript';
 
 const source = await readFile(new URL('../src/playback.ts', import.meta.url), 'utf8');
 const js = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext } }).outputText;
-const { playbackFrame } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
+const { playbackFrame, timelineFrameAt } = await import('data:text/javascript;base64,' + Buffer.from(js).toString('base64'));
 
 test('playback holds the final frame and signals completion only after its duration', () => {
   assert.deepEqual(playbackFrame(0, 0, 24, 3), { frame: 0, finished: false });
@@ -24,4 +24,13 @@ test('inclusive work area wraps even after a delayed animation tick', () => {
 test('single-frame documents and bounded loop ranges', () => {
   assert.deepEqual(playbackFrame(0, 1000, 24, 1), { frame: 0, finished: true });
   assert.deepEqual(playbackFrame(0, 1000, 24, 1, { enabled: true, start: 0, end: 5 }), { frame: 0, finished: false });
+});
+
+test('timeline scrubbing reaches intermediate and final frames and clamps outside the lane', () => {
+  assert.equal(timelineFrameAt(60, 10, 100, 101), 50);
+  assert.equal(timelineFrameAt(110, 10, 100, 101), 100);
+  assert.equal(timelineFrameAt(-20, 10, 100, 101), 0);
+  assert.equal(timelineFrameAt(500, 10, 100, 101), 100);
+  assert.equal(timelineFrameAt(60, 10, 100, 1), 0);
+  assert.equal(timelineFrameAt(60, 10, 0, 101), 0);
 });
