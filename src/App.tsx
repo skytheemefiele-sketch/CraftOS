@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
-import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
+import { restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveProject, saveScene } from './storage';
@@ -29,6 +29,7 @@ function isCustomDescendant(bones: CraftRig['bones'], candidateId: string, ances
 export default function App() {
   const [rig, setRig] = useState<CraftRig>(() => starterRig());
   const cloudHydrationIdRef = useRef<string | null>(null);
+  const backupInputRef = useRef<HTMLInputElement>(null);
   const [sceneId, setSceneId] = useState(() => location.pathname.split('/').filter(Boolean).pop() || 'scene-001');
   const [sceneName, setSceneName] = useState('Untitled scene');
   const [documentWidth, setDocumentWidth] = useState(1080);
@@ -1192,11 +1193,22 @@ export default function App() {
   };
 
   const exportJson = () => {
-    const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;scene.fps=animationDocument?.fps??scene.fps;const animationExport=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);const blob=new Blob([JSON.stringify(animationExport,null,2)],{type:'application/json'});
+    const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames;scene.fps=animationDocument?.fps??scene.fps;const animationExport=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);const blob=new Blob([JSON.stringify({format:'craft-motion-project',version:1,scene,document:animationExport},null,2)],{type:'application/json'});
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = url; link.download = 'craft-motion-scene.json'; link.click();
+    link.href = url; link.download = 'craft-motion-project.json'; link.click();
     URL.revokeObjectURL(url);
+  };
+
+  const importProjectBackup = async (file?: File) => {
+    if(!file)return;
+    try {
+      if(file.size>256*1024*1024)throw new Error('Project backup exceeds the 256 MB import limit');
+      const restored=restoreProjectBackup(JSON.parse(await file.text()),'scene-'+crypto.randomUUID());
+      await saveProject(restored.scene,restored.document);
+      setHydrated(false);setCloudProjectId(null);setCloudRevision(null);
+      setSceneId(restored.scene.id);setCloudError('');setLocalPanel(false);
+    } catch(error) { setCloudError(error instanceof Error?error.message:'Could not import project backup'); }
   };
 
   const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, root: starterRig().root, easing: 'linear' as const }]); };
@@ -1429,7 +1441,7 @@ export default function App() {
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
               <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
-              <button className="small-action" onClick={exportJson}>Scene JSON</button>
+              <button className="small-action" onClick={exportJson}>Backup project</button><button className="small-action" onClick={()=>backupInputRef.current?.click()}>Restore backup</button><input ref={backupInputRef} type="file" accept=".json,application/json" hidden onChange={event=>{void importProjectBackup(event.target.files?.[0]);event.target.value='';}}/>
             </div>
           </div>
           <div className="canvas-wrap">
