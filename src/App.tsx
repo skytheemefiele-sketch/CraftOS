@@ -1209,6 +1209,27 @@ export default function App() {
   const graphSamples=Array.from({length:101},(_,i)=>({x:i*3,y:graphValue(i*(graphDuration-1)/100)}));
   const graphMin=Math.min(...graphSamples.map(p=>p.y)),graphMax=Math.max(...graphSamples.map(p=>p.y));
   const graphPoints=graphSamples.map(p=>p.x+','+(70-60*(p.y-graphMin)/Math.max(0.0001,graphMax-graphMin))).join(' ');
+  const setGraphValue=(value:number)=>{
+    if(!graphKey||!Number.isFinite(value))return;
+    const bounded=graphChannel.includes('-')&&(graphChannel.startsWith('root-')||graphChannel.startsWith('target-'))?clamp(value,0,1):value;
+    setKeyframes(items=>items.map(key=>{
+      if(key.frame!==currentFrame)return key;
+      if(graphChannel==='root-x'||graphChannel==='root-y'||graphChannel==='target-x'||graphChannel==='target-y'){
+        const channel=graphChannel.startsWith('root-')?'root':'target';
+        const axis=graphChannel.endsWith('-x')?'x':'y';
+        return {...key,[channel]:{...(key[channel]??rig[channel]),[axis]:bounded}};
+      }
+      return {...key,boneAngles:{...key.boneAngles,[graphChannel]:bounded}};
+    }));
+    setRig(current=>{
+      if(graphChannel==='root-x'||graphChannel==='root-y'||graphChannel==='target-x'||graphChannel==='target-y'){
+        const channel=graphChannel.startsWith('root-')?'root':'target';
+        const axis=graphChannel.endsWith('-x')?'x':'y';
+        return {...current,[channel]:{...current[channel],[axis]:bounded}};
+      }
+      return {...current,bones:current.bones.map(bone=>bone.id===graphChannel?{...bone,angle:bounded}:bone)};
+    });
+  };
   const setGraphEasing=(easing:MotionKeyframe['easing'])=>{
     setKeyframes(items=>items.map(key=>key.frame===currentFrame?{...key,channelEasing:{...key.channelEasing,[graphEasingChannel]:easing}}:key));
   };
@@ -1445,6 +1466,7 @@ export default function App() {
                 <select aria-label="Outgoing channel easing" disabled={!graphKey} value={graphKey?.channelEasing?.[graphEasingChannel]??graphKey?.easing??'linear'} onChange={event=>setGraphEasing(event.target.value as MotionKeyframe['easing'])}>
                   <option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option>
                 </select>
+                <label>Key value {graphChannel.startsWith('root-')||graphChannel.startsWith('target-')?'(0–1)':'(radians)'} <input aria-label="Selected pose channel key value" type="number" step="0.01" key={graphChannel+':'+currentFrame+':'+(graphKey?graphValue(currentFrame):'none')} defaultValue={graphKey?Number(graphValue(currentFrame).toFixed(4)):''} disabled={!graphKey} onBlur={event=>setGraphValue(Number(event.target.value))} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></label>
                 <label>Move pose key to <input aria-label="Move pose key to frame" type="number" min="0" max={graphDuration-1} key={currentFrame} defaultValue={currentFrame} disabled={!graphKey} onBlur={event=>{retimePoseKey(Number(event.target.value));event.target.value=String(currentFrame);}} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></label>
               </div>
               <svg viewBox="0 0 300 80" preserveAspectRatio="none" width="100%" height="80" role="img" aria-label="Selected channel value over time">
