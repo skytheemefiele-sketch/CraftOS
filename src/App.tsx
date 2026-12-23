@@ -1132,6 +1132,32 @@ export default function App() {
     finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);setPngExport(false);}
   };
 
+  const exportSpriteSheet=async()=>{
+    const canvas=canvasRef.current;if(!canvas)return;
+    const source=snapshotCurrentDocument(),total=source.durationFrames;
+    const columns=Math.ceil(Math.sqrt(total)),rows=Math.ceil(total/columns);
+    const width=documentWidth*columns,height=documentHeight*rows;
+    if(total>240||width>16384||height>16384||width*height>64*1024*1024){
+      setCloudError('Sprite sheet exceeds the browser size limit. Reduce duration or document dimensions.');return;
+    }
+    const sheet=document.createElement('canvas');sheet.width=width;sheet.height=height;
+    const context=sheet.getContext('2d');if(!context){setCloudError('Could not create sprite sheet.');return;}
+    const originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
+    setPlaying(false);setPngExport(true);setExporting(true);setCloudError('');
+    try{
+      for(let frame=0;frame<total;frame++){
+        seekFrame(frame,false,source);
+        await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+        context.drawImage(canvas,(frame%columns)*documentWidth,Math.floor(frame/columns)*documentHeight);
+      }
+      const blob=await new Promise<Blob>((resolve,reject)=>sheet.toBlob(value=>value?resolve(value):reject(new Error('Sprite sheet encoding failed')),'image/png'));
+      const url=URL.createObjectURL(blob),link=document.createElement('a');
+      link.href=url;link.download=(sceneName||'craft-motion').replace(/[^a-z0-9-_]+/gi,'-')+'-sprites.png';link.click();
+      window.setTimeout(()=>URL.revokeObjectURL(url),2000);
+    }catch(error){setCloudError(error instanceof Error?error.message:'Sprite sheet export failed');}
+    finally{sheet.width=0;sheet.height=0;setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);setPngExport(false);}
+  };
+
   const exportMp4 = async () => {
     const canvas=canvasRef.current;if(!canvas)return;
     const exportSource=snapshotCurrentDocument();
@@ -1492,7 +1518,7 @@ export default function App() {
               <label className="draw-setting">Size <input type="range" min="1" max="24" value={drawWidth} onChange={event=>{setDrawWidth(Number(event.target.value));setBrushPreset('custom');}}/></label>
               <label className="draw-setting">Smooth <input type="range" min="0" max="100" step="5" value={drawSmoothing} onChange={event=>{setDrawSmoothing(Number(event.target.value));setBrushPreset('custom');}}/></label>
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
-              <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
+              <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><button className="small-action" onClick={exportSpriteSheet} disabled={exporting}>Sprite sheet PNG</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
               <button className="small-action" onClick={exportJson}>Backup project</button><button className="small-action" onClick={()=>backupInputRef.current?.click()}>Restore backup</button><input ref={backupInputRef} type="file" accept=".json,application/json" hidden onChange={event=>{void importProjectBackup(event.target.files?.[0]);event.target.value='';}}/>
             </div>
