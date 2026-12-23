@@ -605,3 +605,11 @@ No criterion is marked complete by this file's creation. Record each status tran
 ## CI regression — run #547
 - Run `51324687630` on commit `79fb65003b868cf7cb520d932fcf5ea98ee25b4b`: server syntax passed and all 97 automated tests passed; TypeScript typecheck failed because the conditional bone-hierarchy JSX had an extra closing brace. Production build was skipped.
 - Corrected the JSX closure in commit `ff65ace775ee8637130ff0805528718949e2b126`. A fresh CI run on the corrected head is required; no green result is claimed.
+
+
+## CI recovery — run #559
+- GitHub Actions run [#559](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51325151766) passed on exact code head `b7138833d45b8945e26fe636a51330369f07f42f`.
+- Passed: dependency installation, server syntax check, `npm test`, TypeScript typecheck, and production build.
+- The earlier #547/#550/#558 attempts exposed conditional inspector JSX closure defects; those were corrected before #559. Run #559 is the first green CI for this implementation batch.
+- This establishes automated build/test acceptance only. Browser/mobile/stylus and actual create-save-reopen interaction evidence remains outstanding, so criteria remain IMPLEMENTED / UNVERIFIED rather than VERIFIED.
+- Empty-rig runtime safety was additionally hardened: the legacy IK calculation now uses a safe zero-angle fallback unless at least two bones exist, with a source-integration regression assertion.
