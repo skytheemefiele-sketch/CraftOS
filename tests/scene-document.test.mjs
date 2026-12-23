@@ -435,3 +435,15 @@ test('lasso indices remain mapped to original strokes after active-layer filteri
   const polygon=[{x:.4,y:.4},{x:.6,y:.4},{x:.6,y:.6},{x:.4,y:.6}];
   assert.deepEqual(advancedDrawing.lassoStrokeIndices(strokes,polygon),[0,1]);
 });
+
+
+test('node insertion projects onto the closest segment and interpolates pressure',()=>{
+  const points=[{x:0,y:0,pressure:.2},{x:1,y:0,pressure:.8}];
+  const inserted=advancedDrawing.insertPointOnStroke(points,{x:.5,y:.03},.05);
+  assert.ok(inserted);
+  assert.equal(inserted.index,1);
+  assert.equal(inserted.points.length,3);
+  assert.equal(inserted.points[1].x,.5);
+  assert.equal(inserted.points[1].pressure,.5);
+  assert.equal(advancedDrawing.insertPointOnStroke(points,{x:.5,y:.2},.05),null);
+});
