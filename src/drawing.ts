@@ -76,7 +76,7 @@ export function hitTestStroke(point: Vec2, points: Vec2[], tolerance: number): b
 
 /** Transform an entire vector stroke while retaining per-point pressure metadata. */
 export function transformStroke<T extends DrawingPoint>(points:T[], transform:(point:Vec2)=>Vec2):T[] {
-  return points.map(point=>({...point,...transform(point),handleIn:point.handleIn?transform(point.handleIn):undefined,handleOut:point.handleOut?transform(point.handleOut):undefined}));
+  return points.map(point=>({...point,...transform(point),...(point.handleIn?{handleIn:transform(point.handleIn)}:{}),...(point.handleOut?{handleOut:transform(point.handleOut)}:{})}));
 }
 
 export function translateStroke<T extends DrawingPoint>(points:T[], delta:Vec2):T[] {
