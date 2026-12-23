@@ -9,7 +9,7 @@ import { taperStroke, distanceToSegment, hitTestStroke, insertPointOnStroke, isP
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { playbackFrame, timelineFrameAt } from './playback';
 import { deleteProject, listScenes, loadAnimationDocument, loadScene, saveProject, saveRecoverySnapshot, listRecoverySnapshots, type RecoverySnapshot } from './storage';
-import { readLibrary, writeLibrary, instantiateLibraryRig, mirrorRigBranch, removeRigBone, duplicateRigBranch, moveRigJoint, translateRigBranches, type LibraryEntry } from './studioLibrary';
+import { readLibrary, writeLibrary, instantiateLibraryRig, mirrorRigBranch, removeRigBone, duplicateRigBranch, moveRigJoint, translateRigBranches, transformRigBranches, type LibraryEntry } from './studioLibrary';
 import { traceScanContours } from './vectorize';
 import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from './skinning';
 import { archiveCloudProject, createCloudProject, createGpuRenderJob, getCloudProject, getGpuRenderJob, listCloudProjects, updateCloudProject, type CloudProject, type GpuRenderJob } from './api';
@@ -204,6 +204,7 @@ export default function App() {
   const meshDragRef = useRef<number | null>(null);
   const [rigTransform,setRigTransform]=useState<'select'|'translate'|'rotate'|'scale'>('select');
   const rigTranslateRef=useRef<{start:Vec2;bones:CraftRig['bones'];ids:string[]}|null>(null);
+  const rigAffineRef = useRef<{pivot:Vec2;start:Vec2;bones:CraftRig['bones'];ids:string[];mode:'rotate'|'scale'}|null>(null);
   const customBoneDragRef = useRef<{id:string;part:'start'|'end';offset:Vec2}|null>(null);
   const posedBonesRef = useRef<Map<string,{start:Vec2;end:Vec2}>>(new Map());
   const poseDragRef = useRef<{id:string;pivot:Vec2;initialPointerAngle:number;initialBoneAngle:number}|null>(null);
@@ -861,6 +862,16 @@ export default function App() {
       }
       return;
     }
+    if(rigAffineRef.current){
+      const point=canvasPoint(event),drag=rigAffineRef.current,canvas=canvasRef.current;
+      if(point&&canvas){
+        const ax=drag.start.x-drag.pivot.x,ay=drag.start.y-drag.pivot.y,bx=point.x-drag.pivot.x,by=point.y-drag.pivot.y;
+        const rotation=drag.mode==='rotate'?Math.atan2(by,bx)-Math.atan2(ay,ax):0;
+        const scale=drag.mode==='scale'?clamp(Math.hypot(bx,by)/Math.max(.0001,Math.hypot(ax,ay)),.01,100):1;
+        setRig(current=>({...current,bones:transformRigBranches(drag.bones,drag.ids,drag.pivot,rotation,scale)}));
+      }
+      return;
+    }
     if(rigTranslateRef.current){
       const point=canvasPoint(event),drag=rigTranslateRef.current;
       if(point)setRig(current=>({...current,bones:translateRigBranches(drag.bones,drag.ids,{x:point.x-drag.start.x,y:point.y-drag.start.y})}));
@@ -1137,12 +1148,8 @@ export default function App() {
         const ids=selectedBoneIds.includes(hit.bone.id)?selectedBoneIds:[hit.bone.id];
         setSelectedBoneIds(ids);
         if(rigTransform==='translate'){rigTranslateRef.current={start:point,bones:rig.bones,ids};return;}
-        if(rigTransform==='scale'){
-          const anchor=hit.bone.end!;
-          customBoneDragRef.current={id:hit.bone.id,part:'end',offset:{x:point.x-anchor.x,y:point.y-anchor.y}};return;
-        }
         const pivot=hit.bone.start!;
-        if(distance(point,pivot)>1)poseDragRef.current={id:hit.bone.id,pivot,initialPointerAngle:Math.atan2((point.y-pivot.y)*h,(point.x-pivot.x)*w),initialBoneAngle:hit.bone.angle};
+        if(distance(point,pivot)>1)rigAffineRef.current={pivot,start:point,bones:rig.bones,ids,mode:rigTransform==='scale'?'scale':'rotate'};
         return;
       }
       if(hit&&Math.min(hit.start,hit.end)<=jointRadius){
@@ -1880,6 +1887,7 @@ export default function App() {
               onPointerUp={event=>{
                 pointersRef.current.delete(event.pointerId);if(pointersRef.current.size<2)pinchRef.current=null;
                 dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;strokeDragRef.current=null;nodeDragRef.current=null;
+                if(rigAffineRef.current){rigAffineRef.current=null;return;}
                 if(rigTranslateRef.current){rigTranslateRef.current=null;return;}
                 if(poseDragRef.current){poseDragRef.current=null;return;}
                 if(customBoneDragRef.current){customBoneDragRef.current=null;return;}
