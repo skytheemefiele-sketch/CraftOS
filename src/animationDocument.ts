@@ -543,7 +543,8 @@ export function duplicateCel(layer:AnimationLayer,sourceCelId:string,frame:numbe
   return insertExposure({...layer,cels:[...layer.cels,cel]},frame,id,1);
 }
 export function removeExposure(layer:AnimationLayer,frame:number):AnimationLayer {
-  return {...layer,exposures:layer.exposures.filter(item=>item.frame!==frame)};
+  const active=exposureAtFrame(layer,frame);
+  return active?{...layer,exposures:layer.exposures.filter(item=>item.id!==active.id)}:layer;
 }
 export function exposureAtFrame(layer:AnimationLayer,frame:number):CelExposure|null {
   const ordered=[...layer.exposures].sort((a,b)=>a.frame-b.frame);
