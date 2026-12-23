@@ -332,6 +332,25 @@ try {
   const independentName=await page.getByLabel('Custom bone name',{exact:true}).inputValue();
   const independentRow=page.locator('.bone-row').filter({has:page.getByRole('button',{name:independentName,exact:true})});
   await independentRow.getByText('ROOT',{exact:true}).waitFor();
+  // Drag the root base and verify its bind pivot changes, then translate the branch.
+  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await page.getByRole('button',{name:'Select bones',exact:true}).click();
+  const pivotX=page.getByLabel('Bone pivot x',{exact:true});
+  await pivotX.waitFor();
+  const initialPivot=Number(await pivotX.inputValue());
+  await page.mouse.move(rootBox.x+rootBox.width*.15,rootBox.y+rootBox.height*.72);
+  await page.mouse.down();
+  await page.mouse.move(rootBox.x+rootBox.width*.18,rootBox.y+rootBox.height*.68,{steps:8});
+  await page.mouse.up();
+  assert.ok(Number(await pivotX.inputValue())>initialPivot+.01,'base drag changes pivot');
+  await page.getByRole('button',{name:'Translate bones',exact:true}).click();
+  const beforeTranslate=Number(await pivotX.inputValue());
+  await page.mouse.move(rootBox.x+rootBox.width*.23,rootBox.y+rootBox.height*.73);
+  await page.mouse.down();
+  await page.mouse.move(rootBox.x+rootBox.width*.26,rootBox.y+rootBox.height*.73,{steps:8});
+  await page.mouse.up();
+  assert.ok(Number(await pivotX.inputValue())>beforeTranslate+.01,'translate moves branch pivot');
+  await page.getByRole('button',{name:'Select bones',exact:true}).click();
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
   console.log('P1-22: create and remove an independent root');
   await page.getByLabel('Library asset name',{exact:true}).fill('Acceptance rig');
