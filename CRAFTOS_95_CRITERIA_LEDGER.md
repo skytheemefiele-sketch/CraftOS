@@ -690,4 +690,4 @@ No criterion is marked complete by this file's creation. Record each status tran
 
 ## Five workspace criteria verified
 - P0-01–P0-05: VERIFIED. Browser acceptance plus existing automated scene-model tests passed in [CI](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51336171390) on f8ad8c34e82ad5549a9ffbeced6c05e41affc5a9. Browser checks cover first Create option, blank document/no hierarchy, editing Drawing 1, no rig after inspector navigation and optional templates. This is Chromium acceptance, not a claim of device-wide testing.
-- Recount: 95 total; 5 verified, 28 implemented/unverified, 62 partial, 0 not implemented; 90 open.
+- Recount from all 95 status entries: 5 verified, 23 implemented/unverified, 67 partial, 0 not implemented; 90 open.
