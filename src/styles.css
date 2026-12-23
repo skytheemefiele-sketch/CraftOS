@@ -67,3 +67,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .studio-help{position:fixed;z-index:30;top:64px;right:12px;width:min(360px,calc(100vw - 24px));padding:16px;background:#151d29;color:#e4eaf2;border:1px solid #39495b;border-radius:10px;box-shadow:0 12px 32px #0008;font-size:13px;line-height:1.5}
 .studio-help>button{float:right}
 .studio-help p{margin:10px 0 0}
+
+/* Keep the full inspector reachable on narrow screens. */
+.mobile-inspector-toggle,.mobile-inspector-close{display:none}
+@media(max-width:850px){
+  .mobile-inspector-toggle,.mobile-inspector-close{display:inline-flex;align-items:center;justify-content:center;min-height:36px}
+  .inspector.mobile-open{display:flex;position:fixed;z-index:25;top:56px;bottom:28px;right:0;width:min(340px,calc(100vw - 48px));overflow-y:auto;box-shadow:-8px 0 24px #0008}
+  .inspector.mobile-open .panel-heading{position:sticky;top:0;z-index:1;background:#111720}
+  .mobile-inspector-close{margin-left:auto}
+}
