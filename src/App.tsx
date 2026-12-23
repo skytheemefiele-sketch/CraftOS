@@ -1220,6 +1220,14 @@ export default function App() {
     setAnimationDocument(doc=>doc?{...doc,poseKeyframes:doc.poseKeyframes.map(key=>key.frame===currentFrame?{...key,frame}:key).sort((a,b)=>a.frame-b.frame)}:doc);
     seekFrame(frame);
   };
+  const changeDuration=(requested:number)=>{
+    const duration=Math.max(1,Math.min(9999,Math.floor(requested)||1));
+    setAnimationDocument(doc=>doc?{...doc,durationFrames:duration,activeFrame:Math.min(doc.activeFrame,duration-1),loop:{...doc.loop,start:Math.min(doc.loop.start,duration-1),end:Math.min(doc.loop.end,duration-1)},poseKeyframes:doc.poseKeyframes.filter(key=>key.frame<duration),layers:doc.layers.map(layer=>({...layer,exposures:layer.exposures.filter(e=>e.frame<duration).map(e=>({...e,hold:Math.min(e.hold,duration-e.frame)}))}))}:doc);
+    setKeyframes(keys=>keys.filter(key=>key.frame<duration));
+    setCameraKeys(keys=>{const kept=keys.filter(key=>key.frame<duration);return kept.length?kept:[{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}];});
+    setAudioMarkers(markers=>markers.filter(marker=>marker.frame<duration));
+    if(currentFrame>=duration)seekFrame(duration-1);
+  };
   const rippleTimeline=(insert:boolean)=>{
     const doc=animationDocument;if(!doc)return;
     const duration=Math.max(1,doc.durationFrames+(insert?1:-1));
@@ -1450,7 +1458,7 @@ export default function App() {
                 <svg viewBox="0 0 256 40" preserveAspectRatio="none" width="100%" height="100%" aria-hidden="true">{waveform.map((peak,i)=><line key={i} x1={i} x2={i} y1={20-peak*18} y2={20+peak*18} stroke="#00c9df" strokeWidth="0.8"/>)}</svg>
                 {audioMarkers.map(marker=><span key={marker.frame} title={marker.label} style={{position:'absolute',left:(marker.frame/Math.max(1,(animationDocument?.durationFrames??72)-1)*100)+'%',top:0,color:'#ffb800'}}>▼</span>)}
               </div><div className="selection-actions">{audioMarkers.map(marker=><button key={marker.frame} className="small-action" onClick={()=>seekFrame(marker.frame)}>{marker.label}</button>)}<small>{audioDuration.toFixed(2)}s</small></div></div>}
-            <div className="timeline-foot"><label>Duration <input type="number" min="1" max="9999" value={animationDocument?.durationFrames??72} onChange={event=>{const duration=Math.max(1,Math.floor(Number(event.target.value)||1));setAnimationDocument(current=>current?{...current,durationFrames:duration,loop:{...current.loop,end:Math.min(current.loop.end,duration-1)}}:current);if(currentFrame>=duration)seekFrame(duration-1);}}/> frames</label><label>FPS <input type="number" min="1" max="120" value={animationDocument?.fps??24} onChange={event=>setAnimationDocument(current=>current?{...current,fps:Math.max(1,Math.min(120,Math.floor(Number(event.target.value)||24)))}:current)}/></label></div>
+            <div className="timeline-foot"><label>Duration <input type="number" min="1" max="9999" value={animationDocument?.durationFrames??72} onChange={event=>changeDuration(Number(event.target.value))}/> frames</label><label>FPS <input type="number" min="1" max="120" value={animationDocument?.fps??24} onChange={event=>setAnimationDocument(current=>current?{...current,fps:Math.max(1,Math.min(120,Math.floor(Number(event.target.value)||24)))}:current)}/></label></div>
           </div>
         </section>
 
