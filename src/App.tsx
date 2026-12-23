@@ -126,6 +126,8 @@ export default function App() {
   const [currentFrame, setCurrentFrame] = useState(0);
   const [playing, setPlaying] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [transparentPng,setTransparentPng]=useState(false);
+  const [pngExport,setPngExport]=useState(false);
   const [localProjects, setLocalProjects] = useState<Pick<SceneChunk,'id'|'name'|'updatedAt'>[]>([]);
   const [localPanel, setLocalPanel] = useState(false);
   const [cloudProjects, setCloudProjects] = useState<CloudProject[]>([]);
@@ -196,23 +198,22 @@ export default function App() {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    canvas.width = Math.max(1, Math.round(rect.width * dpr));
-    canvas.height = Math.max(1, Math.round(rect.height * dpr));
+    canvas.width = exporting?documentWidth:Math.max(1, Math.round(rect.width * dpr));
+    canvas.height = exporting?documentHeight:Math.max(1, Math.round(rect.height * dpr));
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    ctx.scale(dpr, dpr);
-    const w = rect.width;
-    const h = rect.height;
+    if(!exporting)ctx.scale(dpr, dpr);
+    const w = exporting?documentWidth:rect.width;
+    const h = exporting?documentHeight:rect.height;
     ctx.clearRect(0, 0, w, h);
-    ctx.fillStyle = '#10141d';
-    ctx.fillRect(0, 0, w, h);
+    if(!(exporting&&pngExport&&transparentPng)){ctx.fillStyle = '#10141d';ctx.fillRect(0, 0, w, h);}
     if(cameraPreview||exporting){
       const camera=cameraAt(currentFrame);
       ctx.translate(w/2,h/2);ctx.rotate(camera.rotation*Math.PI/180);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x*w,-camera.y*h);
     }
     // Pan and zoom are viewport-only transforms; document coordinates remain stable.
-    const viewScale=zoom/100;
-    ctx.translate(viewportPan.x+w/2*(1-viewScale),viewportPan.y+h/2*(1-viewScale));
+    const viewScale=exporting?1:zoom/100;
+    ctx.translate((exporting?0:viewportPan.x)+w/2*(1-viewScale),(exporting?0:viewportPan.y)+h/2*(1-viewScale));
     ctx.scale(viewScale,viewScale);
     ctx.translate(-w/2,-h/2);
 
@@ -551,11 +552,11 @@ export default function App() {
     }
     // A blank document has no visible starter rig, but its artwork must still render.
     if (!showCharacter) {
-      const drawBlankStroke = (points: Array<Vec2 & {pressure?:number}>, color: string, width: number, fillColor?: string) => {
+      const drawBlankStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string) => {
         if (points.length < 2) return;
         if(fillColor){ctx.beginPath();points.forEach((point,index)=>{if(index===0)ctx.moveTo(point.x*w,point.y*h);else ctx.lineTo(point.x*w,point.y*h);});ctx.closePath();ctx.fillStyle=fillColor;ctx.fill();}
         ctx.strokeStyle=color;ctx.lineCap='round';ctx.lineJoin='round';
-        for(let index=1;index<points.length;index++){const previous=points[index-1],current=points[index];ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);ctx.lineTo(current.x*w,current.y*h);const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();}
+        for(let index=1;index<points.length;index++){const previous=points[index-1],current=points[index];ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);if(previous.handleOut||current.handleIn){const a=previous.handleOut??previous,b=current.handleIn??current;ctx.bezierCurveTo(a.x*w,a.y*h,b.x*w,b.y*h,current.x*w,current.y*h);}else ctx.lineTo(current.x*w,current.y*h);const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();}
       };
       strokes.forEach(stroke => {
         const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id));
@@ -575,7 +576,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, pngExport, transparentPng]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -1057,14 +1058,14 @@ export default function App() {
 
   useEffect(()=>{if(!gpuJobId)return;let active=true;const poll=()=>{void getGpuRenderJob(gpuJobId).then(job=>{if(active)setGpuJob(job);}).catch(error=>{if(active)setCloudError(error instanceof Error?error.message:'Could not refresh render job');});};poll();const timer=window.setInterval(()=>{if(!gpuJob||!['succeeded','failed','cancelled'].includes(gpuJob.status))poll();},5000);return()=>{active=false;window.clearInterval(timer);};},[gpuJobId,gpuJob?.status]);
 
-  const exportFrame = () => { const canvas=canvasRef.current; if(!canvas)return; canvas.toBlob(blob=>{setExporting(false);if(!blob){setCloudError('Could not export this frame.');return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;const base=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase();link.download=base+'-frame-'+String(currentFrame).padStart(3,'0')+'.png';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/png'); };
+  const exportFrame = () => { const canvas=canvasRef.current; if(!canvas)return; canvas.toBlob(blob=>{setExporting(false);setPngExport(false);if(!blob){setCloudError('Could not export this frame.');return;}const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;const base=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase();link.download=base+'-frame-'+String(currentFrame).padStart(3,'0')+'.png';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1500);},'image/png'); };
 
   const exportSequence=async()=>{
     const canvas=canvasRef.current;if(!canvas)return;
     const total=animationDocument?.durationFrames??72;
     if(total>240){setCloudError('PNG ZIP export is limited to 240 frames per batch.');return;}
     const originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
-    setPlaying(false);setExporting(true);setCloudError('');
+    setPlaying(false);setPngExport(true);setExporting(true);setCloudError('');
     try{
       const {frameArchive}=await import('./frameArchive');
       const files:Array<{name:string;blob:Blob}>=[];
@@ -1080,7 +1081,7 @@ export default function App() {
       link.href=url;link.download=(sceneName||'craft-motion').replace(/[^a-z0-9-_]+/gi,'-')+'-frames.zip';link.click();
       window.setTimeout(()=>URL.revokeObjectURL(url),2000);
     }catch(error){setCloudError(error instanceof Error?error.message:'Sequence export failed');}
-    finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);}
+    finally{setCurrentFrame(originalFrame);setStrokes(originalStrokes);setRig(originalRig);setLayers(originalLayers);setExporting(false);setPngExport(false);}
   };
 
   const exportMp4 = async () => {
@@ -1333,7 +1334,7 @@ export default function App() {
               <label className="draw-setting">Size <input type="range" min="1" max="24" value={drawWidth} onChange={event=>{setDrawWidth(Number(event.target.value));setBrushPreset('custom');}}/></label>
               <label className="draw-setting">Smooth <input type="range" min="0" max="100" step="5" value={drawSmoothing} onChange={event=>{setDrawSmoothing(Number(event.target.value));setBrushPreset('custom');}}/></label>
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
-              <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button>
+              <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
               <button className="small-action" onClick={exportJson}>Scene JSON</button>
             </div>
