@@ -166,3 +166,56 @@ test('active legacy scene adapts to a valid artwork-first document', () => {
   assert.equal(document.poseKeyframes[0].poses[0].angle, 0.25);
   assert.deepEqual(animationModel.validateAnimationDocument(document), []);
 });
+
+const drawingSource = await readFile(new URL('../src/drawing.ts', import.meta.url), 'utf8');
+const drawingCompiled = ts.transpileModule(drawingSource, {
+  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 }
+});
+const drawingUrl = 'data:text/javascript;base64,' + Buffer.from(drawingCompiled.outputText).toString('base64');
+const drawingModel = await import(drawingUrl);
+
+test('drawing toolkit generates closed rectangle and ellipse paths', () => {
+  for (const tool of ['rectangle', 'ellipse']) {
+    const points = drawingModel.shapePoints(tool, { x: 0.1, y: 0.2 }, { x: 0.8, y: 0.9 });
+    assert.ok(points.length >= 5);
+    assert.deepEqual(points[0], points[points.length - 1]);
+  }
+});
+
+test('drawing fill hit-testing distinguishes inside and outside points', () => {
+  const polygon = drawingModel.shapePoints('rectangle', { x: 0.1, y: 0.2 }, { x: 0.8, y: 0.9 });
+  assert.equal(drawingModel.isPointInPolygon({ x: 0.5, y: 0.5 }, polygon), true);
+  assert.equal(drawingModel.isPointInPolygon({ x: 0.95, y: 0.95 }, polygon), false);
+});
+
+test('stroke smoothing preserves endpoints and pressure metadata', () => {
+  const points = [{ x: 0, y: 0, pressure: 0.2 }, { x: 0.5, y: 0.4, pressure: 0.7 }, { x: 1, y: 1, pressure: 1 }];
+  const smoothed = drawingModel.smoothStroke(points, 50);
+  assert.deepEqual(smoothed[0], points[0]);
+  assert.deepEqual(smoothed[2], points[2]);
+  assert.ok(Number.isFinite(smoothed[1].pressure));
+});
+
+test('artwork-first document round-trips through the legacy studio without losing supported project metadata', () => {
+  const original = sceneModel.createSceneChunk(sceneModel.starterRig(), [
+    { points: [{ x: 0.1, y: 0.2, pressure: 0.3 }, { x: 0.3, y: 0.4, pressure: 0.8 }], color: '#ffffff', width: 4, layerId: 'layer-art' }
+  ], [], undefined, false, undefined, undefined, false, 1, 0.32, 'roundtrip', 'Round trip', [
+    { id: 'layer-art', name: 'Artwork', visible: true, opacity: 0.9, blendMode: 'normal', locked: false }
+  ], 'none', undefined, false, false, 1280, 720);
+  const doc = animationModel.sceneToAnimationDocument(original, 0);
+  const restored = animationModel.animationDocumentToScene(doc);
+  assert.equal(restored.id, original.id);
+  assert.equal(restored.name, original.name);
+  assert.equal(restored.width, 1280);
+  assert.equal(restored.height, 720);
+  assert.equal(restored.drawings.length, 1);
+  assert.equal(restored.drawings[0].points[0].pressure, 0.3);
+  assert.equal(restored.layers?.[0].id, 'layer-art');
+});
+
+test('legacy migration refuses to flatten multi-cel artwork-first documents', () => {
+  const doc = animationModel.createAnimationDocument();
+  const cel = { ...doc.layers[0].cels[0], id: 'cel-2' };
+  doc.layers[0].cels.push(cel);
+  assert.throws(() => animationModel.animationDocumentToScene(doc), /multi-cel animation/);
+});
