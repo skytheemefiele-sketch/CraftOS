@@ -34,6 +34,8 @@ export type DrawingCel = {
   meshes: ArtworkMesh[];
 };
 export type AnimationLayer = {
+  imageDataUrl?: string;
+  imageTransform?: {x:number;y:number;scale:number;rotation:number};
   id: string;
   name: string;
   visible: boolean;
@@ -582,7 +584,7 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
   assertValidAnimationDocument(document);
   const safeFrame=Math.max(0,Math.min(document.durationFrames-1,Math.floor(frame)));
   const layers:SceneLayer[]=document.layers.filter(layer=>layer.type!=='group').map(layer=>({
-    id:layer.id,name:layer.name,visible:layer.visible,locked:layer.locked,opacity:layer.opacity,blendMode:layer.blendMode
+    id:layer.id,name:layer.name,visible:layer.visible,locked:layer.locked,opacity:layer.opacity,blendMode:layer.blendMode,imageDataUrl:layer.imageDataUrl,imageTransform:layer.imageTransform
   }));
   const drawings=document.layers.flatMap(layer=>{
     const exposure=exposureAtFrame(layer,safeFrame);
@@ -624,7 +626,7 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
       points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,
       tool:'brush' as const,fillColor:stroke.fillColor
     }));
-    return {...next,parentId:previous.parentId,type:previous.type,cels:next.cels.map(cel=>cel.id===celId?{...cel,strokes}:cel)};
+    return {...next,imageDataUrl:baseLayer.imageDataUrl,imageTransform:baseLayer.imageTransform,parentId:previous.parentId,type:baseLayer.imageDataUrl?'raster':previous.type,cels:next.cels.map(cel=>cel.id===celId?{...cel,strokes}:cel)};
   });
   const preservedGroups=source.layers.filter(layer=>layer.type==='group'&&!base.layers.some(item=>item.id===layer.id));
   const bones=base.bones.length?base.bones:source.bones;
