@@ -7,7 +7,9 @@ CraftOS is a mobile-first creative ecosystem delivered as a PWA. Craft Motion is
 - Express API with health/config, email/password registration and login, database-backed revocable sessions, account profile, cloud project create/list/read/update/archive, wallet balances and ledger history, published lesson content and per-account lesson progress, role-gated admin configuration, configurable credit packs, Paystack/Flutterwave checkout initialization, signed provider webhook verification and idempotent credit settlement.
 - Neon PostgreSQL schema for users, sessions, projects, assets, credit ledger and double-entry journal, payment transactions, earning claims, lessons and progress, configurable credit packs, admin configuration and audit events.
 - Render Free Frankfurt Node web service serving the PWA and API.
-- Account sign-in/registration UI in the hub, plus expiring one-time password reset tokens and session revocation on password change. Sessions are stored in the browser and hashed in the database.
+- Account sign-in/registration UI with password reset, 24-hour email verification, resend controls, and Google OAuth code flow. Unverified accounts are gated from cloud writes, uploads, payments and remote rendering. Sessions are stored in the browser and hashed in the database.
+- Durable GPU render jobs with provider-neutral submission/polling worker, daily spend-cap handoff, job timeout, creator progress/output UI and admin monitoring. Provider credentials remain deferred.
+- Admin earn-claim review queue with verification/rejection, review notes, risk scores and fraud flags; no automatic payout or simulated credit grant.
 
 ## Runtime configuration
 Required on Render:
@@ -17,7 +19,7 @@ Required on Render:
 
 Optional:
 - `ADMIN_EMAIL`: exact email address that should receive the admin role on registration. Set before creating that account; never expose this value publicly.
-- Provider integration variables are intentionally not configured until credentials are available: `PAYSTACK_SECRET_KEY`, `FLUTTERWAVE_SECRET_KEY`, `APP_BASE_URL`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_REGION`, `B2_ENDPOINT`, `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `MONETAG_PUBLISHER_ID`, `GPU_ENDPOINT_URL`. Password reset email delivery requires both SendGrid variables. The reset-token storage and API are built; delivery remains inactive until configured.
+- Provider integration variables are intentionally not configured until credentials are available: `PAYSTACK_SECRET_KEY`, `FLUTTERWAVE_SECRET_KEY`, `APP_BASE_URL`, `B2_KEY_ID`, `B2_APPLICATION_KEY`, `B2_BUCKET`, `B2_REGION`, `B2_ENDPOINT`, `SENDGRID_API_KEY`, `SENDGRID_FROM_EMAIL`, `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET`, `MONETAG_PUBLISHER_ID`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GPU_ENDPOINT_URL`, `GPU_ENDPOINT_TOKEN`. SendGrid delivery for password resets and verification emails requires both SendGrid variables. Google sign-in and all provider-backed operations remain inactive until their credentials are configured.
 
 ## Database migrations
 Apply migrations in order:
@@ -29,8 +31,11 @@ Apply migrations in order:
 6. `db/migrations/006_daily_credit_policy.sql`
 7. `db/migrations/007_lesson_progress.sql`
 8. `db/migrations/008_password_reset_tokens.sql`
+9. `db/migrations/009_email_verification.sql`
+10. `db/migrations/010_earn_claim_review.sql`
+11. `db/migrations/011_gpu_render_jobs.sql`
 
-The dedicated CraftOS Neon database has all eight migrations applied, six published curriculum lessons seeded with full lesson content, per-account lesson progress enabled, and expiring password-reset token storage.
+The dedicated CraftOS Neon database has migrations 001–011 applied, six published curriculum lessons seeded with full lesson content, per-account lesson progress enabled, expiring password-reset tokens, email-verification tokens, earn-claim review metadata, and durable GPU render jobs.
 
 ## Local development
 ```bash
@@ -46,7 +51,7 @@ npm start
 ## Studio notes
 - Character arms and legs now use two-bone linear-blend skinning with automatically generated vertex influences and blended joint weights. The current mesh is a generated limb-strip rig; authoring arbitrary per-vertex weights and deforming the torso/head as one continuous full-body mesh remain future refinements. The separate 3×3 mesh warp still deforms vector drawing layers only. Per-joint pivot offsets are editable and saved with the rig.
 - Paper-scan vectorization now groups thresholded pixels into connected components and creates simplified editable outline paths. It is a lightweight contour approximation: overlapping shapes, holes, and intricate concavities may need manual cleanup; it is not a production-grade topology-preserving Bezier tracer.
-- MP4 export targets the current 72-frame (3-second) scene range; actual device codec/performance acceptance is still pending.
+- MP4 export targets the current 72-frame (3-second) scene range. Browsers with the File System Access API stream chunked output directly to the selected file; other browsers use an in-memory download fallback. Actual device codec/performance acceptance is still pending.
 
 ## Safety and feature flags
 - `earn_claims_enabled=false` and `ai_jobs_enabled=false` by default.
