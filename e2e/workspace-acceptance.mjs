@@ -403,4 +403,39 @@ try {
   assert.ok(Math.abs((rotated.right-rotated.left)-(before.bottom-before.top))<15,'camera rotation must rotate exported artwork');
   console.log('P4-01/P0-14: centred artwork and camera zoom, pan and rotation in actual PNG output');
 
+  // Vector workflow: select, transform, fill, sample, cut and lasso real artwork.
+  await page.goto(base+'/motion/vector-acceptance?preset=blank');
+  const vectorStage=page.locator('canvas.rig-canvas');await vectorStage.waitFor();
+  await page.getByRole('button',{name:'Rectangle tool',exact:true}).click();
+  await vectorStage.scrollIntoViewIfNeeded();await page.waitForTimeout(300);
+  const vb=await vectorStage.boundingBox();assert.ok(vb);
+  const v=(x,y)=>[vb.x+vb.width*x,vb.y+vb.height*y];
+  const drag=async(x1,y1,x2,y2)=>{await page.mouse.move(...v(x1,y1));await page.mouse.down();await page.mouse.move(...v(x2,y2),{steps:10});await page.mouse.up();};
+  await drag(.35,.35,.65,.65);
+  await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
+  await drag(.25,.25,.75,.75);
+  await page.getByText('1 SELECTED',{exact:true}).waitFor();
+  await page.getByLabel('Selection left',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Skew',exact:true}).click();
+  await page.getByRole('button',{name:'↶ 15°',exact:true}).click();
+  await page.getByRole('button',{name:'Fill closed shape tool',exact:true}).click();
+  await page.mouse.click(...v(.5,.5));
+  await page.getByRole('button',{name:'Eyedropper tool',exact:true}).click();
+  await page.mouse.click(...v(.35,.35));
+  await page.getByRole('button',{name:'Cut vector stroke',exact:true}).click();
+  // Cut a separate straight line so the hit location is deterministic.
+  await page.getByRole('button',{name:'Line tool',exact:true}).click();
+  await drag(.25,.8,.75,.8);
+  await page.getByRole('button',{name:'Cut vector stroke',exact:true}).click();
+  await page.mouse.click(...v(.5,.8));
+  await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
+  await drag(.15,.73,.85,.87);
+  await page.getByText('2 SELECTED',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Lasso selection tool',exact:true}).click();
+  await page.mouse.move(...v(.15,.72));await page.mouse.down();
+  for(const [x,y] of [[.85,.72],[.85,.9],[.15,.9],[.15,.72]])await page.mouse.move(...v(x,y),{steps:8});
+  await page.mouse.up();
+  await page.getByText('2 SELECTED',{exact:true}).waitFor();
+  console.log('P0-22/P1-06/P1-07/P1-10: vector selection, transform, fill/sample, cut and lasso controls');
+
 } finally { await browser.close(); }
