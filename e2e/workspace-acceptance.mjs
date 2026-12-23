@@ -538,4 +538,27 @@ try {
   await page.getByRole('button',{name:'Clear handles',exact:true}).click();
   await page.getByRole('button',{name:'Delete node',exact:true}).click();
   console.log('P0-23/P1-09: node insertion, numeric edit, smoothing, clear and deletion');
+  // Endpoint welding through the selection UI, including undo and redo.
+  await page.goto(base+'/motion/weld-acceptance?preset=blank');
+  const weldStage=page.locator('canvas.rig-canvas');await weldStage.waitFor();
+  await page.getByRole('button',{name:'Line tool',exact:true}).click();
+  await weldStage.scrollIntoViewIfNeeded();await page.waitForTimeout(300);
+  const wb=await weldStage.boundingBox();assert.ok(wb);
+  const wp=(x,y)=>[wb.x+wb.width*x,wb.y+wb.height*y];
+  const wd=async(x1,y1,x2,y2)=>{await page.mouse.move(...wp(x1,y1));await page.mouse.down();await page.mouse.move(...wp(x2,y2),{steps:12});await page.mouse.up();};
+  const backupWeld=async()=>{await page.getByRole('tab',{name:'Document',exact:true}).click();const d=page.waitForEvent('download');await page.getByRole('button',{name:'Backup project',exact:true}).click();return JSON.parse(await readFile(await (await d).path(),'utf8')).scene.drawings;};
+  await wd(.2,.5,.49,.5);await wd(.51,.5,.8,.5);
+  await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
+  await wd(.12,.35,.88,.65);
+  await page.getByText('2 SELECTED',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Join endpoints',exact:true}).click();
+  await page.getByText('1 SELECTED',{exact:true}).waitFor();
+  const welded=await backupWeld();assert.equal(welded.length,1);
+  assert.ok(welded[0].points.length>=3);
+  await page.getByRole('button',{name:'Undo stroke',exact:true}).click();
+  const undone=await backupWeld();assert.equal(undone.length,2);
+  await page.getByRole('button',{name:'Redo stroke',exact:true}).click();
+  const redone=await backupWeld();assert.equal(redone.length,1);
+  console.log('P0-23/P1-09: endpoint weld, undo and redo via UI and project backup');
+
 } finally { await browser.close(); }
