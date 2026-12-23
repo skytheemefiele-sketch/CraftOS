@@ -613,7 +613,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, pngExport, transparentPng, selectedStrokeIndices]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, backgroundColor, pngExport, transparentPng, selectedStrokeIndices]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -744,7 +744,7 @@ export default function App() {
       }
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, backgroundColor, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current;if(!canvas)return null;return screenToDocument(event.clientX,event.clientY,canvas.getBoundingClientRect(),zoom,viewportPan); };
 
