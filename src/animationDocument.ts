@@ -25,7 +25,7 @@ export type Bone2 = {
   constraint?: { min:number; max:number };
 };
 export type VertexInfluence = { boneId: string; weight: number };
-export type MeshVertex = { position: Vec2; influences: VertexInfluence[] };
+export type MeshVertex = { position: Vec2; influences: VertexInfluence[]; pinned?: boolean; corrective?: { boneId:string; offset:Vec2; angle:number } };
 export type ArtworkMesh = { id: string; layerId: string; vertices: MeshVertex[]; triangles: [number, number, number][] };
 export type CelExposure = { id: string; frame: number; sourceCelId: string; hold: number };
 export type DrawingCel = {
@@ -690,7 +690,7 @@ export function deformPointWithArtworkMesh(point:Vec2,mesh:ArtworkMesh,bones:Bon
     if(u< -1e-8||v< -1e-8||w< -1e-8)continue;
     const result={...point};
     for(const [vertex,weight] of [[a,u],[b,v],[c,w]] as const){
-      const posed=deformVertex(vertex.position,vertex.influences,bones,poses);
+      const posed=deformMeshVertex(vertex,bones,poses);
       result.x+=(posed.x-vertex.position.x)*weight;
       result.y+=(posed.y-vertex.position.y)*weight;
     }
@@ -707,6 +707,32 @@ export function deformPointWithArtworkMesh(point:Vec2,mesh:ArtworkMesh,bones:Bon
   }
   return total?{x:point.x+dx/total,y:point.y+dy/total}:{...point};
 }
+/** Pins hold a vertex at its bind position. Correctives are driven by the
+ * selected bone's change in world angle, reaching full offset at the target angle. */
+export function deformMeshVertex(vertex:MeshVertex,bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):Vec2 {
+  if(vertex.pinned)return {...vertex.position};
+  const result=deformVertex(vertex.position,vertex.influences,bones,poses);
+  const correction=vertex.corrective;
+  if(!correction||!Number.isFinite(correction.angle)||Math.abs(correction.angle)<1e-6)return result;
+  const bone=bones.find(b=>b.id===correction.boneId),pose=poses.get(correction.boneId);
+  if(!bone||!pose)return result;
+  const delta=Math.atan2(pose.end.y-pose.start.y,pose.end.x-pose.start.x)-Math.atan2(bone.bindEnd.y-bone.bindStart.y,bone.bindEnd.x-bone.bindStart.x);
+  const wrapped=Math.atan2(Math.sin(delta),Math.cos(delta));
+  const amount=Math.max(0,Math.min(1,wrapped/correction.angle));
+  return {x:result.x+correction.offset.x*amount,y:result.y+correction.offset.y*amount};
+}
+
+export function editMeshVertex(layer:AnimationLayer,frame:number,meshId:string,index:number,patch:Partial<Pick<MeshVertex,'pinned'|'corrective'>>):AnimationLayer {
+  if(layer.locked)throw new Error('Cannot edit a locked layer');
+  const exposure=exposureAtFrame(layer,frame);
+  if(!exposure)throw new Error('No exposed cel');
+  const cel=layer.cels.find(c=>c.id===exposure.sourceCelId);
+  const mesh=cel?.meshes.find(m=>m.id===meshId);
+  if(!mesh||!mesh.vertices[index])throw new Error('Mesh vertex does not exist');
+  if(patch.corrective&&(!Number.isFinite(patch.corrective.angle)||Math.abs(patch.corrective.angle)<1e-6||!Number.isFinite(patch.corrective.offset.x)||!Number.isFinite(patch.corrective.offset.y)))throw new Error('Invalid corrective');
+  return {...layer,cels:layer.cels.map(c=>c!==cel?c:{...c,meshes:c.meshes.map(m=>m!==mesh?m:{...m,vertices:m.vertices.map((v,i)=>i===index?{...v,...patch}:v)})})};
+}
+
 function deformVertex(position:Vec2,influences:VertexInfluence[],bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):Vec2 {
   let x=0,y=0,total=0;
   for(const influence of influences){
