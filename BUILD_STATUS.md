@@ -21,6 +21,7 @@ Updated: 2026-12-23
 - Credit journal deferred balance trigger hardened for insert/update/delete.
 - CI workflow for TypeScript typecheck and Vite production build.
 
+- Craft Motion now has an initial custom Bone authoring mode: users can place start/end joints on the stage, create a parent link when starting near another custom bone endpoint, see custom bones overlaid on the canvas, select them in the hierarchy list, and delete them. Custom endpoints are stored on the existing rig bone records and therefore travel with local/cloud scene serialization. This remains an early authoring slice: custom bones are not yet selectable/manipulable on-stage, rename/reparent/constraints are not implemented in the UI, and custom bones are not yet driving artwork deformation or pose animation.
 - New artwork-first animation model primitives added in `src/animationDocument.ts`: arbitrary bone records and hierarchy operations, cycle-safe reparenting, bind-position data, influence normalization/nearest-bone initialization, per-layer cels and exposure holds. This is an internal foundation only: it is not yet connected to the studio UI, existing project persistence, or an end-to-end drawing-to-rigging workflow; do not count custom rigging as delivered.
 
 ## In progress / partial
