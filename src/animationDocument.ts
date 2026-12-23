@@ -305,6 +305,7 @@ export function validateAnimationDocument(value: unknown): string[] {
     if (bone.parentId !== null && !boneIds.has(bone.parentId)) errors.push(`bones[${index}].parentId: missing bone ${bone.parentId}`);
     if (!finite(bone.bindStart?.x) || !finite(bone.bindStart?.y) || !finite(bone.bindEnd?.x) || !finite(bone.bindEnd?.y)) errors.push(`bones[${index}]: bind endpoints must be finite`);
     if (!finite(bone.angle) || !finitePositive(bone.length)) errors.push(`bones[${index}]: angle and positive length must be finite`);
+    if (bone.constraint !== undefined && (!isRecord(bone.constraint) || !finite(bone.constraint.min) || !finite(bone.constraint.max) || bone.constraint.min > bone.constraint.max)) errors.push(`bones[${index}].constraint: expected ordered finite limits`);
     if (!finite(bone.pivot?.x) || !finite(bone.pivot?.y)) errors.push(`bones[${index}].pivot: expected finite x/y coordinates`);
     if (bone.parentId && boneIds.has(bone.parentId)) {
       const visited = new Set<string>([bone.id]);
