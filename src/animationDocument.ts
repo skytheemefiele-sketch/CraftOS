@@ -49,7 +49,7 @@ export type AnimationLayer = {
   exposures: CelExposure[];
 };
 export type BonePose = { boneId: string; angle: number; position?: Vec2 };
-export type PoseKeyframe = { id: string; frame: number; poses: BonePose[]; easing: MotionEasing };
+export type PoseKeyframe = { id: string; frame: number; poses: BonePose[]; easing: MotionEasing; channelEasing?: Record<string, MotionEasing> };
 export type AnimationDocument = {
   schemaVersion: 2;
   id: string;
@@ -450,7 +450,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
     id: `pose-${scene.id}-${key.frame}`,
     frame: Math.max(0, Math.min(durationFrames - 1, key.frame)),
     poses: bones.map(bone => ({ boneId: bone.id, angle: key.boneAngles?.[bone.id] ?? bone.angle })),
-    easing: key.easing
+    easing: key.easing, channelEasing: key.channelEasing ? {...key.channelEasing} : undefined
   }));
   return {
     schemaVersion: 2,
@@ -602,7 +602,7 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
   const frameKey=[...document.poseKeyframes].filter(key=>key.frame<=safeFrame).sort((a,b)=>b.frame-a.frame)[0];
   const rig={...template.rig,bones:[...template.rig.bones.filter(bone=>!customBones.some(item=>item.id===bone.id)),...customBones]};
   if(frameKey)rig.bones=rig.bones.map(bone=>({...bone,angle:frameKey.poses.find(pose=>pose.boneId===bone.id)?.angle??bone.angle}));
-  return {...template,id:document.id,name:document.name,width:document.width,height:document.height,fps:document.fps,durationFrames:document.durationFrames,rig,drawings,layers,keyframes:document.poseKeyframes.map(key=>({frame:key.frame,target:{...template.rig.target},root:{...template.rig.root},boneAngles:Object.fromEntries(key.poses.map(pose=>[pose.boneId,pose.angle])),easing:key.easing}))};
+  return {...template,id:document.id,name:document.name,width:document.width,height:document.height,fps:document.fps,durationFrames:document.durationFrames,rig,drawings,layers,keyframes:document.poseKeyframes.map(key=>({frame:key.frame,target:{...template.rig.target},root:{...template.rig.root},boneAngles:Object.fromEntries(key.poses.map(pose=>[pose.boneId,pose.angle])),easing:key.easing,channelEasing:key.channelEasing ? {...key.channelEasing} : undefined}))};
 }
 
 /** Merge the legacy studio's current-frame edits into v2 while preserving every other cel/exposure. */
