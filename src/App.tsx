@@ -609,7 +609,7 @@ export default function App() {
     }
     // A blank document has no visible starter rig, but its artwork must still render.
     if (!showCharacter) {
-      const drawBlankStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, strokeOpacity=1) => {
+      const drawBlankStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, strokeOpacity=1,tip:'round'|'square'='round',texture=0) => {
         if (points.length < 2) return;
         ctx.save();ctx.globalAlpha*=clamp(strokeOpacity,0,1);
         if(fillColor){ctx.beginPath();ctx.moveTo(points[0].x*w,points[0].y*h);for(let i=1;i<points.length;i++){const previous=points[i-1],current=points[i];if(previous.handleOut||current.handleIn){const a=previous.handleOut??previous,b=current.handleIn??current;ctx.bezierCurveTo(a.x*w,a.y*h,b.x*w,b.y*h,current.x*w,current.y*h);}else ctx.lineTo(current.x*w,current.y*h);}ctx.closePath();ctx.fillStyle=fillColor;ctx.fill();}
