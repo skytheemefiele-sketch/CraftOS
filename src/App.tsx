@@ -417,6 +417,9 @@ export default function App() {
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='draw'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
+    // Select is deliberately non-destructive: it may drag a custom bone handle,
+    // but empty-space clicks must never fall through to moving the preset IK rig.
+    if (activeTool === 'select') return;
     const canvas = canvasRef.current;
     if (!canvas || !dragRef.current) return;
     const rect = canvas.getBoundingClientRect();
