@@ -544,6 +544,7 @@ test('portable backup rejects unsupported and mismatched documents', () => {
 test('saving a blank frame does not create exposures on empty layers',()=>{
   const scene=sceneModel.createSceneChunk(sceneModel.starterRig(),[],[],undefined,false,undefined,undefined,false,1,.32,'blank-frame','Blank frame');
   const doc=animationModel.sceneToAnimationDocument(scene,0);
+  doc.layers[0].exposures[0].hold=1;
   const original=doc.layers.map(layer=>layer.exposures.length);
   const saved=animationModel.mergeSceneIntoAnimationDocument(scene,doc,10);
   assert.deepEqual(saved.layers.map(layer=>layer.exposures.length),original);
@@ -553,6 +554,7 @@ test('saving a blank frame does not create exposures on empty layers',()=>{
 test('drawing on a blank frame creates only the required cel',()=>{
   const scene=sceneModel.createSceneChunk(sceneModel.starterRig(),[],[],undefined,false,undefined,undefined,false,1,.32,'blank-frame-draw','Blank frame');
   const doc=animationModel.sceneToAnimationDocument(scene,0);
+  doc.layers[0].exposures[0].hold=1;
   const layerId=doc.layers[0].id;
   scene.drawings=[{layerId,points:[{x:.1,y:.2},{x:.3,y:.4}],color:'#fff',width:2}];
   const saved=animationModel.mergeSceneIntoAnimationDocument(scene,doc,10);
