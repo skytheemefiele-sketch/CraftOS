@@ -428,9 +428,10 @@ try {
   await page.getByRole('button',{name:'Rectangle tool',exact:true}).click();
   await drag(.1,.1,.3,.3);
   await page.getByRole('button',{name:'Fill closed shape tool',exact:true}).click();
-  await page.mouse.click(...v(.2,.2));
+  const stageClick=async(x,y)=>{await vectorStage.scrollIntoViewIfNeeded();const b=await vectorStage.boundingBox();assert.ok(b);await page.mouse.click(b.x+b.width*x,b.y+b.height*y);};
+  await stageClick(.2,.2);
   await page.getByRole('button',{name:'Eyedropper tool',exact:true}).click();
-  await page.mouse.click(...v(.1,.1));
+  await stageClick(.1,.1);
   const ink=page.getByLabel('Ink',{exact:true});
   const sampled=await ink.inputValue();
   assert.match(sampled,/^#[0-9a-f]{6}$/i);
