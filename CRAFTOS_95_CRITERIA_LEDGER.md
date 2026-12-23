@@ -324,14 +324,14 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P1-18 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Bone Select, Translate, Rotate, Scale and Manipulate/pose tools with distinct documented behaviour.
 - Status: **PARTIAL**
-- Implementation evidence: Rig Select, Pose and Bone tools exist. Distinct translate, rotate and scale tool workflows not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Select/translate/rotate/scale UI and pose drag implemented; transform helper tests pass. Browser acceptance checks mode selection, not full interactive transforms.
+- Regression/acceptance evidence: [CI 51440160939](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51440160939) passed unit tests, typecheck, build and browser acceptance; criterion remains partial.
 
 ### P1-19 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Drag bone base to reposition the joint and drag tip to change length/direction.
 - Status: **PARTIAL**
-- Implementation evidence: Custom bone drag state and endpoint hit-testing exist; full joint reposition and tip behavior acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Joint dragging and descendant propagation implemented; multi-generation unit tests pass. Full browser drag acceptance pending.
+- Regression/acceptance evidence: [CI 51440160939](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51440160939) passed unit tests, typecheck, build and browser acceptance; criterion remains partial.
 
 ### P1-20 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Selecting a bone by clicking anywhere on its shaft; Shift-click multi-select; click blank space to deselect.
@@ -342,14 +342,14 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P1-21 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Branch and chain manipulation with correct parent-child propagation.
 - Status: **PARTIAL**
-- Implementation evidence: Parent-child rig model and chain solving exist; interactive branch/chain propagation acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Branch translation and affine transforms implemented with descendant propagation; unit tests pass. Full interactive chain acceptance pending.
+- Regression/acceptance evidence: [CI 51440160939](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51440160939) passed unit tests, typecheck, build and browser acceptance; criterion remains partial.
 
 ### P1-22 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Independent root chains, fingers, facial/helper bones and arbitrary-length hierarchies.
 - Status: **PARTIAL**
-- Implementation evidence: Custom bones and parent selection support arbitrary hierarchy model; independent roots and full facial/finger workflow acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Independent root creation and ROOT classification exercised in browser; arbitrary facial/finger hierarchy workflow acceptance still pending.
+- Regression/acceptance evidence: [CI 51440160939](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51440160939) passed unit tests, typecheck, build and browser acceptance; criterion remains partial.
 
 ### P1-23 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Rename, recolour, hide, lock, duplicate, mirror, reparent and delete.
