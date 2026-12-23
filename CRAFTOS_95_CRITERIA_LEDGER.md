@@ -139,13 +139,13 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P0-20 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Draw/Brush is active: brush preset, size, opacity, colour, smoothing/stabilisation, pressure response, spacing, tip/shape, texture, taper and preview.
 - Status: **PARTIAL**
-- Implementation evidence: Brush controls expose preset, size, colour and smoothing; pressure sampling exists. Full opacity, pressure curve, spacing, tip, texture, taper and preview UI not established.
+- Implementation evidence: Brush controls expose preset, size, colour, smoothing, opacity, pressure curve, taper and preview; independent brush/pencil/sketch settings persist locally. Spacing, tip/shape and texture remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-21 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Eraser is active: eraser preset, size, hardness/shape, opacity and pressure.
 - Status: **PARTIAL**
-- Implementation evidence: Stroke eraser tool exists; full eraser preset, hardness, opacity and pressure settings not established.
+- Implementation evidence: Stroke eraser now has independent persisted size and fine/normal/wide presets, and protects other, hidden and locked layers. Hardness/shape, opacity and pressure remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P0-22 — P0 — Fix the product's basic workspace model before adding more features
@@ -187,7 +187,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P0-28 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Preserve per-tool settings when switching tools and persist brush presets per user/project.
 - Status: **PARTIAL**
-- Implementation evidence: Brush preset and settings state exist; per-tool and per-user/project preset persistence not established.
+- Implementation evidence: Brush, pencil and sketch settings persist independently in local storage, and eraser size persists separately. Project-specific preset storage remains outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 
 ### P1-01 — P1 — Bring drawing up to a credible animation-studio baseline
@@ -654,3 +654,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Commits 22253a7 and 09f9ac5 add contextual inspector tabs, frame controls and source regression assertions.
 - CI [#605](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51327353814) passed on 09f9ac57877544230e22ae3c71e12b4fb16652b4. Browser acceptance remains pending.
 - Current totals: 95 open; 23 implemented/unverified, 68 partial, 4 not implemented, 0 verified.
+
+## Drawing controls batch
+- Brush opacity, pressure curve, taper, preview and independent locally persisted brush/pencil/sketch settings: code head 1487169cea593da3015d74c4988b8523da33df61, CI #607 passed.
+- Eraser size/presets and active-layer protection: 1a2e0d05b0ef4bf27301b0a63d105a1d4feb7f00; regression assertions fff002a184cdc5f1c7a2e5b982d5034beb898bd4. CI not yet confirmed for this head.
+- P0-20, P0-21, P0-28 and P1-04 remain PARTIAL. No acceptance closures claimed. Recount: 95 open, 23 implemented/unverified, 68 partial, 4 not implemented, 0 verified.
