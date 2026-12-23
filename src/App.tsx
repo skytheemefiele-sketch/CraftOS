@@ -604,7 +604,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, pngExport, transparentPng]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, pngExport, transparentPng, selectedStrokeIndices]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -770,7 +770,7 @@ export default function App() {
     if(pinchRef.current){pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});const pair=[...pointersRef.current.values()].slice(0,2);if(pair.length===2){const distance=Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y));const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};const nextZoom=clamp(pinchRef.current.zoom*distance/pinchRef.current.distance,25,400);const rect=canvasRef.current?.getBoundingClientRect();if(rect){const anchored=zoomAtPoint(rect,pinchRef.current.center.x,pinchRef.current.center.y,pinchRef.current.zoom,nextZoom,pinchRef.current.pan);setViewportPan({x:anchored.x+center.x-pinchRef.current.center.x,y:anchored.y+center.y-pinchRef.current.center.y});}setZoom(nextZoom);}return;}
     if((activeTool==='hand' || spacePanRef.current) && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
     if(customBoneDragRef.current){const point=canvasPoint(event);const drag=customBoneDragRef.current;if(point)setRig(current=>({...current,bones:current.bones.map(bone=>{if(bone.id!==drag.id||!bone.start||!bone.end)return bone;const next={x:clamp(point.x-drag.offset.x,0.01,0.99),y:clamp(point.y-drag.offset.y,0.01,0.99)};if(drag.part==='start'){const dx=next.x-bone.start.x,dy=next.y-bone.start.y;return {...bone,start:next,end:{x:clamp(bone.end.x+dx,0.01,0.99),y:clamp(bone.end.y+dy,0.01,0.99)}};}const length=Math.hypot(next.x-bone.start.x,next.y-bone.start.y);return {...bone,end:next,length:Math.max(0.02,Math.min(0.8,length))};})}));return;}
-    if(activeTool==='node'&&nodeDragRef.current){const point=canvasPoint(event),drag=nodeDragRef.current;if(point)setStrokes(items=>items.map((stroke,index)=>index!==drag.strokeIndex?stroke:{...stroke,points:stroke.points.map((item,pointIndex)=>{if(pointIndex!==drag.pointIndex)return item;if(drag.handle==='in')return {...item,handleIn:point};if(drag.handle==='out')return {...item,handleOut:point};return {...item,...point};})}));return;}
+    if(activeTool==='node'&&nodeDragRef.current){const point=canvasPoint(event),drag=nodeDragRef.current;if(point)setStrokes(items=>items.map((stroke,index)=>index!==drag.strokeIndex?stroke:{...stroke,points:stroke.points.map((item,pointIndex)=>{if(pointIndex!==drag.pointIndex)return item;if(drag.handle==='in')return {...item,handleIn:point};if(drag.handle==='out')return {...item,handleOut:point};const dx=point.x-item.x,dy=point.y-item.y;return {...item,...point,...(item.handleIn?{handleIn:{x:item.handleIn.x+dx,y:item.handleIn.y+dy}}:{}),...(item.handleOut?{handleOut:{x:item.handleOut.x+dx,y:item.handleOut.y+dy}}:{})};})}));return;}
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='lasso'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     if(strokeDragRef.current){const point=canvasPoint(event);const drag=strokeDragRef.current;if(point){const delta={x:point.x-drag.start.x,y:point.y-drag.start.y};setStrokes(drag.original.map((stroke,index)=>drag.indices.includes(index)?{...stroke,points:translateStroke(stroke.points,delta)}:stroke));}return;}
@@ -899,7 +899,7 @@ export default function App() {
     if(activeTool==='hand' || spacePanRef.current){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
     const point=canvasPoint(event);
     if(activeTool==='node'){
-      if(!point)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
+      if(!point||layers.find(layer=>layer.id===activeLayerId)?.locked)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const candidates=strokes.flatMap((stroke,strokeIndex)=>(stroke.layerId??layers[0]?.id)!==activeLayerId?[]:stroke.points.map((item,pointIndex)=>({strokeIndex,pointIndex,distance:Math.hypot((item.x-point.x)*w,(item.y-point.y)*h)})));
       const handles=strokes.flatMap((stroke,strokeIndex)=>(stroke.layerId??layers[0]?.id)!==activeLayerId?[]:stroke.points.flatMap((item,pointIndex)=>[
         ...(item.handleIn?[{strokeIndex,pointIndex,handle:'in' as const,distance:Math.hypot((item.handleIn.x-point.x)*w,(item.handleIn.y-point.y)*h)}]:[]),
@@ -915,13 +915,13 @@ export default function App() {
       }return;
     }
     if(activeTool==='cut'){
-      if(!point)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight,tolerance=12/Math.max(1,Math.min(w,h)*(zoom/100));
+      if(!point||layers.find(layer=>layer.id===activeLayerId)?.locked)return;const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight,tolerance=12/Math.max(1,Math.min(w,h)*(zoom/100));
       const index=[...strokes.keys()].reverse().find(candidate=>(strokes[candidate].layerId??layers[0]?.id)===activeLayerId&&!!splitStrokeAtPoint(strokes[candidate].points,point,tolerance));
       if(index===undefined)return;const stroke=strokes[index],parts=splitStrokeAtPoint(stroke.points,point,tolerance);if(!parts)return;
       setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items.slice(0,index),{...stroke,points:parts[0]},{...stroke,points:parts[1]},...items.slice(index+1)]);setSelectedStrokeIndices([]);setSelectedNode(null);return;
     }
     if(activeTool==='bone'){if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
-    if(activeTool==='lasso'){if(point){setSelectedStrokeIndices([]);setActiveStroke([point]);}return;}
+    if(activeTool==='lasso'){if(point&&!layers.find(layer=>layer.id===activeLayerId)?.locked){setSelectedStrokeIndices([]);setActiveStroke([point]);}return;}
     if(activeTool==='weight'){if(point)paintWeightAt(point);return;}
     if(activeTool==='mesh'){
       if(!point)return;
@@ -947,13 +947,14 @@ export default function App() {
       }
     }
     if(point){
+      if(layers.find(layer=>layer.id===activeLayerId)?.locked)return;
       const canvas=event.currentTarget,w=canvas.clientWidth,h=canvas.clientHeight;
       const tolerance=10/Math.max(1,Math.min(w,h)*(zoom/100));
       const hitIndex=[...strokes.keys()].reverse().find(index=>strokes[index].layerId===activeLayerId&&hitTestStroke(point,strokes[index].points,tolerance));
       if(hitIndex!==undefined){
         const nextSelection=event.shiftKey?(selectedStrokeIndices.includes(hitIndex)?selectedStrokeIndices.filter(index=>index!==hitIndex):[...selectedStrokeIndices,hitIndex]):selectedStrokeIndices.includes(hitIndex)?selectedStrokeIndices:[hitIndex];
         setSelectedStrokeIndices(nextSelection);
-        if(nextSelection.includes(hitIndex))strokeDragRef.current={start:point,indices:nextSelection,original:strokes.map(stroke=>({...stroke,points:stroke.points.map(p=>({...p}))}))};
+        if(nextSelection.includes(hitIndex)){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);strokeDragRef.current={start:point,indices:nextSelection,original:strokes.map(stroke=>({...stroke,points:stroke.points.map(p=>({...p}))}))};}
         return;
       }
       if(!event.shiftKey)setSelectedStrokeIndices([]);
