@@ -22,3 +22,29 @@ export function instantiateLibraryRig(bones:Bone[],id:()=>string):Bone[] {
   const ids=new Map(bones.map(b=>[b.id,id()]));
   return bones.map(b=>({...b,id:ids.get(b.id)!,parentId:b.parentId?ids.get(b.parentId)??null:null,start:b.start?{...b.start}:undefined,end:b.end?{...b.end}:undefined,constraint:b.constraint?{...b.constraint}:undefined}));
 }
+
+/** Mirror an entire selected branch, preserving its internal parent links.
+ * The new branch is independent of the source's external parent.
+ */
+export function mirrorRigBranch(bones:Bone[],rootId:string,id:()=>string):Bone[] {
+  const root=bones.find(b=>b.id===rootId&&b.start&&b.end);
+  if(!root)return [];
+  const branch:Bone[]=[root],seen=new Set([root.id]);
+  for(let i=0;i<branch.length;i++){
+    for(const bone of bones){
+      if(bone.parentId===branch[i].id&&bone.start&&bone.end&&!seen.has(bone.id)){
+        seen.add(bone.id);branch.push(bone);
+      }
+    }
+  }
+  const ids=new Map(branch.map(b=>[b.id,id()]));
+  const reflect=(p:{x:number;y:number})=>({...p,x:1-p.x});
+  return branch.map(b=>({
+    ...b,id:ids.get(b.id)!,name:b.name+' mirrored',
+    parentId:b.id===rootId?null:(b.parentId?ids.get(b.parentId)??null:null),
+    start:b.start?reflect(b.start):undefined,end:b.end?reflect(b.end):undefined,
+    angle:-b.angle,
+    pivot:b.pivot?{...b.pivot,x:-b.pivot.x}:undefined,
+    constraint:b.constraint?{min:-b.constraint.max,max:-b.constraint.min}:undefined
+  }));
+}
