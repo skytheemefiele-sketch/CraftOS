@@ -436,12 +436,12 @@ export default function App() {
     try{
       const picker=(window as unknown as {showSaveFilePicker?: (options:unknown)=>Promise<{createWritable:()=>Promise<WritableStream<unknown>>}>}).showSaveFilePicker;
       const fileName=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase()+'.mp4';
-      const fileHandlePromise=picker?picker({suggestedName:fileName,types:[{description:'MP4 video',accept:{'video/mp4':['.mp4']}}]}):null;
-      const {Output,Mp4OutputFormat,BufferTarget,StreamTarget,CanvasSource,AudioBufferSource,Quality,getFirstEncodableVideoCodec,getFirstEncodableAudioCodec}=await import('mediabunny');
+      const fileHandlePromise=picker?picker({suggestedName:fileName,types:[{description:'MP4 video',accept:{'video/mp4':['.mp4']}}]}):Promise.resolve(null);
+      const [media,fileHandle]=await Promise.all([import('mediabunny'),fileHandlePromise]);
+      const {Output,Mp4OutputFormat,BufferTarget,StreamTarget,CanvasSource,AudioBufferSource,Quality,getFirstEncodableVideoCodec,getFirstEncodableAudioCodec}=media;
       const format=new Mp4OutputFormat({fastStart:'in-memory'});
       const codec=await getFirstEncodableVideoCodec(format.getSupportedVideoCodecs(),{width:canvas.width,height:canvas.height});
       if(!codec)throw new Error('This browser does not expose a compatible MP4 video encoder.');
-      const fileHandle=fileHandlePromise?await fileHandlePromise:null;
       const target=fileHandle?new StreamTarget(await fileHandle.createWritable() as never,{chunked:true,chunkSize:4*1024*1024}):new BufferTarget();
       const output=new Output({format,target});
       const videoSource=new CanvasSource(canvas,{codec,quality:new Quality('high'),transform:{frameRate:24}});
