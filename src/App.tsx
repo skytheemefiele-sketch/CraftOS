@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
-import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, exposureAtFrame, mergeSceneIntoAnimationDocument, paintArtworkMeshVertex, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type Bone2 } from './animationDocument';
+import { animationDocumentFrameToScene, createBlankCel, createBoundArtworkMesh, createBone, deformPointWithArtworkMesh, duplicateCel, exposureAtFrame, mergeSceneIntoAnimationDocument, paintArtworkMeshVertex, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { hitTestStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
@@ -242,8 +242,13 @@ export default function App() {
       const end={x:start.x+Math.cos(worldAngle)*length,y:start.y+Math.sin(worldAngle)*length};
       const pose={start,end,angle:worldAngle};customPose.set(boneId,pose);customVisiting.delete(boneId);return pose;
     };
-    // Freehand vector strokes are stored in normalized scene coordinates.
-    const paintStroke = (points: Array<Vec2 & {pressure?:number}>, color: string, width: number, fillColor?: string) => {
+    const meshForLayerFrame=(layerId:string|undefined,frame:number):ArtworkMesh|undefined=>{
+      const layer=animationDocument?.layers.find(item=>item.id===layerId);
+      const exposure=layer?exposureAtFrame(layer,frame):null;
+      const cel=layer&&exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):null;
+      return cel?.meshes[cel.meshes.length-1];
+    };
+    const paintStroke = (points: Array<Vec2 & {pressure?:number}>, color: string, width: number, fillColor?: string, weightedMesh?:ArtworkMesh) => {
       if (points.length < 2) return;
       const transformed=points.map(point=>{
         let source:Vec2=point;
@@ -265,6 +270,11 @@ export default function App() {
           }).filter((item):item is {x:number;y:number;dist2:number;weight:number}=>!!item).sort((a,b)=>a.dist2-b.dist2).slice(0,4);
           const total=influences.reduce((sum,item)=>sum+item.weight,0);
           if(total>0)source={x:influences.reduce((sum,item)=>sum+item.x*item.weight,0)/total/w,y:influences.reduce((sum,item)=>sum+item.y*item.weight,0)/total/h};
+        }
+        if(weightedMesh&&animationDocument?.bones.length){
+          const poses=new Map<string,{start:Vec2;end:Vec2}>();
+          for(const bone of animationDocument.bones){const pose=resolveCustomPose(bone.id);if(pose)poses.set(bone.id,{start:pose.start,end:pose.end});}
+          if(poses.size)source=deformPointWithArtworkMesh(source,weightedMesh,animationDocument.bones,poses);
         }
         const warped=warpPoint(source);
         return {...warped,pressure:point.pressure??0.5};
@@ -295,7 +305,7 @@ export default function App() {
             if(seen.has(identity))continue;
             seen.add(identity);
             ctx.save();ctx.globalAlpha=clamp(onionOpacity,0,1)*0.55;
-            for(const stroke of cel.strokes)paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor);
+            for(const stroke of cel.strokes)paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layer.id,ghostFrame));
             ctx.restore();
           }
         }
@@ -345,7 +355,7 @@ export default function App() {
         }
       }
     }
-    strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
+    strokes.forEach(stroke => { const layer=layers.find(item=>item.id===(stroke.layerId ?? layers[0]?.id)); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(stroke.layerId??layers[0]?.id,currentFrame)); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } });
     if(selectedNode){
       const stroke=strokes[selectedNode.strokeIndex];
       if(stroke){ctx.save();stroke.points.forEach((point,index)=>{ctx.beginPath();ctx.arc(point.x*w,point.y*h,index===selectedNode.pointIndex?6:3.5,0,Math.PI*2);ctx.fillStyle=index===selectedNode.pointIndex?'#ffb800':'#e8f5ff';ctx.fill();ctx.strokeStyle='#121923';ctx.lineWidth=1;ctx.stroke();});ctx.restore();}
@@ -355,7 +365,7 @@ export default function App() {
       const points=selected.flatMap(stroke=>stroke.points);
       if(points.length){const minX=Math.min(...points.map(point=>point.x))*w,minY=Math.min(...points.map(point=>point.y))*h,maxX=Math.max(...points.map(point=>point.x))*w,maxY=Math.max(...points.map(point=>point.y))*h;ctx.save();ctx.strokeStyle='#ffb800';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(minX-5,minY-5,Math.max(10,maxX-minX+10),Math.max(10,maxY-minY+10));ctx.setLineDash([]);ctx.restore();}
     }
-    if(activeStroke) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } }
+    if(activeStroke) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth,undefined,meshForLayerFrame(activeLayerId,currentFrame)); ctx.globalAlpha=1; ctx.globalCompositeOperation='source-over'; } }
     if(activeTool==='mesh'||activeTool==='weight'){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
     // Simple full-body character blockout around the editable IK arm.
