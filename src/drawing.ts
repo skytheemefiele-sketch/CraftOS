@@ -159,3 +159,107 @@ export function splitStrokeAtPoint<T extends DrawingPoint>(points:T[],point:Vec2
   const left=[...points.slice(0,best.index),split],right=[split,...points.slice(best.index)];
   return left.length>=2&&right.length>=2?[left,right]:null;
 }
+
+
+/** Clamp untrusted pointer pressure to the supported 0..1 range. */
+export function normalizePressure(pressure:number|undefined,fallback=0.5):number {
+  const value=Number.isFinite(pressure)?pressure!:fallback;
+  return Math.max(0,Math.min(1,Number.isFinite(value)?value:0.5));
+}
+
+/** Axis-aligned bounds for a stroke; null is returned for empty input. */
+export function strokeBounds(points:Vec2[]):{left:number;top:number;right:number;bottom:number;width:number;height:number}|null {
+  if(!points.length)return null;
+  const xs=points.map(point=>point.x),ys=points.map(point=>point.y);
+  const left=Math.min(...xs),right=Math.max(...xs),top=Math.min(...ys),bottom=Math.max(...ys);
+  return {left,top,right,bottom,width:right-left,height:bottom-top};
+}
+
+/** Length-weighted centre of a polyline, with a point-average fallback. */
+export function strokeCentroid(points:Vec2[]):Vec2|null {
+  if(!points.length)return null;
+  let length=0,x=0,y=0;
+  for(let i=1;i<points.length;i++){
+    const segment=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);
+    if(segment){length+=segment;x+=(points[i].x+points[i-1].x)*0.5*segment;y+=(points[i].y+points[i-1].y)*0.5*segment;}
+  }
+  return length?{x:x/length,y:y/length}:{x:points.reduce((sum,p)=>sum+p.x,0)/points.length,y:points.reduce((sum,p)=>sum+p.y,0)/points.length};
+}
+
+/** Reverse point order without mutating the source stroke. */
+export function reverseStroke<T extends DrawingPoint>(points:T[]):T[] { return [...points].reverse().map(point=>({...point})); }
+
+/** Reflect stroke points and Bézier handles around a document-space axis. */
+export function mirrorStroke<T extends DrawingPoint>(points:T[],axis:'x'|'y',coordinate:number):T[] {
+  const reflect=(point:Vec2):Vec2=>axis==='x'?{x:2*coordinate-point.x,y:point.y}:{x:point.x,y:2*coordinate-point.y};
+  return points.map(point=>({...point,...reflect(point),...(point.handleIn?{handleIn:reflect(point.handleIn)}:{}),...(point.handleOut?{handleOut:reflect(point.handleOut)}:{})}));
+}
+
+/** Close a path by appending its first point when the endpoints are not already joined. */
+export function closeStroke<T extends DrawingPoint>(points:T[],epsilon=1e-6):T[] {
+  if(points.length<2)return points.map(point=>({...point}));
+  const first=points[0],last=points[points.length-1];
+  return Math.hypot(first.x-last.x,first.y-last.y)<=epsilon?points.map(point=>({...point})):[...points.map(point=>({...point})),{...first}];
+}
+
+/** Sample a polyline at regular arc-length intervals while retaining endpoint metadata. */
+export function resampleStroke<T extends DrawingPoint>(points:T[],spacing:number):T[] {
+  if(points.length<2)return points.map(point=>({...point}));
+  if(!Number.isFinite(spacing)||spacing<=0)throw new Error('Spacing must be a positive finite number');
+  const result:T[]=[{...points[0]}];
+  let carry=0;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],length=Math.hypot(b.x-a.x,b.y-a.y);
+    if(length===0)continue;
+    let travelled=spacing-carry;
+    while(travelled<=length){
+      const t=travelled/length;
+      result.push({...a,x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,pressure:normalizePressure(a.pressure)+(normalizePressure(b.pressure)-normalizePressure(a.pressure))*t} as T);
+      travelled+=spacing;
+    }
+    carry=(carry+length)%spacing;
+  }
+  const last=points[points.length-1];
+  if(Math.hypot(result[result.length-1].x-last.x,result[result.length-1].y-last.y)>1e-9)result.push({...last});
+  return result;
+}
+
+/** Ramer-Douglas-Peucker simplification with a non-negative tolerance. */
+export function simplifyStroke<T extends DrawingPoint>(points:T[],tolerance:number):T[] {
+  if(!Number.isFinite(tolerance)||tolerance<0)throw new Error('Tolerance must be non-negative and finite');
+  if(points.length<=2||tolerance===0)return points.map(point=>({...point}));
+  const keep=new Set<number>([0,points.length-1]);
+  const simplify=(first:number,last:number)=>{
+    let max=tolerance,index=-1;
+    for(let i=first+1;i<last;i++){const distance=distanceToSegment(points[i],points[first],points[last]);if(distance>max){max=distance;index=i;}}
+    if(index>=0){keep.add(index);simplify(first,index);simplify(index,last);}
+  };
+  simplify(0,points.length-1);
+  return points.filter((_,index)=>keep.has(index)).map(point=>({...point}));
+}
+
+/** Split a stroke into retained runs after erasing points within a circular brush. */
+export function eraseStrokeAtPoint<T extends DrawingPoint>(points:T[],center:Vec2,radius:number):T[][] {
+  if(!Number.isFinite(radius)||radius<0)throw new Error('Eraser radius must be non-negative and finite');
+  const runs:T[][]=[];let current:T[]=[];
+  for(const point of points){
+    if(Math.hypot(point.x-center.x,point.y-center.y)<=radius){if(current.length>=2)runs.push(current);current=[];}
+    else current.push({...point});
+  }
+  if(current.length>=2)runs.push(current);
+  return runs;
+}
+
+/** Interpolate a point and pressure at an arc-length offset along a stroke. */
+export function sampleStrokeAtDistance(points:DrawingPoint[],distance:number):DrawingPoint|null {
+  if(!points.length)return null;
+  if(!Number.isFinite(distance))return null;
+  if(points.length===1)return {...points[0]};
+  let remaining=Math.max(0,distance);
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],length=Math.hypot(b.x-a.x,b.y-a.y);
+    if(remaining<=length||i===points.length-1){const t=length?Math.max(0,Math.min(1,remaining/length)):0;return {...a,x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,pressure:normalizePressure(a.pressure)+(normalizePressure(b.pressure)-normalizePressure(a.pressure))*t};}
+    remaining-=length;
+  }
+  return {...points[points.length-1]};
+}
