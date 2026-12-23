@@ -1,7 +1,18 @@
 import type { Vec2 } from './rig';
 
-export type DrawingPoint = Vec2 & { pressure?: number };
+export type DrawingPoint = Vec2 & { pressure?: number; handleIn?: Vec2; handleOut?: Vec2 };
 export type ShapeTool = 'line' | 'rectangle' | 'ellipse';
+
+/** Create symmetric absolute Bézier controls at an interior vector node. */
+export function setSmoothNodeHandles<T extends DrawingPoint>(points:T[],index:number):T[] {
+  if(index<=0||index>=points.length-1)return points;
+  const previous=points[index-1],current=points[index],next=points[index+1];
+  const dx=(next.x-previous.x)/6,dy=(next.y-previous.y)/6;
+  return points.map((point,pointIndex)=>pointIndex===index?{...point,handleIn:{x:current.x-dx,y:current.y-dy},handleOut:{x:current.x+dx,y:current.y+dy}}:point);
+}
+export function clearNodeHandles<T extends DrawingPoint>(points:T[],index:number):T[] {
+  return points.map((point,pointIndex)=>pointIndex===index?(({handleIn:_in,handleOut:_out,...rest})=>rest)(point) as T:point);
+}
 
 export function shapePoints(tool: ShapeTool, start: Vec2, end: Vec2): DrawingPoint[] {
   if (tool === 'line') return [start, end];
