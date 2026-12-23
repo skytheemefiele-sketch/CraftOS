@@ -1276,7 +1276,7 @@ export default function App() {
     if(currentFrame>=duration)seekFrame(duration-1);
   };
   const rippleTimeline=(insert:boolean)=>{
-    const doc=animationDocument;if(!doc)return;
+    const doc=snapshotCurrentDocument();
     const duration=Math.max(1,doc.durationFrames+(insert?1:-1));
     const frame=currentFrame;
     const nextLayers=doc.layers.map(layer=>{
@@ -1309,23 +1309,25 @@ export default function App() {
   };
   const createTimelineCel=()=>{
     if(!animationDocument)return;
-    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);if(!layer||layer.type==='group')return;
+    const source=snapshotCurrentDocument();
+    const layer=source.layers.find(item=>item.id===activeLayerId);if(!layer||layer.type==='group')return;
     if(layer.locked){setCloudError('Unlock this layer before creating a cel.');return;}
     try{
       const nextLayer=createBlankCel(layer,currentFrame,1);
-      const next={...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:currentFrame};
+      const next={...source,layers:source.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:currentFrame};
       setAnimationDocument(next);setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
     }catch(error){setCloudError(error instanceof Error?error.message:'Could not create cel');}
   };
   const duplicateTimelineCel=()=>{
     if(!animationDocument)return;
-    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
+    const source=snapshotCurrentDocument();
+    const layer=source.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
     if(!layer||!exposure)return;
     if(layer.locked){setCloudError('Unlock this layer before duplicating a cel.');return;}
     const destinationFrame=currentFrame+1;
     try{
     const nextLayer=duplicateCel(layer,exposure.sourceCelId,destinationFrame);
-    const next={...animationDocument,durationFrames:Math.max(animationDocument.durationFrames,destinationFrame+1),loop:{...animationDocument.loop,end:Math.max(animationDocument.loop.end,destinationFrame)},layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:destinationFrame};
+    const next={...source,durationFrames:Math.max(source.durationFrames,destinationFrame+1),loop:{...source.loop,end:Math.max(source.loop.end,destinationFrame)},layers:source.layers.map(item=>item.id===layer.id?nextLayer:item),activeFrame:destinationFrame};
     const nextExposure=exposureAtFrame(nextLayer,currentFrame+1),nextCel=nextExposure?nextLayer.cels.find(item=>item.id===nextExposure.sourceCelId):null;
     setAnimationDocument(next);setCurrentFrame(currentFrame+1);setSelectedStrokeIndices([]);
     setStrokes(items=>[...items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id),...(nextCel?.strokes??[]).map(stroke=>({points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,layerId:layer.id,fillColor:stroke.fillColor}))]);
@@ -1333,22 +1335,26 @@ export default function App() {
   };
   const setCelHold=(hold:number)=>{
     if(!animationDocument)return;
-    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
+    const source=snapshotCurrentDocument();
+    const layer=source.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
     if(!layer||!exposure||layer.locked)return;
-    const nextFrame=layer.exposures.filter(item=>item.frame>exposure.frame).reduce((next,item)=>Math.min(next,item.frame),animationDocument.durationFrames);
+    const nextFrame=layer.exposures.filter(item=>item.frame>exposure.frame).reduce((next,item)=>Math.min(next,item.frame),source.durationFrames);
     const maximum=Math.max(1,nextFrame-exposure.frame);
     const nextLayer={...layer,exposures:layer.exposures.map(item=>item.id===exposure.id?{...item,hold:Math.min(maximum,Math.max(1,Math.floor(hold)))}:item)};
-    setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item)});
+    setAnimationDocument({...source,layers:source.layers.map(item=>item.id===layer.id?nextLayer:item)});
   };
   const shiftTimelineExposure=(delta:number)=>{
     if(!animationDocument)return;
-    const layer=animationDocument.layers.find(item=>item.id===activeLayerId);
+    const source=snapshotCurrentDocument();
+    const layer=source.layers.find(item=>item.id===activeLayerId);
     const exposure=layer?exposureAtFrame(layer,currentFrame):null;
     if(!layer||!exposure)return;
     try{
-      const moved=moveExposure(layer,exposure.id,exposure.frame+delta,animationDocument.durationFrames);
-      setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?moved:item)});
-      setCurrentFrame(exposure.frame+delta);setPlaying(false);
+      const moved=moveExposure(layer,exposure.id,exposure.frame+delta,source.durationFrames);
+      const frame=exposure.frame+delta;
+      const next={...source,layers:source.layers.map(item=>item.id===layer.id?moved:item)};
+      const scene=animationDocumentFrameToScene(next,makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),frame);
+      setAnimationDocument(next);setCurrentFrame(frame);setStrokes(scene.drawings);setPlaying(false);
     }catch(error){setCloudError(error instanceof Error?error.message:'Could not move exposure');}
   };
   const removeTimelineExposure=()=>{
