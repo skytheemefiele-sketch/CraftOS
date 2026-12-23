@@ -648,3 +648,50 @@ export function paintArtworkMeshVertex(layer:AnimationLayer,frame:number,meshId:
     return {...mesh,vertices:mesh.vertices.map((vertex,index)=>index===vertexIndex?paintVertexInfluence(vertex,boneId,amount,bones,mode):vertex)};
   })})};
 }
+
+
+export type BoneAngularConstraint={min:number;max:number};
+/** Clamp a local bone angle to an optional angular constraint in radians. */
+export function clampBoneAngle(angle:number,constraint?:BoneAngularConstraint):number {
+  if(!Number.isFinite(angle))throw new Error('Bone angle must be finite');
+  if(!constraint)return angle;
+  if(!Number.isFinite(constraint.min)||!Number.isFinite(constraint.max)||constraint.min>constraint.max)throw new Error('Invalid bone angular constraint');
+  return Math.max(constraint.min,Math.min(constraint.max,angle));
+}
+
+/** FABRIK inverse-kinematics solver for a chain of two or more joints. */
+export function solveFabrikChain(points:Vec2[],target:Vec2,iterations=16,tolerance=0.001,constraints: Array<BoneAngularConstraint|undefined>=[]):Vec2[] {
+  if(points.length<2)return points.map(point=>({...point}));
+  if(!Number.isFinite(target.x)||!Number.isFinite(target.y)||!Number.isInteger(iterations)||iterations<1)throw new Error('Invalid IK target or iteration count');
+  const result=points.map(point=>({...point})),root={...points[0]};
+  const lengths=points.slice(1).map((point,index)=>Math.max(0.000001,Math.hypot(point.x-points[index].x,point.y-points[index].y)));
+  const total=lengths.reduce((sum,length)=>sum+length,0);
+  const distance=Math.hypot(target.x-root.x,target.y-root.y);
+  if(distance>=total){
+    const angle=Math.atan2(target.y-root.y,target.x-root.x);
+    for(let index=1;index<result.length;index++)result[index]={x:result[index-1].x+Math.cos(angle)*lengths[index-1],y:result[index-1].y+Math.sin(angle)*lengths[index-1]};
+    return result;
+  }
+  for(let pass=0;pass<iterations;pass++){
+    result[result.length-1]={...target};
+    for(let index=result.length-2;index>=0;index--){
+      const dx=result[index].x-result[index+1].x,dy=result[index].y-result[index+1].y,length=Math.hypot(dx,dy)||1;
+      result[index]={x:result[index+1].x+dx/length*lengths[index],y:result[index+1].y+dy/length*lengths[index]};
+    }
+    result[0]=root;
+    for(let index=1;index<result.length;index++){
+      const dx=result[index].x-result[index-1].x,dy=result[index].y-result[index-1].y,length=Math.hypot(dx,dy)||1;
+      result[index]={x:result[index-1].x+dx/length*lengths[index-1],y:result[index-1].y+dy/length*lengths[index-1]};
+      const constraint=constraints[index-1];
+      if(constraint&&index<result.length-1){
+        const base=Math.atan2(result[index].y-result[index-1].y,result[index].x-result[index-1].x);
+        const desired=Math.atan2(result[index+1].y-result[index].y,result[index+1].x-result[index].x);
+        const relative=Math.atan2(Math.sin(desired-base),Math.cos(desired-base));
+        const clamped=clampBoneAngle(relative,constraint);
+        result[index+1]={x:result[index].x+Math.cos(base+clamped)*lengths[index],y:result[index].y+Math.sin(base+clamped)*lengths[index]};
+      }
+    }
+    if(Math.hypot(result[result.length-1].x-target.x,result[result.length-1].y-target.y)<=tolerance)break;
+  }
+  return result;
+}
