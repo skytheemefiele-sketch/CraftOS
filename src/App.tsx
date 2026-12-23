@@ -110,14 +110,28 @@ export default function App() {
 
   const [strokeUndo,setStrokeUndo] = useState<SceneChunk['drawings'][]>([]);
   const [strokeRedo,setStrokeRedo] = useState<SceneChunk['drawings'][]>([]);
-  const [drawColor,setDrawColor] = useState('#ff5ca8');
-  const [drawWidth,setDrawWidth] = useState(3);
-  const [drawSmoothing,setDrawSmoothing] = useState(25);
-  const [brushOpacity,setBrushOpacity]=useState(1);
-  const [pressureGamma,setPressureGamma]=useState(1);
-  const [taperStart,setTaperStart]=useState(0);
-  const [taperEnd,setTaperEnd]=useState(0);
-  const [brushPreset,setBrushPreset] = useState<'ink'|'marker'|'fine'|'custom'>('ink');
+  type BrushKind = 'draw'|'pencil'|'sketch';
+  type BrushSettings = {color:string;width:number;smoothing:number;opacity:number;gamma:number;start:number;end:number;preset:'ink'|'marker'|'fine'|'custom'};
+  const defaultBrush:BrushSettings={color:'#ff5ca8',width:3,smoothing:25,opacity:1,gamma:1,start:0,end:0,preset:'ink'};
+  const [brushSettings,setBrushSettings]=useState<Record<BrushKind,BrushSettings>>(()=>{
+    const defaults={draw:{...defaultBrush},pencil:{...defaultBrush,width:2},sketch:{...defaultBrush,width:5,opacity:0.6}};
+    try {
+      const saved=JSON.parse(localStorage.getItem('craftos.brush-settings.v1')??'null');
+      if(saved&&typeof saved==='object')for(const key of ['draw','pencil','sketch'] as const){
+        const v=saved[key];if(!v||typeof v!=='object')continue;
+        const number=(n:unknown,fallback:number,min:number,max:number)=>typeof n==='number'&&Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback;
+        defaults[key]={color:typeof v.color==='string'&&/^#[0-9a-f]{6}$/i.test(v.color)?v.color:defaults[key].color,width:number(v.width,defaults[key].width,1,24),smoothing:number(v.smoothing,25,0,100),opacity:number(v.opacity,1,0.05,1),gamma:number(v.gamma,1,0.25,3),start:number(v.start,0,0,1),end:number(v.end,0,0,1),preset:['ink','marker','fine','custom'].includes(v.preset)?v.preset:'custom'};
+      }
+    } catch { /* unavailable or invalid local preferences */ }
+    return defaults;
+  });
+  const brushKind:BrushKind=activeTool==='pencil'||activeTool==='sketch'?activeTool:'draw';
+  const brush=brushSettings[brushKind];
+  const updateBrush=(patch:Partial<BrushSettings>)=>setBrushSettings(previous=>({...previous,[brushKind]:{...previous[brushKind],...patch}}));
+  useEffect(()=>{try{localStorage.setItem('craftos.brush-settings.v1',JSON.stringify(brushSettings));}catch{/* storage may be unavailable */}},[brushSettings]);
+  const drawColor=brush.color,drawWidth=brush.width,drawSmoothing=brush.smoothing,brushOpacity=brush.opacity,pressureGamma=brush.gamma,taperStart=brush.start,taperEnd=brush.end,brushPreset=brush.preset;
+  const setDrawColor=(color:string)=>updateBrush({color}),setDrawWidth=(width:number)=>updateBrush({width}),setDrawSmoothing=(smoothing:number)=>updateBrush({smoothing});
+  const setBrushOpacity=(opacity:number)=>updateBrush({opacity}),setPressureGamma=(gamma:number)=>updateBrush({gamma}),setTaperStart=(start:number)=>updateBrush({start}),setTaperEnd=(end:number)=>updateBrush({end}),setBrushPreset=(preset:BrushSettings['preset'])=>updateBrush({preset});
   const [activeStroke, setActiveStroke] = useState<Array<Vec2 & {pressure?:number}> | null>(null);
   const drawingStartRef = useRef<Vec2 | null>(null);
   const [boneDraftStart, setBoneDraftStart] = useState<Vec2 | null>(null);
@@ -1608,7 +1622,7 @@ export default function App() {
               <label className="draw-setting">Pressure curve · {pressureGamma.toFixed(2)} <input aria-label="Pressure curve" type="range" min="0.25" max="3" step="0.25" value={pressureGamma} onChange={event=>setPressureGamma(Number(event.target.value))}/></label>
               <label className="draw-setting">Start taper <input aria-label="Start taper" type="range" min="0" max="1" step="0.05" value={taperStart} onChange={event=>setTaperStart(Number(event.target.value))}/></label>
               <label className="draw-setting">End taper <input aria-label="End taper" type="range" min="0" max="1" step="0.05" value={taperEnd} onChange={event=>setTaperEnd(Number(event.target.value))}/></label>
-              <div className="draw-setting" aria-label="Brush preview"><svg viewBox="0 0 100 28" width="100" height="28" aria-hidden="true"><path d="M 5 20 Q 30 0 50 14 T 95 8" fill="none" stroke={drawColor} strokeWidth={drawWidth} strokeOpacity={brushOpacity} strokeLinecap="round"/></svg><button className="small-action" onClick={()=>{setBrushPreset('ink');setDrawColor('#ff5ca8');setDrawWidth(3);setDrawSmoothing(25);setBrushOpacity(1);setPressureGamma(1);setTaperStart(0);setTaperEnd(0);}}>Reset brush</button></div>
+              <div className="draw-setting" aria-label="Brush preview"><svg viewBox="0 0 100 28" width="100" height="28" aria-hidden="true"><path d="M 5 20 Q 30 0 50 14 T 95 8" fill="none" stroke={drawColor} strokeWidth={drawWidth} strokeOpacity={brushOpacity} strokeLinecap="round"/></svg><button className="small-action" onClick={()=>{updateBrush({...defaultBrush});}}>Reset brush</button></div>
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
               <button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><button className="small-action" onClick={exportSpriteSheet} disabled={exporting}>Sprite sheet PNG</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
