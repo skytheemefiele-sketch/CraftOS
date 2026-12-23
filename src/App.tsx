@@ -638,7 +638,7 @@ export default function App() {
     if (cloudHydrationIdRef.current === sceneId) { cloudHydrationIdRef.current = null; return; }
     let active = true;
     setHydrated(false);
-    Promise.all([loadScene(sceneId), loadAnimationDocument(sceneId).catch(() => null)]).then(([legacyScene, animationDocument]) => {
+    Promise.all([loadScene(sceneId), loadAnimationDocument(sceneId)]).then(([legacyScene, animationDocument]) => {
       if (!active) return;
       const template=legacyScene??makeScene(starterRig());
       const scene=animationDocument?animationDocumentFrameToScene(animationDocument,template,animationDocument.activeFrame):legacyScene;
@@ -688,7 +688,13 @@ export default function App() {
         const initialScene=makeScene(presetRig,[],[{frame:0,target:presetRig.target,root:presetRig.root,easing:'linear'}],undefined,false,undefined,undefined,false,1,0.32,sceneId,preset==='blank'?'Blank animation':presetRig.name,[{id:'layer-ink',name:'Ink',visible:true,opacity:1}], 'none',defaultMeshPoints(),false,preset!=='blank',1080,1920);
         setAnimationDocument(sceneToAnimationDocument(initialScene,0));
       }
-    }).catch(() => setSaved('error')).finally(() => { if (active) setHydrated(true); });
+      if (active) setHydrated(true);
+    }).catch(error => {
+      if (active) {
+        setSaved('error');
+        setCloudError(error instanceof Error ? 'Project could not be opened: '+error.message : 'Project could not be opened. Autosave is paused.');
+      }
+    });
     return () => { active = false; };
   }, [sceneId,localReload]);
 
