@@ -146,4 +146,32 @@ try {
     await page.getByRole('heading',{name,exact:true}).waitFor();
   }
   console.log('P0-05: optional starter templates remain available');
+
+  // Brush workflow: independent tool settings, persistence and project presets.
+  await page.goto(base+'/motion/brush-acceptance');
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  const spacing=page.getByLabel('Brush spacing',{exact:true});
+  await spacing.fill('0.65');
+  await page.getByLabel('Live stabilization lag',{exact:true}).fill('0.45');
+  await page.getByLabel('Brush sizing space',{exact:true}).selectOption('screen');
+  await page.getByLabel('Brush tip',{exact:true}).selectOption('square');
+  await page.getByRole('button',{name:'Save project brushes',exact:true}).click();
+  await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
+  await page.getByLabel('Brush spacing',{exact:true}).fill('0.15');
+  await page.getByRole('button',{name:'Pencil tool',exact:true}).click();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  assert.equal(await spacing.inputValue(),'0.65');
+  assert.equal(await page.getByLabel('Live stabilization lag',{exact:true}).inputValue(),'0.45');
+  assert.equal(await page.getByLabel('Brush sizing space',{exact:true}).inputValue(),'screen');
+  await page.getByRole('button',{name:'Reset brush',exact:true}).click();
+  await page.getByRole('button',{name:'Load project brushes',exact:true}).click();
+  assert.equal(await spacing.inputValue(),'0.65');
+  assert.equal(await page.getByLabel('Brush tip',{exact:true}).inputValue(),'square');
+  await page.reload();
+  await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
+  assert.equal(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.15');
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  assert.equal(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.65');
+  console.log('P0-28/P1-03/P1-11/P1-12/P1-13: independent settings, preset restore, lag and sizing');
 } finally { await browser.close(); }
