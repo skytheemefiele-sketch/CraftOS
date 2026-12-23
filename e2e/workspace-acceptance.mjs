@@ -275,6 +275,15 @@ try {
   await page.mouse.move(bounds.x+bounds.width*.55,bounds.y+bounds.height*.5,{steps:8});
   await page.waitForTimeout(150);
   await page.mouse.up();
+  // Select the bone by its shaft, then its joint, without relying on the hierarchy.
+  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await libraryStage.scrollIntoViewIfNeeded();
+  const boneBox=await libraryStage.boundingBox();assert.ok(boneBox);
+  await page.mouse.click(boneBox.x+boneBox.width*.45,boneBox.y+boneBox.height*.45);
+  await page.getByLabel('Custom bone name',{exact:true}).waitFor();
+  await page.mouse.click(boneBox.x+boneBox.width*.35,boneBox.y+boneBox.height*.4);
+  await page.getByLabel('Custom bone name',{exact:true}).waitFor();
+  console.log('P0-11: shaft and joint selection on a custom bone');
   await page.getByLabel('Library asset name',{exact:true}).fill('Acceptance rig');
   await page.getByRole('button',{name:'Save custom rig',exact:true}).click();
   const entry=page.locator('.selection-actions').filter({hasText:'Acceptance rig · rig'});
