@@ -19,3 +19,17 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+      - name: Install browser acceptance runtime
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Workspace browser acceptance
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/create > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/workspace-acceptance.mjs
