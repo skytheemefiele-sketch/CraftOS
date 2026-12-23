@@ -35,6 +35,7 @@ export default function App() {
   const [sceneName, setSceneName] = useState('Untitled scene');
   const [documentWidth, setDocumentWidth] = useState(1080);
   const [documentHeight, setDocumentHeight] = useState(1920);
+  const [backgroundColor,setBackgroundColor]=useState('#10141d');
   const [showHelp, setShowHelp] = useState(false);
   const [mobileInspector,setMobileInspector]=useState(false);
   const [showProjectSettings, setShowProjectSettings] = useState(false);
@@ -69,7 +70,7 @@ export default function App() {
   const [waveform,setWaveform]=useState<number[]>([]);
   const [audioDuration,setAudioDuration]=useState(0);
   const audioStartedRef=useRef(false);
-  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...createSceneChunk(...args),audioOffsetFrames,audioMarkers,cameraKeys});
+  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...createSceneChunk(...args),audioOffsetFrames,audioMarkers,cameraKeys,backgroundColor});
 
   const [glowEnabled, setGlowEnabled] = useState(false);
   const [effectMode, setEffectMode] = useState<NonNullable<SceneChunk['effectMode']>>('none');
@@ -214,7 +215,7 @@ export default function App() {
     const w = exporting?documentWidth:rect.width;
     const h = exporting?documentHeight:rect.height;
     ctx.clearRect(0, 0, w, h);
-    if(!(exporting&&pngExport&&transparentPng)){ctx.fillStyle = '#10141d';ctx.fillRect(0, 0, w, h);}
+    if(!(exporting&&pngExport&&transparentPng)){ctx.fillStyle = backgroundColor;ctx.fillRect(0, 0, w, h);}
     if(cameraPreview||exporting){
       const camera=cameraAt(currentFrame);
       ctx.translate(w/2,h/2);ctx.rotate(camera.rotation*Math.PI/180);ctx.scale(camera.zoom,camera.zoom);ctx.translate(-camera.x*w,-camera.y*h);
@@ -675,6 +676,7 @@ export default function App() {
         setCurrentFrame(animationDocument?.activeFrame??0);
         setDocumentWidth(scene.width ?? animationDocument?.width ?? 1080);
         setDocumentHeight(scene.height ?? animationDocument?.height ?? 1920);
+        setBackgroundColor(scene.backgroundColor??'#10141d');
         setSceneName(scene.name);
         setShowCharacter(scene.showCharacter ?? true);
         setRig(normalizeRig(scene.rig));
@@ -694,7 +696,7 @@ export default function App() {
         setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key => ({...key, root: key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]);
       } else {
         setAnimationDocument(null);setCurrentFrame(0);
-        setDocumentWidth(1080); setDocumentHeight(1920);
+        setDocumentWidth(1080); setDocumentHeight(1920); setBackgroundColor('#10141d');
         const presetParam=new URLSearchParams(location.search).get('preset');
         const preset=presetParam==='chibi'||presetParam==='tall'?presetParam:(presetParam==='blank'||sceneId.startsWith('scene-'))?'blank':'hero';
         const presetRig=preset==='blank'?createBlankRig(sceneId):createRigPreset(preset);
@@ -1128,7 +1130,7 @@ export default function App() {
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
   const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
   const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await deleteProject(id); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
-  const newLocalProject = () => { const id=`scene-${crypto.randomUUID()}`; const blankRig=createBlankRig(id); setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setRig(blankRig); setSceneId(id); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:blankRig.target,root:blankRig.root,boneAngles:{},easing:'linear'}]); setAnimationDocument(null); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
+  const newLocalProject = () => { const id=`scene-${crypto.randomUUID()}`; const blankRig=createBlankRig(id); setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setRig(blankRig); setSceneId(id); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setBackgroundColor('#10141d'); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:blankRig.target,root:blankRig.root,boneAngles:{},easing:'linear'}]); setAnimationDocument(null); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
 
     const duplicateLocalProject = async (id:string) => {
     try {
@@ -1339,7 +1341,7 @@ export default function App() {
     } catch(error) { setCloudError(error instanceof Error?error.message:'Could not import project backup'); }
   };
 
-  const reset = () => { setRig(starterRig()); setCurrentFrame(0); setKeyframes([{ frame: 0, target: starterRig().target, root: starterRig().root, easing: 'linear' as const }]); };
+  const reset = () => { const resetRig=rig.bones.length?starterRig():createBlankRig(sceneId); setRig(resetRig); setShowCharacter(resetRig.bones.length>0); setCurrentFrame(0); setKeyframes([{ frame: 0, target: resetRig.target, root: resetRig.root, boneAngles:Object.fromEntries(resetRig.bones.map(b=>[b.id,b.angle])), easing: 'linear' as const }]); };
   const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, boneAngles: Object.fromEntries(rig.bones.map(bone=>[bone.id,bone.angle])), easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
   const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
   const seekFrame = (frame: number,stopPlayback=true,exportSource?:AnimationDocument) => {
@@ -1572,7 +1574,7 @@ export default function App() {
               <input ref={imageLayerInput} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={event=>{void importImageLayer(event.target.files?.[0]);event.target.value='';}}/>
               <button className="small-action" onClick={()=>imageLayerInput.current?.click()}>Import artwork</button>
               <input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event=>{void importScan(event.target.files?.[0]);event.target.value='';}}/>
-              {showProjectSettings&&<div className="project-settings"><label>Width <input aria-label="Document width" type="number" min="64" max="8192" value={documentWidth} onChange={event=>setDocumentWidth(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Height <input aria-label="Document height" type="number" min="64" max="8192" value={documentHeight} onChange={event=>setDocumentHeight(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><span>Canvas metadata is saved with the project.</span></div>}
+              {showProjectSettings&&<div className="project-settings"><label>Width <input aria-label="Document width" type="number" min="64" max="8192" value={documentWidth} onChange={event=>setDocumentWidth(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Height <input aria-label="Document height" type="number" min="64" max="8192" value={documentHeight} onChange={event=>setDocumentHeight(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Background <input aria-label="Document background color" type="color" value={backgroundColor} onChange={event=>setBackgroundColor(event.target.value)}/></label><span>{documentWidth}:{documentHeight} · pixels · metadata saved with project.</span></div>}
               <button className="small-action" onClick={undoDrawing} disabled={!strokeUndo.length}>Undo</button>
               <button className="small-action" onClick={redoDrawing} disabled={!strokeRedo.length}>Redo</button>
               <button className="small-action" onClick={clearDrawings} disabled={!strokes.length}>Clear ink</button>
