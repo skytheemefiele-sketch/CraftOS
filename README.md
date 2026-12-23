@@ -3,7 +3,7 @@ CraftOS is a mobile-first creative ecosystem delivered as a PWA. Craft Motion is
 
 ## Current implementation
 - Vite + React + TypeScript hub and responsive Craft Motion canvas.
-- Versioned rig/scene model, analytical two-bone IK, editable full-body FK rig with per-joint pivots, hero/chibi/tall presets, independent per-channel easing, layer stack with visibility/opacity and swap groups, freehand drawing with undo/redo, 3×3 mesh warp for vector drawing layers, visual effect presets, threshold-based local paper-scan vectorization, IndexedDB local autosave, PNG frame and JSON scene export, audio, WebM preview and WebCodecs/Mediabunny MP4 export with AAC when supported.
+- Versioned rig/scene model, analytical two-bone IK, editable full-body FK rig with per-joint pivots, hero/chibi/tall presets, independent per-channel easing, layer stack with visibility/opacity and swap groups, freehand drawing with undo/redo, 3×3 mesh warp for vector drawing layers, visual effect presets, connected-component paper-scan outline tracing with simplified editable paths, IndexedDB local autosave, PNG frame and JSON scene export, audio, WebM preview and WebCodecs/Mediabunny MP4 export with AAC when supported.
 - Express API with health/config, email/password registration and login, database-backed revocable sessions, account profile, cloud project create/list/read/update/archive, wallet balances and ledger history, published lesson content and per-account lesson progress, role-gated admin configuration, configurable credit packs, Paystack/Flutterwave checkout initialization, signed provider webhook verification and idempotent credit settlement.
 - Neon PostgreSQL schema for users, sessions, projects, assets, credit ledger and double-entry journal, payment transactions, earning claims, lessons and progress, configurable credit packs, admin configuration and audit events.
 - Render Free Frankfurt Node web service serving the PWA and API.
@@ -44,8 +44,8 @@ npm start
 ```
 
 ## Studio notes
-- The 3×3 mesh warp currently deforms vector drawing layers, not weighted character skin meshes. Per-joint pivot offsets are editable and saved with the rig.
-- Paper-scan vectorization is a threshold-based line-run conversion, not a full contour/Bezier tracing engine.
+- The 3×3 mesh warp currently deforms vector drawing layers, not weighted character skin meshes. Full character skinning with per-vertex bone weights remains future engineering work. Per-joint pivot offsets are editable and saved with the rig.
+- Paper-scan vectorization now groups thresholded pixels into connected components and creates simplified editable outline paths. It is a lightweight contour approximation: overlapping shapes, holes, and intricate concavities may need manual cleanup; it is not a production-grade topology-preserving Bezier tracer.
 - MP4 export targets the current 72-frame (3-second) scene range; actual device codec/performance acceptance is still pending.
 
 ## Safety and feature flags
