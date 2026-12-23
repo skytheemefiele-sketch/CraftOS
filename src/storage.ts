@@ -151,3 +151,18 @@ export async function deleteAnimationDocument(id: string): Promise<void> {
     db.close();
   }
 }
+
+/** Remove both representations in one transaction. */
+export async function deleteProject(id: string): Promise<void> {
+  const db = await openDb();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction([STORE, ANIMATION_STORE], 'readwrite');
+      tx.objectStore(STORE).delete(id);
+      tx.objectStore(ANIMATION_STORE).delete(id);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error ?? new Error('Project delete failed'));
+      tx.onabort = () => reject(tx.error ?? new Error('Project delete interrupted'));
+    });
+  } finally { db.close(); }
+}
