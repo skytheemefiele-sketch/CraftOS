@@ -58,6 +58,13 @@ test('blank studio route and new-project action use the empty-rig model', () => 
   assert.match(appSource, /Math\.min\(hit\.start,hit\.end\)<26/);
   assert.match(appSource, /hit\.shaft<12/);
   assert.match(appSource, /empty-space clicks must never fall through to moving the preset IK rig/);
+  assert.match(appSource, /screenToDocument\(event\.clientX/);
+  assert.match(appSource, /zoomAtPoint\(rect/);
+  assert.match(appSource, /event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
+  assert.match(appSource, /onPointerCancel=/);
+  assert.match(appSource, /event\.pointerType==='mouse'\?0\.5:\(event\.pressure\|\|0\.5\)/);
+  assert.match(appSource, /canvas-hint/);
+  assert.match(appSource, /Keyboard: V select/);
   assert.match(appSource, /rig\.bones\.length===0&&<div className="inspector-section"><div className="section-title">DOCUMENT PROPERTIES/);
 });
 
