@@ -1,5 +1,6 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:1000}});
 const base = process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173';
@@ -328,6 +329,37 @@ try {
   const png=await pngPromise;
   assert.ok(png.suggestedFilename().toLowerCase().endsWith('.png'));
   assert.ok(await png.path());
-  console.log('P4-06: transparent PNG download');
+  const pngBytes=await readFile(await png.path());
+  const pixelInfo=async(bytes)=>page.evaluate(async(base64)=>{
+    const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+base64)).blob());
+    const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+    const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
+    return {width:image.width,height:image.height,alpha:ctx.getImageData(0,0,1,1).data[3]};
+  },bytes.toString('base64'));
+  const info=await pixelInfo(pngBytes);
+  assert.equal(info.alpha,0,'transparent PNG must have transparent background');
+  await page.getByLabel('Transparent PNG',{exact:true}).uncheck();
+  const opaquePromise=page.waitForEvent('download');
+  await page.getByRole('button',{name:'PNG',exact:true}).click();
+  const opaque=await opaquePromise;
+  assert.equal((await pixelInfo(await readFile(await opaque.path()))).alpha,255,'opaque PNG background');
+  await page.locator('.timeline-foot').getByRole('spinbutton').first().fill('3');
+  await page.getByLabel('Export range',{exact:true}).selectOption('scene');
+  await page.getByLabel('Transparent PNG',{exact:true}).check();
+  const zipPromise=page.waitForEvent('download');
+  await page.getByRole('button',{name:'PNG sequence ZIP',exact:true}).click();
+  const zip=await zipPromise, bytes=await readFile(await zip.path());
+  assert.ok(zip.suggestedFilename().endsWith('.zip'));
+  let offset=0;const frames=[];
+  while(bytes.readUInt32LE(offset)===0x04034b50){
+    const size=bytes.readUInt32LE(offset+18),nameLength=bytes.readUInt16LE(offset+26),extra=bytes.readUInt16LE(offset+28);
+    const name=bytes.subarray(offset+30,offset+30+nameLength).toString();
+    const start=offset+30+nameLength+extra;
+    frames.push({name,data:bytes.subarray(start,start+size)});offset=start+size;
+  }
+  assert.equal(bytes.readUInt32LE(offset),0x02014b50);
+  assert.deepEqual(frames.map(f=>f.name),['frame-00000.png','frame-00001.png','frame-00002.png']);
+  for(const frame of frames){const p=await pixelInfo(frame.data);assert.equal(p.alpha,0);assert.equal(p.width,info.width);assert.equal(p.height,info.height);}
+  console.log('P4-06: opaque/transparent PNG and three-frame ZIP decoded and checked');
 
 } finally { await browser.close(); }
