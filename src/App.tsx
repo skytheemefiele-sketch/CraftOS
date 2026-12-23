@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } 
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2 } from 'lucide-react';
 import { createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
 import { animationDocumentToScene, sceneToAnimationDocument } from './animationDocument';
-import { hitTestStroke, isPointInPolygon, pressureWidth, shapePoints, smoothStroke, translateStroke } from './drawing';
+import { hitTestStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, shapePoints, smoothStroke, translateStroke } from './drawing';
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { deleteAnimationDocument, deleteScene, listScenes, loadAnimationDocument, loadScene, saveAnimationDocument, saveScene } from './storage';
 import { traceScanContours } from './vectorize';
@@ -35,7 +35,7 @@ export default function App() {
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'bone'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'lasso' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'fill' | 'eraser' | 'mesh' | 'bone'>('select');
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
   const [onionRange, setOnionRange] = useState(1);
@@ -510,6 +510,7 @@ export default function App() {
     if((activeTool==='hand' || spacePanRef.current) && panDragRef.current){const drag=panDragRef.current;setViewportPan({x:drag.panX+event.clientX-drag.startX,y:drag.panY+event.clientY-drag.startY});return;}
     if(customBoneDragRef.current){const point=canvasPoint(event);const drag=customBoneDragRef.current;if(point)setRig(current=>({...current,bones:current.bones.map(bone=>{if(bone.id!==drag.id||!bone.start||!bone.end)return bone;const next={x:clamp(point.x-drag.offset.x,0.01,0.99),y:clamp(point.y-drag.offset.y,0.01,0.99)};if(drag.part==='start'){const dx=next.x-bone.start.x,dy=next.y-bone.start.y;return {...bone,start:next,end:{x:clamp(bone.end.x+dx,0.01,0.99),y:clamp(bone.end.y+dy,0.01,0.99)}};}const length=Math.hypot(next.x-bone.start.x,next.y-bone.start.y);return {...bone,end:next,length:Math.max(0.02,Math.min(0.8,length))};})}));return;}
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
+    if(activeTool==='lasso'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
     if(strokeDragRef.current){const point=canvasPoint(event);const drag=strokeDragRef.current;if(point){const delta={x:point.x-drag.start.x,y:point.y-drag.start.y};setStrokes(drag.original.map((stroke,index)=>drag.indices.includes(index)?{...stroke,points:translateStroke(stroke.points,delta)}:stroke));}return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point)setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point);return;}
@@ -535,6 +536,7 @@ export default function App() {
     if(activeTool==='hand' || spacePanRef.current){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
     const point=canvasPoint(event);
     if(activeTool==='bone'){if(point&&!boneDraftStart){setBoneDraftStart(point);setBoneDraftEnd(point);}return;}
+    if(activeTool==='lasso'){if(point){setSelectedStrokeIndices([]);setActiveStroke([point]);}return;}
     if(activeTool==='mesh'){
       if(!point)return;
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
@@ -795,6 +797,7 @@ export default function App() {
       <section className="workspace">
         <aside className="left-rail">
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} aria-label="Select tool"><Hand size={19}/><small>Select</small></button>
+          <button className={activeTool === 'lasso' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('lasso');setPlaying(false);}} aria-label="Lasso selection tool"><Activity size={19}/><small>Lasso</small></button>
           <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} aria-label="Pan tool"><Move size={19}/><small>View</small></button>
           <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} aria-label="Brush tool"><Pencil size={19}/><small>Brush</small></button>
           <button className={activeTool === 'pencil' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('pencil');setPlaying(false);}} aria-label="Pencil tool"><Minus size={19}/><small>Pencil</small></button>
@@ -868,6 +871,7 @@ export default function App() {
                   setBoneDraftStart(null);setBoneDraftEnd(null);return;
                 }
                 const completed=activeStroke;
+                if(activeTool==='lasso'&&completed&&completed.length>=3){setSelectedStrokeIndices(lassoStrokeIndices(strokes.map(stroke=>stroke.points),completed));setActiveStroke(null);drawingStartRef.current=null;return;}
                 if(completed&&completed.length>1){const points=(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch')?smoothStroke(completed,drawSmoothing):completed;const width=activeTool==='pencil'?Math.max(1,drawWidth*0.65):activeTool==='sketch'?Math.max(1,drawWidth*0.8):drawWidth;setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(items=>[...items,{points,color:drawColor,width,layerId:activeLayerId}]);}
                 drawingStartRef.current=null;
                 setActiveStroke(null);
