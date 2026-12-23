@@ -359,3 +359,110 @@ export function trimStroke<T extends DrawingPoint>(points:T[],startDistance:numb
   }
   return result;
 }
+
+
+/** Closest projection on a stroke, including segment, parameter and distance. */
+export function closestPointOnStroke(points:Vec2[],target:Vec2):{point:Vec2;segmentIndex:number;t:number;distance:number}|null {
+  if(!points.length)return null;
+  if(points.length===1)return {point:{...points[0]},segmentIndex:0,t:0,distance:Math.hypot(target.x-points[0].x,target.y-points[0].y)};
+  let best:{point:Vec2;segmentIndex:number;t:number;distance:number}|null=null;
+  for(let i=1;i<points.length;i++){
+    const a=points[i-1],b=points[i],dx=b.x-a.x,dy=b.y-a.y,len=dx*dx+dy*dy;
+    const t=len?Math.max(0,Math.min(1,((target.x-a.x)*dx+(target.y-a.y)*dy)/len)):0;
+    const point={x:a.x+dx*t,y:a.y+dy*t},distance=Math.hypot(target.x-point.x,target.y-point.y);
+    if(!best||distance<best.distance)best={point,segmentIndex:i-1,t,distance};
+  }
+  return best;
+}
+
+/** Remove adjacent duplicate nodes without mutating the source. */
+export function removeDuplicateStrokePoints<T extends DrawingPoint>(points:T[],epsilon=1e-8):T[] {
+  if(!Number.isFinite(epsilon)||epsilon<0)throw new Error('Epsilon must be non-negative and finite');
+  return points.filter((point,index)=>index===0||Math.hypot(point.x-points[index-1].x,point.y-points[index-1].y)>epsilon).map(point=>({...point}));
+}
+
+/** Signed shoelace area; positive values represent counter-clockwise paths. */
+export function polygonSignedArea(points:Vec2[]):number {
+  if(points.length<3)return 0;
+  let area=0;
+  for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length];area+=a.x*b.y-b.x*a.y;}
+  return area/2;
+}
+
+/** Normalize a stroke into a target rectangle, preserving aspect ratio when requested. */
+export function fitStrokeToRect<T extends DrawingPoint>(points:T[],rect:{x:number;y:number;width:number;height:number},preserveAspect=true):T[] {
+  if(![rect.x,rect.y,rect.width,rect.height].every(Number.isFinite)||rect.width<0||rect.height<0)throw new Error('Target rectangle must be finite and non-negative');
+  const bounds=strokeBounds(points);
+  if(!bounds)return [];
+  const sx=bounds.width?rect.width/bounds.width:1,sy=bounds.height?rect.height/bounds.height:1;
+  const scale=preserveAspect?Math.min(sx,sy):null;
+  const xScale=scale??sx,yScale=scale??sy;
+  const renderedWidth=bounds.width*xScale,renderedHeight=bounds.height*yScale;
+  const ox=rect.x+(rect.width-renderedWidth)/2,oy=rect.y+(rect.height-renderedHeight)/2;
+  return points.map(point=>({...point,x:ox+(point.x-bounds.left)*xScale,y:oy+(point.y-bounds.top)*yScale,
+    ...(point.handleIn?{handleIn:{x:ox+(point.handleIn.x-bounds.left)*xScale,y:oy+(point.handleIn.y-bounds.top)*yScale}}:{}),
+    ...(point.handleOut?{handleOut:{x:ox+(point.handleOut.x-bounds.left)*xScale,y:oy+(point.handleOut.y-bounds.top)*yScale}}:{})}));
+}
+
+/** Apply a gamma pressure response while preserving point metadata. */
+export function applyPressureCurve<T extends DrawingPoint>(points:T[],gamma:number):T[] {
+  if(!Number.isFinite(gamma)||gamma<=0)throw new Error('Pressure gamma must be positive and finite');
+  return points.map(point=>({...point,pressure:Math.pow(normalizePressure(point.pressure),gamma)}));
+}
+
+/** Fade pressure toward either or both ends using normalized arc length. */
+export function taperStroke<T extends DrawingPoint>(points:T[],startAmount=0,endAmount=0):T[] {
+  if(!Number.isFinite(startAmount)||!Number.isFinite(endAmount)||startAmount<0||endAmount<0||startAmount>1||endAmount>1)throw new Error('Taper amounts must be between zero and one');
+  const total=strokeLength(points);
+  if(!total)return points.map(point=>({...point,pressure:normalizePressure(point.pressure)*(1-Math.max(startAmount,endAmount))}));
+  let travelled=0;
+  return points.map((point,index)=>{
+    if(index)travelled+=Math.hypot(point.x-points[index-1].x,point.y-points[index-1].y);
+    const t=travelled/total,factor=Math.min(1,Math.max(0,1-startAmount*(1-t)*5),Math.max(0,1-endAmount*t*5));
+    return {...point,pressure:normalizePressure(point.pressure)*factor};
+  });
+}
+
+/** Offset a polyline using averaged vertex normals. */
+export function offsetStroke<T extends DrawingPoint>(points:T[],distance:number):T[] {
+  if(!Number.isFinite(distance))throw new Error('Offset distance must be finite');
+  if(points.length<2||distance===0)return points.map(point=>({...point}));
+  return points.map((point,index)=>{
+    const before=points[Math.max(0,index-1)],after=points[Math.min(points.length-1,index+1)];
+    const dx=after.x-before.x,dy=after.y-before.y,length=Math.hypot(dx,dy);
+    if(!length)return {...point};
+    return {...point,x:point.x-dy/length*distance,y:point.y+dx/length*distance,
+      ...(point.handleIn?{handleIn:{x:point.handleIn.x-dy/length*distance,y:point.handleIn.y+dx/length*distance}}:{}),
+      ...(point.handleOut?{handleOut:{x:point.handleOut.x-dy/length*distance,y:point.handleOut.y+dx/length*distance}}:{})};
+  });
+}
+
+/** True when a stroke touches or crosses an axis-aligned rectangle. */
+export function strokeIntersectsRect(points:Vec2[],rect:{left:number;top:number;right:number;bottom:number}):boolean {
+  if(rect.right<rect.left||rect.bottom<rect.top)return false;
+  const inside=(p:Vec2)=>p.x>=rect.left&&p.x<=rect.right&&p.y>=rect.top&&p.y<=rect.bottom;
+  if(points.some(inside))return true;
+  const corners=[{x:rect.left,y:rect.top},{x:rect.right,y:rect.top},{x:rect.right,y:rect.bottom},{x:rect.left,y:rect.bottom}];
+  const cross=(a:Vec2,b:Vec2,c:Vec2)=>(b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x);
+  const intersects=(a:Vec2,b:Vec2,c:Vec2,d:Vec2)=>cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0&&Math.max(Math.min(a.x,b.x),Math.min(c.x,d.x))<=Math.min(Math.max(a.x,b.x),Math.max(c.x,d.x))&&Math.max(Math.min(a.y,b.y),Math.min(c.y,d.y))<=Math.min(Math.max(a.y,b.y),Math.max(c.y,d.y));
+  for(let i=1;i<points.length;i++)for(let edge=0;edge<4;edge++)if(intersects(points[i-1],points[i],corners[edge],corners[(edge+1)%4]))return true;
+  return false;
+}
+
+/** Test whether two open polylines approach within a document-space tolerance. */
+export function strokesIntersect(first:Vec2[],second:Vec2[],tolerance=0):boolean {
+  if(!Number.isFinite(tolerance)||tolerance<0)throw new Error('Tolerance must be non-negative and finite');
+  if(!first.length||!second.length)return false;
+  if(first.length===1)return hitTestStroke(first[0],second,tolerance);
+  if(second.length===1)return hitTestStroke(second[0],first,tolerance);
+  for(const point of first)if(hitTestStroke(point,second,tolerance))return true;
+  for(const point of second)if(hitTestStroke(point,first,tolerance))return true;
+  return false;
+}
+
+/** Split a stroke at an existing interior node, duplicating the shared endpoint. */
+export function splitStrokeAtNode<T extends DrawingPoint>(points:T[],index:number):[T[],T[]]|null {
+  if(!Number.isInteger(index)||index<=0||index>=points.length-1)return null;
+  const shared={...points[index]};
+  return [[...points.slice(0,index+1).map(point=>({...point})) ,{...shared}], [{...shared},...points.slice(index+1).map(point=>({...point}))]];
+}
