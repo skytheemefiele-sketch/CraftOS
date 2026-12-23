@@ -48,6 +48,8 @@ export type SceneChunk = {
   onionRange?: number;
   onionOpacity?: number;
   customRigBinding?: boolean;
+  /** Whether the starter character/rig is visible in this document. */
+  showCharacter?: boolean;
 };
 
 export const starterRig = (): CraftRig => ({
@@ -91,7 +93,7 @@ export function solveTwoBoneIK(root: Vec2, target: Vec2, a: number, b: number, b
   return { shoulder, relativeElbow, elbow: shoulder + relativeElbow };
 }
 
-export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, glowEnabled = false, onionRange = 1, onionOpacity = 0.32, sceneId = 'scene-001', sceneName = 'Untitled scene', layers: SceneLayer[] = [{id:'layer-ink',name:'Ink',visible:true,opacity:1}], effectMode: SceneChunk['effectMode'] = 'none', meshPoints: Vec2[] = defaultMeshPoints(), customRigBinding = false): SceneChunk {
+export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], keyframes: MotionKeyframe[] = [], backgroundImage?: string, scanCleanup = false, audioDataUrl?: string, audioName?: string, glowEnabled = false, onionRange = 1, onionOpacity = 0.32, sceneId = 'scene-001', sceneName = 'Untitled scene', layers: SceneLayer[] = [{id:'layer-ink',name:'Ink',visible:true,opacity:1}], effectMode: SceneChunk['effectMode'] = 'none', meshPoints: Vec2[] = defaultMeshPoints(), customRigBinding = false, showCharacter = true): SceneChunk {
   return {
     version: 1,
     id: sceneId,
@@ -112,6 +114,7 @@ export function createSceneChunk(rig: CraftRig, drawings: SceneStroke[] = [], ke
     onionRange,
     onionOpacity,
     customRigBinding,
+    showCharacter,
     updatedAt: Date.now()
   };
 }
