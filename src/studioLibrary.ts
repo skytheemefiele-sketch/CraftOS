@@ -86,7 +86,7 @@ export function moveRigJoint(bones:Bone[],id:string,joint:'start'|'end',point:{x
    const start=joint==='start'?{...point}:b.start,end=joint==='end'?{...point}:b.end;
    return {...b,start,end,length:Math.max(.001,Math.hypot(end.x-start.x,end.y-start.y))};
   }
-  if(moving.has(b.id)&&b.start&&b.end)return {...b,start:{x:b.start.x+dx,y:b.start.y+dy},end:{x:b.end.x+dx,y:b.end.y+dy}};
+  if(moving.has(b.id)&&b.start&&b.end)return {...b,start:b.parentId===id?{...point}:{x:b.start.x+dx,y:b.start.y+dy},end:{x:b.end.x+dx,y:b.end.y+dy}};
   return b;
  });
 }
