@@ -474,6 +474,8 @@ export default function App() {
         setOnionOpacity(0.32);
         setAudioDataUrl(undefined);
         setAudioName(undefined);
+        const initialScene=createSceneChunk(presetRig,[],[{frame:0,target:presetRig.target,root:presetRig.root,easing:'linear'}],undefined,false,undefined,undefined,false,1,0.32,sceneId,preset==='blank'?'Blank animation':presetRig.name,[{id:'layer-ink',name:'Ink',visible:true,opacity:1}], 'none',defaultMeshPoints(),false,preset!=='blank',1080,1920);
+        setAnimationDocument(sceneToAnimationDocument(initialScene,0));
       }
     }).catch(() => setSaved('error')).finally(() => { if (active) setHydrated(true); });
     return () => { active = false; };
@@ -878,7 +880,9 @@ export default function App() {
     if(!animationDocument)return;
     const layer=animationDocument.layers.find(item=>item.id===activeLayerId);const exposure=layer?exposureAtFrame(layer,currentFrame):null;
     if(!layer||!exposure)return;
-    const nextLayer={...layer,exposures:layer.exposures.map(item=>item.id===exposure.id?{...item,hold:Math.max(1,Math.floor(hold))}:item)};
+    const nextFrame=layer.exposures.filter(item=>item.frame>exposure.frame).reduce((next,item)=>Math.min(next,item.frame),animationDocument.durationFrames);
+    const maximum=Math.max(1,nextFrame-exposure.frame);
+    const nextLayer={...layer,exposures:layer.exposures.map(item=>item.id===exposure.id?{...item,hold:Math.min(maximum,Math.max(1,Math.floor(hold)))}:item)};
     setAnimationDocument({...animationDocument,layers:animationDocument.layers.map(item=>item.id===layer.id?nextLayer:item)});
   };
   const removeTimelineExposure=()=>{
