@@ -265,7 +265,9 @@ try {
   assert.equal(await page.getByLabel('Camera Zoom',{exact:true}).inputValue(),'1.5');
   console.log('P4-01: camera key, zoom, guides and preview controls');
   await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  await libraryStage.scrollIntoViewIfNeeded();
   const bounds=await libraryStage.boundingBox(); assert.ok(bounds);
+  console.log('Canvas hit',await libraryStage.evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height,document.elementFromPoint(r.x+r.width*.35,r.y+r.height*.4)?.outerHTML.slice(0,180)];}));
   await page.mouse.move(bounds.x+bounds.width*.35,bounds.y+bounds.height*.4);
   await page.mouse.down();
   await page.getByText('Drag to the end joint, then release to create the bone',{exact:false}).waitFor();
