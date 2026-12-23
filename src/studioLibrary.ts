@@ -98,3 +98,13 @@ export function translateRigBranches(bones:Bone[],ids:string[],delta:{x:number;y
  while(changed){changed=false;for(const b of bones)if(b.parentId&&moving.has(b.parentId)&&!moving.has(b.id)&&!b.locked){moving.add(b.id);changed=true;}}
  return bones.map(b=>moving.has(b.id)&&b.start&&b.end?{...b,start:{x:b.start.x+delta.x,y:b.start.y+delta.y},end:{x:b.end.x+delta.x,y:b.end.y+delta.y}}:b);
 }
+
+/** Apply a bind-space rotation or uniform scale to selected branches about a pivot. */
+export function transformRigBranches(bones:Bone[],ids:string[],pivot:{x:number;y:number},rotation:number,scale:number):Bone[]{
+ const moving=new Set(ids.filter(id=>bones.some(b=>b.id===id&&!b.locked)));
+ let changed=true;
+ while(changed){changed=false;for(const b of bones)if(b.parentId&&moving.has(b.parentId)&&!moving.has(b.id)&&!b.locked){moving.add(b.id);changed=true;}}
+ const c=Math.cos(rotation),s=Math.sin(rotation),k=Math.max(.01,scale);
+ const transform=(p:{x:number;y:number})=>({x:pivot.x+k*((p.x-pivot.x)*c-(p.y-pivot.y)*s),y:pivot.y+k*((p.x-pivot.x)*s+(p.y-pivot.y)*c)});
+ return bones.map(b=>moving.has(b.id)&&b.start&&b.end?{...b,start:transform(b.start),end:transform(b.end),length:b.length*k}:b);
+}
