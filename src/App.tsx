@@ -276,6 +276,29 @@ export default function App() {
         ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();
       }
     };
+    // Onion-skin artwork from adjacent exposures without mutating the active frame.
+    if(animationDocument&&onionSkin){
+      const seen=new Set<string>();
+      for(let offset=1;offset<=onionRange;offset++){
+        for(const ghostFrame of [currentFrame-offset,currentFrame+offset]){
+          if(ghostFrame<0||ghostFrame>=animationDocument.durationFrames)continue;
+          for(const layer of animationDocument.layers){
+            if(!layer.visible)continue;
+            const exposure=exposureAtFrame(layer,ghostFrame);
+            const cel=exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):undefined;
+            if(!cel)continue;
+            const activeExposure=exposureAtFrame(layer,currentFrame);
+            if(activeExposure?.sourceCelId===cel.id)continue;
+            const identity=layer.id+':'+cel.id;
+            if(seen.has(identity))continue;
+            seen.add(identity);
+            ctx.save();ctx.globalAlpha=clamp(onionOpacity,0,1)*0.55;
+            for(const stroke of cel.strokes)paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor);
+            ctx.restore();
+          }
+        }
+      }
+    }
     // Render v2 weighted artwork meshes and deform each vertex from its bind pose.
     if(animationDocument){
       for(const layer of animationDocument.layers){
