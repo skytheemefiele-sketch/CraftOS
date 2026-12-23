@@ -117,3 +117,31 @@ test('document validation rejects malformed vertex influences and non-object bon
   assert.ok(errors.some(error => error === 'bones[0]: expected an object'));
   assert.ok(errors.some(error => error === 'layers[0].cels[0].meshes[0].vertices[0].influences[0]: expected an object'));
 });
+
+test('document contract requires all persisted collections and validates stroke geometry', () => {
+  const missing = animationModel.createAnimationDocument();
+  delete missing.layers[0].cels[0].strokes;
+  delete missing.layers[0].exposures;
+  const missingErrors = animationModel.validateAnimationDocument(missing);
+  assert.ok(missingErrors.includes('layers[0].cels[0].strokes: expected an array'));
+  assert.ok(missingErrors.includes('layers[0].exposures: expected an array'));
+
+  const malformed = animationModel.createAnimationDocument();
+  malformed.layers[0].cels[0].strokes.push({
+    id: 'stroke-bad', points: [{ x: Number.NaN, y: 4 }], color: '', width: 0, tool: 'spray'
+  });
+  const errors = animationModel.validateAnimationDocument(malformed);
+  assert.ok(errors.some(error => error.includes('strokes[0].points: expected finite point coordinates')));
+  assert.ok(errors.some(error => error.includes('invalid color or width')));
+  assert.ok(errors.some(error => error.includes('tool: unsupported tool')));
+});
+
+test('document contract rejects malformed bone pivots and missing loop metadata', () => {
+  const malformed = animationModel.createAnimationDocument();
+  malformed.bones.push(animationModel.createBone('bone-pivot', 'Pivot', { x: 0, y: 0 }, { x: 10, y: 0 }));
+  malformed.bones[0].pivot = null;
+  delete malformed.loop;
+  const errors = animationModel.validateAnimationDocument(malformed);
+  assert.ok(errors.includes('loop: expected an object'));
+  assert.ok(errors.includes('bones[0].pivot: expected finite x/y coordinates'));
+});
