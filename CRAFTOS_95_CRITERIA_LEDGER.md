@@ -110,10 +110,10 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-14 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Separate stage camera transform from document-space coordinates so panning/zooming never modifies the art.
-- Status: **IMPLEMENTED / UNVERIFIED**
+- Status: **VERIFIED**
 - Implementation evidence: Viewport pan and zoom are separate state from document artwork; screenToDocument and zoomAtPoint are used. Verify coordinate round trips and browser interaction.
 - Batch evidence: Removed viewport coordinate clamping. Local reproduction of coordinate mapping and pointer-anchored zoom passed; committed tests/viewport-coordinates.test.mjs for CI. Browser acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Regression/acceptance evidence: [CI run 51363754587](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51363754587) passed viewport coordinate regression tests, typecheck, build and Chromium workspace acceptance. Browser exercises pan, wheel zoom and fit; viewport tests cover coordinate mapping and pointer-anchored zoom.
 
 ### P0-15 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add touch-friendly hit targets, pointer capture/cancel handling and stylus/mouse fallbacks.
@@ -198,12 +198,12 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-27 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When no object is selected and no tool properties exist: show document properties/help, not a random rig inspector.
-- Status: **PARTIAL**
+- Status: **VERIFIED**
 - Implementation evidence: Empty-rig documents show document properties and an optional Add a rig action; no-selection behavior in documents containing rigs still needs work.
 - Additional implementation evidence: Empty object/rig selection now offers document properties and a document settings link; browser acceptance added, execution pending.
 - Additional implementation evidence: Unified duplicate empty-selection panels into one contextual document-properties fallback, including Pose; browser acceptance expanded.
 - Batch evidence: Unified document-properties fallback for empty selection; browser acceptance expanded for object and rig selection, execution pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Regression/acceptance evidence: [CI run 51363754587](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51363754587) passed viewport coordinate regression tests, typecheck, build and Chromium workspace acceptance. Browser checks empty selection document fallback for object and rig tools and absence of the bone hierarchy; source uses unified fallback including Pose.
 
 ### P0-28 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Preserve per-tool settings when switching tools and persist brush presets per user/project.
@@ -721,3 +721,7 @@ No criterion is marked complete by this file's creation. Record each status tran
 - P0-07: implementation added for bounded recovery snapshots, recovery as a separate project copy, and Save As. Browser acceptance added; CI not yet confirmed. P4-11 still requires migration acceptance.
 - Recovery commits: 7e96b31, e808da5, c634ca2, abece20. No verified closure claimed.
 - Recount: {"VERIFIED":10,"IMPLEMENTED / UNVERIFIED":19,"PARTIAL":66}.
+
+
+## Workspace verification follow-up
+- P0-14 and P0-27 promoted on the evidence above. Recount: 13 verified, 17 implemented/unverified, 65 partial, 0 not implemented; 82 open of 95. Browser coverage is Chromium, not physical device acceptance.
