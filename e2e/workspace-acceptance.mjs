@@ -438,8 +438,8 @@ try {
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   await page.getByRole('button',{name:'Backup project',exact:true}).click();
   const vectorDoc=JSON.parse(await readFile(await (await vectorBackup).path(),'utf8'));
-  console.log('Vector fill diagnostic',sampled,JSON.stringify(vectorDoc.scene.drawings.map(d=>({fill:d.fillColor,n:d.points.length,first:d.points[0],last:d.points.at(-1)}))));
-  assert.ok(vectorDoc.scene.drawings.some(d=>d.fillColor===sampled),'fill colour persisted on artwork');
+
+  assert.ok(vectorDoc.scene.drawings.some(d=>d.fillColor===sampled),'fill colour persisted on artwork: '+JSON.stringify({sampled,drawings:vectorDoc.scene.drawings.map(d=>({fill:d.fillColor,n:d.points.length,first:d.points[0],last:d.points.at(-1)}))}));
   await page.getByRole('button',{name:'Cut vector stroke',exact:true}).click();
   // Cut a separate straight line so the hit location is deterministic.
   await page.getByRole('button',{name:'Line tool',exact:true}).click();
