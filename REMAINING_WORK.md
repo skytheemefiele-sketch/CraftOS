@@ -39,3 +39,10 @@ Added studio help and keyboard controls (V select, B brush, H pan, K playback, a
 
 ## Playback correction
 Commit 66e0c446c5d6828d26f54579dbec0cfde1079bc5 preserves the final frame at non-loop playback end and bounds audio seek to decoded duration. Fresh CI and interactive verification pending. M6–15 remain partial; M16 remains gated.
+
+## Timeline and mobile continuation — 23 December 2026
+- CI run [#507](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51317358954) succeeded at `537108ffc39058389c0dc14ba7b86725775041e8` (before the changes below).
+- Shared timeline pointer mapping now drives pose, camera, exposure and audio waveform scrubbing; the waveform previously rounded the normalized position before multiplying by duration. Added boundary tests.
+- Bounded ripple duration, replaced the last removed pose key with a valid baseline, and included the tail of decoded audio in waveform bins. Export seeking uses the supplied snapshot duration.
+- Added a narrow-screen inspector toggle and close control so rig, layer, mesh, library and project controls are not hidden on mobile. Escape closes the inspector.
+- Latest implementation head `55c978ce0fae4d17bacee15591d87bda3ffae25d`: no matching CI run returned at time of writing. Browser/device checks have not been performed. M6–15 remain partial; M16 remains gated. No merge or deployment.
