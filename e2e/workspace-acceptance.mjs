@@ -376,8 +376,8 @@ try {
   let ep=await endpoints();
   const mid={x:(ep.a.x+ep.b.x)/2,y:(ep.a.y+ep.b.y)/2};
   await dragRig(mid,{x:mid.x-.025,y:mid.y+.04});
-  let after=await endpoints();
-  assert.ok(Math.hypot(after.b.x-ep.b.x,after.b.y-ep.b.y)>.01,'rotate changes bind tip');
+  let endpointAfter=await endpoints();
+  assert.ok(Math.hypot(endpointAfter.b.x-ep.b.x,endpointAfter.b.y-ep.b.y)>.01,'rotate changes bind tip');
   await page.getByRole('button',{name:'Scale bones',exact:true}).click();
   ep=await endpoints();
   const middle={x:(ep.a.x+ep.b.x)/2,y:(ep.a.y+ep.b.y)/2};
@@ -387,8 +387,8 @@ try {
   await page.getByRole('button',{name:'Select bones',exact:true}).click();
   ep=await endpoints();
   await dragRig(ep.b,{x:ep.b.x+.04,y:ep.b.y+.025});
-  after=await endpoints();
-  assert.ok(Math.hypot(after.b.x-ep.b.x,after.b.y-ep.b.y)>.01,'tip drag changes endpoint');
+  endpointAfter=await endpoints();
+  assert.ok(Math.hypot(endpointAfter.b.x-ep.b.x,endpointAfter.b.y-ep.b.y)>.01,'tip drag changes endpoint');
   const lock=page.getByLabel('Lock bone',{exact:true}),visible=page.getByLabel('Show bone',{exact:true});
   await lock.check();assert.equal(await lock.isChecked(),true);
   assert.equal(await pivotX.isDisabled(),true);
