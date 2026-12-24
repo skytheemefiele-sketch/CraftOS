@@ -26,7 +26,7 @@ export type Bone2 = {
   constraint?: { min:number; max:number };
 };
 export type VertexInfluence = { boneId: string; weight: number };
-export type MeshVertex = { position: Vec2; influences: VertexInfluence[]; pinned?: boolean; corrective?: { boneId:string; offset:Vec2; angle:number } };
+export type MeshVertex = { position: Vec2; influences: VertexInfluence[]; pinned?: boolean; lockedInfluences?: string[]; corrective?: { boneId:string; offset:Vec2; angle:number } };
 export type ArtworkMesh = { id: string; layerId: string; vertices: MeshVertex[]; triangles: [number, number, number][] };
 export type CelExposure = { id: string; frame: number; sourceCelId: string; hold: number };
 export type DrawingCel = {
@@ -160,7 +160,9 @@ export function resolveBoneWorldMatrices(bones: Bone2[]): Map<string, Matrix2D> 
 }
 
 export function normalizeInfluences(influences: VertexInfluence[], bones: Bone2[], maxInfluences = 4): VertexInfluence[] {
-  const valid = influences.filter(item => bones.some(bone => bone.id === item.boneId) && Number.isFinite(item.weight) && item.weight > 0)
+  const merged = new Map<string,number>();
+  for (const item of influences) if (bones.some(bone=>bone.id===item.boneId)&&Number.isFinite(item.weight)&&item.weight>0) merged.set(item.boneId,(merged.get(item.boneId)??0)+item.weight);
+  const valid = [...merged].map(([boneId,weight])=>({boneId,weight}))
     .sort((a, b) => b.weight - a.weight).slice(0, maxInfluences);
   const sum = valid.reduce((total, item) => total + item.weight, 0);
   return sum > 0 ? valid.map(item => ({ boneId: item.boneId, weight: item.weight / sum })) : [];
@@ -343,6 +345,7 @@ export function validateAnimationDocument(value: unknown): string[] {
       }
       for (const [meshIndex, mesh] of (cel.meshes ?? []).entries()) {
         if (mesh.layerId !== layer.id) errors.push(`layers[${index}].cels[${celIndex}].meshes[${meshIndex}].layerId: does not match owning layer`);
+        if (meshTopologyErrors(mesh.vertices.map(v=>v.position),mesh.triangles).length) errors.push(`layers[${index}].cels[${celIndex}].meshes[${meshIndex}]: invalid topology`);
         for (const [vertexIndex, vertex] of mesh.vertices.entries()) {
           if (!finite(vertex.position?.x) || !finite(vertex.position?.y)) errors.push(`layers[${index}].cels[${celIndex}].meshes[${meshIndex}].vertices[${vertexIndex}]: invalid position`);
           const influences = vertex.influences ?? [];
@@ -564,6 +567,7 @@ export function exposureAtFrame(layer:AnimationLayer,frame:number):CelExposure|n
 export function paintVertexInfluence(vertex:MeshVertex,boneId:string,amount:number,bones:Bone2[],mode:'add'|'subtract'='add',maxInfluences=4):MeshVertex {
   if(!bones.some(bone=>bone.id===boneId))throw new Error('Bone does not exist');
   if(!Number.isFinite(amount)||amount<0)throw new Error('Influence amount must be non-negative');
+  if(vertex.lockedInfluences?.includes(boneId))return vertex;
   const current=vertex.influences.find(item=>item.boneId===boneId)?.weight??0;
   const next=Math.max(0,Math.min(1,current+(mode==='add'?amount:-amount)));
   const values=[...vertex.influences.filter(item=>item.boneId!==boneId),...(next>0?[{boneId,weight:next}]:[])];
@@ -671,7 +675,7 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
 export function createBoundArtworkMesh(layer:AnimationLayer,frame:number,meshId:string,positions:Vec2[],triangles:[number,number,number][],bones:Bone2[]):AnimationLayer {
   if(layer.locked)throw new Error('Cannot edit a locked layer');
   if(!bones.length)throw new Error('Add at least one bone before binding a mesh');
-  if(positions.length<3||triangles.some(face=>face.some(index=>!Number.isInteger(index)||index<0||index>=positions.length)))throw new Error('Invalid mesh topology');
+  if(meshTopologyErrors(positions,triangles).length)throw new Error('Invalid mesh topology');
   let next=layer,exposure=exposureAtFrame(next,frame);
   if(!exposure){next=createBlankCel(next,frame,1);exposure=exposureAtFrame(next,frame);}
   const mesh:ArtworkMesh={id:meshId,layerId:layer.id,vertices:positions.map(position=>({position:{...position},influences:bindVertexToNearestBones(position,bones)})),triangles:triangles.map(face=>[...face] as [number,number,number])};
@@ -866,4 +870,58 @@ export function restoreProjectBackup(value: unknown, newId: string): { scene: Sc
     scene: { ...scene, id: newId, updatedAt: Date.now() },
     document: { ...document, id: newId }
   };
+}
+
+/** Reject malformed, degenerate and duplicate faces before binding or saving. */
+export function meshTopologyErrors(positions:Vec2[], triangles:[number,number,number][]):string[] {
+  const errors:string[]=[];
+  if(positions.length<3||!triangles.length||positions.some(p=>!p||!Number.isFinite(p.x)||!Number.isFinite(p.y)))errors.push('Invalid vertices');
+  const seen=new Set<string>();
+  for(const face of triangles){
+    if(!Array.isArray(face)||face.length!==3||new Set(face).size!==3||face.some(i=>!Number.isInteger(i)||i<0||i>=positions.length)){errors.push('Invalid face indices');continue;}
+    const key=[...face].sort((a,b)=>a-b).join(',');
+    if(seen.has(key))errors.push('Duplicate face');seen.add(key);
+    const [a,b,c]=face.map(i=>positions[i]);
+    if(!a||!b||!c||Math.abs((b.x-a.x)*(c.y-a.y)-(b.y-a.y)*(c.x-a.x))<1e-12)errors.push('Degenerate face');
+  }
+  return errors;
+}
+/** Rectangular mesh fitted to the actual artwork extent, with configurable resolution. */
+export function artworkBoundsMesh(layer:AnimationLayer,frame:number,resolution=3):{positions:Vec2[];triangles:[number,number,number][]} {
+  const exposure=exposureAtFrame(layer,frame),cel=layer.cels.find(c=>c.id===exposure?.sourceCelId);
+  const points=cel?.strokes.flatMap(s=>s.points)??[];
+  if(layer.imageDataUrl){
+    const t=layer.imageTransform??{x:0,y:0,scale:1,rotation:0};
+    const co=Math.cos(t.rotation),si=Math.sin(t.rotation);
+    for(const x of [-.5,.5])for(const y of [-.5,.5])points.push({x:.5+t.x+(x*co-y*si)*t.scale,y:.5+t.y+(x*si+y*co)*t.scale});
+  }
+  if(!points.length)throw new Error('Draw artwork or import an image before binding');
+  const n=Math.max(2,Math.min(16,Math.round(resolution)||3));
+  let minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x)),minY=Math.min(...points.map(p=>p.y)),maxY=Math.max(...points.map(p=>p.y));
+  const pad=Math.max(.005,...(cel?.strokes.map(s=>s.width/2000)??[]));
+  minX-=pad;maxX+=pad;minY-=pad;maxY+=pad;
+  const positions:Vec2[]=[],triangles:[number,number,number][]=[];
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++)positions.push({x:minX+(maxX-minX)*x/(n-1),y:minY+(maxY-minY)*y/(n-1)});
+  for(let y=0;y<n-1;y++)for(let x=0;x<n-1;x++){const a=y*n+x;triangles.push([a,a+1,a+n+1],[a,a+n+1,a+n]);}
+  return {positions,triangles};
+}
+/** Preserve locked weights while redistributing the remaining budget. */
+export function normalizeWithLocks(values:VertexInfluence[],vertex:MeshVertex,bones:Bone2[],max=4):VertexInfluence[]{
+  const locks=new Set(vertex.lockedInfluences??[]);
+  const fixed=vertex.influences.filter(i=>locks.has(i.boneId)&&bones.some(b=>b.id===i.boneId));
+  const budget=Math.max(0,1-fixed.reduce((sum,i)=>sum+i.weight,0));
+  const free=normalizeInfluences(values.filter(i=>!locks.has(i.boneId)),bones,Math.max(0,max-fixed.length));
+  return [...fixed.map(i=>({...i})),...free.map(i=>({...i,weight:i.weight*budget}))];
+}
+export function smoothMeshVertex(mesh:ArtworkMesh,index:number,bones:Bone2[],max=4):ArtworkMesh{
+  const v=mesh.vertices[index];if(!v)throw new Error('Missing vertex');
+  const neighbors=new Set<number>([index]);
+  for(const face of mesh.triangles)if(face.includes(index))face.forEach(i=>neighbors.add(i));
+  const values=[...neighbors].flatMap(i=>mesh.vertices[i].influences.map(w=>({...w,weight:w.weight/neighbors.size})));
+  return {...mesh,vertices:mesh.vertices.map((item,i)=>i===index?{...item,influences:normalizeWithLocks(values,item,bones,max)}:item)};
+}
+export function removeArtworkMesh(layer:AnimationLayer,frame:number,meshId:string):AnimationLayer{
+  if(layer.locked)throw new Error('Cannot edit a locked layer');
+  const exposure=exposureAtFrame(layer,frame);
+  return {...layer,cels:layer.cels.map(c=>c.id===exposure?.sourceCelId?{...c,meshes:c.meshes.filter(m=>m.id!==meshId)}:c)};
 }
