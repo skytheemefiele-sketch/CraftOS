@@ -467,6 +467,11 @@ try {
   assert.equal(await page.getByLabel('Maximum bone influences',{exact:true}).inputValue(),'2');
   await page.getByRole('button',{name:'Refine mesh',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Refine mesh',exact:true}).isEnabled(),true);
+  await page.getByLabel('Joint falloff',{exact:true}).selectOption('smooth');
+  assert.equal(await page.getByLabel('Joint falloff',{exact:true}).inputValue(),'smooth');
+  await page.getByLabel('Corrective shape',{exact:true}).selectOption('Elbow');
+  await page.getByLabel('Corrective driver angle',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Remove corrective',exact:true}).click();
   await page.getByRole('button',{name:'Smooth weights',exact:true}).click();
   await page.getByRole('button',{name:'Lock influence',exact:true}).click();
   await page.getByRole('button',{name:'Unlock influence',exact:true}).click();
@@ -867,6 +872,9 @@ try {
   await page.keyboard.press('h');
   await page.locator('.canvas-hint').getByText('VIEW',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Help',exact:true}).click();
+  await page.getByLabel('Workspace density',{exact:true}).selectOption('compact');
+  assert.equal(await page.locator('main.app-shell').evaluate(el=>el.classList.contains('compact-workspace')),true);
+  await page.getByLabel('Workspace density',{exact:true}).selectOption('comfortable');
   await page.getByRole('button',{name:'Help',exact:true}).click();
   console.log('Tool intent labels, shape instructions and keyboard shortcuts');
 
@@ -889,6 +897,8 @@ try {
   await tl.getByLabel('Cel exposure hold frames').fill('3');
   await tl.getByRole('button',{name:'Insert frame (all tracks)',exact:true}).click();
   await tl.getByRole('button',{name:'Delete frame (all tracks)',exact:true}).click();
+  await tl.locator('.exposure-block[title="Frame 1 · hold 2"]').waitFor();
+  console.log('P3-03: deleting the first frame of a held cel preserves the remaining hold');
   await page.getByRole('tab',{name:'Frame',exact:true}).click();
   await page.getByLabel('Frame pose interpolation',{exact:true}).waitFor();
   await page.getByText('FRAME PROPERTIES',{exact:true}).waitFor();
