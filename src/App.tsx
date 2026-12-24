@@ -739,8 +739,12 @@ export default function App() {
         for(let index=1;index<points.length;index++){const previous=points[index-1],current=points[index];ctx.beginPath();ctx.moveTo(previous.x*w,previous.y*h);if(previous.handleOut||current.handleIn){const a=previous.handleOut??previous,b=current.handleIn??current;ctx.bezierCurveTo(a.x*w,a.y*h,b.x*w,b.y*h,current.x*w,current.y*h);}else ctx.lineTo(current.x*w,current.y*h);const pressure=((previous.pressure??0.5)+(current.pressure??0.5))/2;ctx.lineWidth=pressureWidth(width,pressure);ctx.stroke();}
         ctx.restore();
       };
-      layers.forEach(stackLayer=>{
-        ctx.save();applyLayerClip(stackLayer);
+      layers.forEach(rawLayer=>{
+        const stackLayer=sampleLayer(studioKeys,currentFrame,rawLayer);
+        ctx.save();
+        const tr=stackLayer.layerTransform??identityLayerTransform();
+        ctx.translate(tr.x*w,tr.y*h);ctx.rotate(tr.rotation*Math.PI/180);ctx.scale(tr.scale,tr.scale);ctx.translate(-w/2,-h/2);
+        applyLayerClip(stackLayer);
         drawRasterLayer(stackLayer);
         strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
         const layer=stackLayer;
