@@ -674,8 +674,14 @@ export default function App() {
     }
     // A blank document has no visible starter rig, but its artwork must still render.
     if (!showCharacter) {
-      const drawBlankStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, strokeOpacity=1,tip:'round'|'square'='round',texture=0) => {
+      const drawBlankStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, strokeOpacity=1,tip:'round'|'square'='round',texture=0,mesh?:ArtworkMesh) => {
         if (points.length < 2) return;
+        if(mesh&&animationDocument?.bones.length){
+          const poses=new Map<string,{start:Vec2;end:Vec2}>();
+          for(const bone of animationDocument.bones){const pose=resolveCustomPose(bone.id);if(pose)poses.set(bone.id,{start:{x:pose.start.x/w,y:pose.start.y/h},end:{x:pose.end.x/w,y:pose.end.y/h}});}
+          const map=(p:Vec2)=>deformPointWithArtworkMesh(p,mesh,animationDocument.bones,poses);
+          points=points.map(p=>({...p,...map(p),handleIn:p.handleIn?map(p.handleIn):undefined,handleOut:p.handleOut?map(p.handleOut):undefined}));
+        }
         ctx.save();ctx.globalAlpha*=clamp(strokeOpacity,0,1);
         if(fillColor){ctx.beginPath();ctx.moveTo(points[0].x*w,points[0].y*h);for(let i=1;i<points.length;i++){const previous=points[i-1],current=points[i];if(previous.handleOut||current.handleIn){const a=previous.handleOut??previous,b=current.handleIn??current;ctx.bezierCurveTo(a.x*w,a.y*h,b.x*w,b.y*h,current.x*w,current.y*h);}else ctx.lineTo(current.x*w,current.y*h);}ctx.closePath();ctx.fillStyle=fillColor;ctx.fill();}
         ctx.strokeStyle=color;ctx.lineCap=tip;ctx.lineJoin='round';ctx.setLineDash(texture>0?[Math.max(1,2+texture*5),Math.max(0.5,texture*3)]:[]);
@@ -698,7 +704,7 @@ export default function App() {
         if(!visible)return;
         ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;
         ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';
-        drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,stroke.opacity,stroke.tip,stroke.texture);
+        drawBlankStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,stroke.opacity,stroke.tip,stroke.texture,meshForLayerFrame(layer.id,currentFrame));
         ctx.restore();
       });
       });
