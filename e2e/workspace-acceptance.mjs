@@ -407,6 +407,12 @@ try {
   await lock.check();assert.equal(await lock.isChecked(),true);
   assert.equal(await pivotX.isDisabled(),true);
   await lock.uncheck();await visible.uncheck();assert.equal(await visible.isChecked(),false);await visible.check();
+  const strength=page.getByLabel('Bone binding strength',{exact:true});
+  await strength.fill('0.65');assert.equal(Number(await strength.inputValue()),0.65);
+  await page.getByLabel('Custom bone name',{exact:true}).fill('Inspector test bone');
+  assert.equal(await page.getByLabel('Custom bone name',{exact:true}).inputValue(),'Inspector test bone');
+  assert.equal(await page.getByLabel('Custom bone length',{exact:true}).isVisible(),true);
+  assert.equal(await page.getByLabel('Custom bone rotation',{exact:true}).isVisible(),true);
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
   console.log('P1-22: create and remove an independent root');
   await page.getByLabel('Library asset name',{exact:true}).fill('Acceptance rig');
