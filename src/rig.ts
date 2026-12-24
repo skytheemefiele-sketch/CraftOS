@@ -58,6 +58,8 @@ export type SceneChunk = {
   glowEnabled?: boolean;
   onionRange?: number;
   onionOpacity?: number;
+  maxBoneInfluences?: number;
+  sceneMarkers?: Array<{frame:number;label:string}>;
   onionSettings?: { drawing: {enabled:boolean; previous:number; next:number; opacity:number; tint:string}; rig: {enabled:boolean; previous:number; next:number; opacity:number; tint:string} };
   customRigBinding?: boolean;
   /** Whether the starter character/rig is visible in this document. */
