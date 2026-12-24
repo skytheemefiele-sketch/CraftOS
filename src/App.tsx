@@ -1845,12 +1845,12 @@ export default function App() {
               <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button><button className="small-action" onClick={()=>{setZoom(100);setViewportPan({x:0,y:0});}}>Fit stage</button>
               <button className="small-action" onClick={()=>setShowGrid(v=>!v)}>{showGrid?'Hide grid':'Show grid'}</button>
               <button className="small-action" onClick={()=>setOnionSkin(v=>!v)}>{onionSkin?'Onion on':'Onion off'}</button>
-              <details><summary>Onion settings</summary>{(['drawing','rig'] as const).map(kind=><fieldset key={kind}><legend>{kind==='drawing'?'Drawing':'Rig'} onion</legend>
+              <details style={{position:'relative',zIndex:1100}}><summary>Onion settings</summary><div style={{position:'fixed',top:110,right:20,zIndex:1100,background:'#202734',color:'#fff',padding:12,maxHeight:'65vh',overflowY:'auto'}}>{(['drawing','rig'] as const).map(kind=><fieldset key={kind}><legend>{kind==='drawing'?'Drawing':'Rig'} onion</legend>
                 <label><input type="checkbox" aria-label={kind+' onion enabled'} checked={onionSettings[kind].enabled} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],enabled:e.target.checked}}))}/> Enabled</label>
                 {(['previous','next'] as const).map(side=><label key={side}>{side} <input aria-label={kind+' onion '+side} type="number" min="0" max="8" value={onionSettings[kind][side]} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],[side]:clamp(Math.round(Number(e.target.value)||0),0,8)}}))}/></label>)}
                 <label>Opacity <input aria-label={kind+' onion opacity'} type="range" min="0" max="1" step="0.01" value={onionSettings[kind].opacity} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],opacity:Number(e.target.value)}}))}/></label>
                 <label>Tint <input aria-label={kind+' onion tint'} type="color" value={onionSettings[kind].tint} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],tint:e.target.value}}))}/></label>
-              </fieldset>)}</details>
+              </fieldset>)}</div></details>
               <button className="small-action" onClick={()=>scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>
               <button className="small-action" onClick={()=>audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>
               <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/>
