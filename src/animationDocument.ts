@@ -27,8 +27,8 @@ export type Bone2 = {
   constraint?: { min:number; max:number };
 };
 export type VertexInfluence = { boneId: string; weight: number };
-export type MeshVertex = { position: Vec2; influences: VertexInfluence[]; pinned?: boolean; lockedInfluences?: string[]; corrective?: { boneId:string; offset:Vec2; angle:number; name?:string } };
-export type ArtworkMesh = { id: string; layerId: string; binding?: 'rigid'|'mesh'; rigidBoneId?: string; bindBones?: Bone2[]; bindAngles?: Record<string,number>; bindRigBones?: Bone[]; vertices: MeshVertex[]; triangles: [number, number, number][] };
+export type MeshVertex = { freeOffset?: Vec2; position: Vec2; influences: VertexInfluence[]; pinned?: boolean; lockedInfluences?: string[]; corrective?: { boneId:string; offset:Vec2; angle:number; name?:string } };
+export type ArtworkMesh = { deformation?: { mode:'bone'|'curve'|'envelope'|'freeform'; amount:number; radius:number }; id: string; layerId: string; binding?: 'rigid'|'mesh'; rigidBoneId?: string; bindBones?: Bone2[]; bindAngles?: Record<string,number>; bindRigBones?: Bone[]; vertices: MeshVertex[]; triangles: [number, number, number][] };
 export type CelExposure = { id: string; frame: number; sourceCelId: string; hold: number };
 export type DrawingCel = {
   id: string;
@@ -704,7 +704,7 @@ export function deformPointWithArtworkMesh(point:Vec2,mesh:ArtworkMesh,bones:Bon
     if(u< -1e-8||v< -1e-8||w< -1e-8)continue;
     const result={...point};
     for(const [vertex,weight] of [[a,u],[b,v],[c,w]] as const){
-      const posed=deformMeshVertex(vertex,bones,poses);
+      const posed=deformArtworkVertex(vertex,mesh,bones,poses);
       result.x+=(posed.x-vertex.position.x)*weight;
       result.y+=(posed.y-vertex.position.y)*weight;
     }
@@ -716,11 +716,40 @@ export function deformPointWithArtworkMesh(point:Vec2,mesh:ArtworkMesh,bones:Bon
   let dx=0,dy=0,total=0;
   for(const {vertex,distance} of candidates){
     const weight=1/Math.max(1e-12,distance*distance);
-    const posed=deformVertex(vertex.position,vertex.influences,bones,poses);
+    const posed=deformArtworkVertex(vertex,mesh,bones,poses);
     dx+=(posed.x-vertex.position.x)*weight;dy+=(posed.y-vertex.position.y)*weight;total+=weight;
   }
   return total?{x:point.x+dx/total,y:point.y+dy/total}:{...point};
 }
+/** Apply a mode-specific displacement after standard skinning. */
+export function deformArtworkVertex(vertex:MeshVertex,mesh:ArtworkMesh,bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):Vec2 {
+  const base=deformMeshVertex(vertex,bones,poses), settings=mesh.deformation;
+  if(vertex.pinned||!settings||settings.mode==='bone')return base;
+  const amount=Math.max(-2,Math.min(2,settings.amount));
+  if(settings.mode==='freeform')return {x:base.x+(vertex.freeOffset?.x??0)*amount,y:base.y+(vertex.freeOffset?.y??0)*amount};
+  let dx=0,dy=0,total=0;
+  for(const bone of bones){
+    const pose=poses.get(bone.id);if(!pose)continue;
+    const a=bone.bindStart,b=bone.bindEnd,vx=b.x-a.x,vy=b.y-a.y,len2=vx*vx+vy*vy;if(len2<1e-10)continue;
+    const t=Math.max(0,Math.min(1,((vertex.position.x-a.x)*vx+(vertex.position.y-a.y)*vy)/len2));
+    const dist=Math.hypot(vertex.position.x-a.x-t*vx,vertex.position.y-a.y-t*vy);
+    const radius=Math.max(.001,settings.radius);
+    const weight=Math.max(0,1-dist/radius);if(!weight)continue;
+    if(settings.mode==='envelope'){
+      const w=weight*weight;
+      dx+=((pose.start.x-a.x)*(1-t)+(pose.end.x-b.x)*t)*w;
+      dy+=((pose.start.y-a.y)*(1-t)+(pose.end.y-b.y)*t)*w;total+=w;
+    }else{
+      const angle=Math.atan2(pose.end.y-pose.start.y,pose.end.x-pose.start.x)-Math.atan2(vy,vx);
+      const bend=Math.sin(angle)*4*t*(1-t)*weight*Math.sqrt(len2);
+      dx+=-vy/Math.sqrt(len2)*bend;dy+=vx/Math.sqrt(len2)*bend;total+=1;
+    }
+  }
+  if(!total)return base;
+  const divisor=settings.mode==='envelope'?Math.max(1,total):total;
+  return {x:base.x+amount*dx/divisor,y:base.y+amount*dy/divisor};
+}
+
 /** Pins hold a vertex at its bind position. Correctives are driven by the
  * selected bone's change in world angle, reaching full offset at the target angle. */
 export function deformMeshVertex(vertex:MeshVertex,bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):Vec2 {
