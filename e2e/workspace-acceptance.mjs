@@ -1071,9 +1071,9 @@ try {
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'Paint layer',exact:true}).click();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
-  await libraryStage.scrollIntoViewIfNeeded();const rb=await libraryStage.boundingBox();assert.ok(rb);
-  await page.mouse.move(rb.x+rb.width*.3,rb.y+rb.height*.4);await page.mouse.down();
-  await page.mouse.move(rb.x+rb.width*.6,rb.y+rb.height*.6,{steps:10});await page.mouse.up();
+  await libraryStage.scrollIntoViewIfNeeded();const rasterBounds=await libraryStage.boundingBox();assert.ok(rasterBounds);
+  await page.mouse.move(rasterBounds.x+rasterBounds.width*.3,rasterBounds.y+rasterBounds.height*.4);await page.mouse.down();
+  await page.mouse.move(rasterBounds.x+rasterBounds.width*.6,rasterBounds.y+rasterBounds.height*.6,{steps:10});await page.mouse.up();
   await page.waitForTimeout(1200);
   const rasterData=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('craftos-local');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});const docs=await new Promise((resolve,reject)=>{const q=db.transaction('animation-documents').objectStore('animation-documents').getAll();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});db.close();return docs.some(d=>d.layers?.some(l=>l.type==='raster'&&l.id.startsWith('raster-')&&l.imageDataUrl));});
   assert.ok(rasterData,'raster paint layer persists separately');
