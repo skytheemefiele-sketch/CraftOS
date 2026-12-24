@@ -126,8 +126,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P0-15 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Add touch-friendly hit targets, pointer capture/cancel handling and stylus/mouse fallbacks.
 - Status: **PARTIAL**
-- Implementation evidence: Pointer capture, pointer cancellation cleanup, pinch zoom and mouse pressure fallback are present. Touch target sizing and real stylus/device acceptance remain unverified.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Implementation evidence: Pointer capture, cancellation and lost-capture cleanup, pinch zoom, coarse-pointer control sizing, device-specific hit radii and normalized mouse/stylus pressure fallbacks are present. Physical touch/stylus acceptance remains unverified.
+- Regression/acceptance evidence: [CI run 51604983724](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51604983724) passed on bb4f2772c327d00b7581ca0471a49c0d4e790f13, including pointer pressure and hit-radius tests. Physical-device acceptance remains pending.
 
 ### P0-16 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Make shortcuts and tooltips discoverable; show the active tool name and cursor intent.
