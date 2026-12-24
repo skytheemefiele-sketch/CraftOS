@@ -1066,7 +1066,7 @@ export default function App() {
   };
   const bindActiveLayerMesh=()=>{
     const scene=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
-    const base=animationDocument??sceneToAnimationDocument(scene,currentFrame);
+    const base=mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame);
     const bones:Bone2[]=base.bones.length?base.bones:rig.bones.filter(bone=>bone.start&&bone.end).map(bone=>createBone(bone.id,bone.name,bone.start!,bone.end!,bone.parentId));
     if(!bones.length){setCloudError('Create at least one custom bone before binding weights.');return;}
     const layer=base.layers.find(item=>item.id===activeLayerId);if(!layer)return;
