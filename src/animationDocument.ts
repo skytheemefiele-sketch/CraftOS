@@ -892,7 +892,7 @@ export function artworkBoundsMesh(layer:AnimationLayer,frame:number,resolution=3
   const exposure=exposureAtFrame(layer,frame),cel=layer.cels.find(c=>c.id===exposure?.sourceCelId);
   const points=cel?.strokes.flatMap(s=>s.points)??[];
   if(layer.imageDataUrl){
-    const t=layer.imageTransform??{x:0,y:0,scale:1,rotation:0};
+    const t=layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0};
     const co=Math.cos(t.rotation*Math.PI/180),si=Math.sin(t.rotation*Math.PI/180);
     const fit=Math.min(documentAspect/imageAspect,1)*t.scale,iw=fit*imageAspect/documentAspect,ih=fit;
     for(const x of [-iw/2,iw/2])for(const y of [-ih/2,ih/2])points.push({x:t.x+x*co-y*si/documentAspect,y:t.y+x*si*documentAspect+y*co});
