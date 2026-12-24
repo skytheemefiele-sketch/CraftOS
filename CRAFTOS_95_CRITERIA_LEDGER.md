@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **75 verified, 20 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **76 verified, 19 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -180,8 +180,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P0-24 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Bone/Rig Select is active: selected bone name, parent, pivot, angle, length, strength/weight, lock/visibility and constraints.
 - Status: **PARTIAL**
-- Implementation evidence: Selected custom bone inspector exposes name, parent, rotation, length and angular limits. Full strength, lock and visibility controls not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Bone inspector exposes name, angle, length, strength, pivot, lock, visibility and angular constraints.
+- Regression/acceptance evidence: Browser acceptance now checks strength, name, length, rotation, lock and visibility in CI 51589121039; complete parent and constraint acceptance remains pending.
 
 ### P0-25 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Mesh is active: mesh resolution, add/subdivide, vertex/edge/face mode, selected vertex weights, brush radius/strength and weight operations.
@@ -363,8 +363,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P1-25 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Pivot/rest-pose editing and visible joint/pivot labels.
 - Status: **PARTIAL**
-- Implementation evidence: Bone pivot and rest controls exist for some rig workflows; visible labels and complete custom rest-pose editing not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Bind pose now captures and restores custom bone pivots and geometry; pivot editing controls exist.
+- Regression/acceptance evidence: Geometry restoration unit tests and browser bind pose controls passed in CI 51589121039. Visible joint/pivot labels still require acceptance.
 
 ### P1-26 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Angle limits, pin/target, preferred bend, stretch and rotation-inheritance constraints.
@@ -387,14 +387,14 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P2-01 — P2 — Artwork binding and deformation
 - Requirement: Bind selected drawing layers to selected skeleton; never require preset character data.
 - Status: **PARTIAL**
-- Implementation evidence: Multi-layer selection and binding are integrated; new regression tests bind two independent layers and reject locked layers.
-- Regression/acceptance evidence: Multi-layer browser acceptance still pending; unit tests passed in CI 51587913611.
+- Implementation evidence: Multi-layer selection and binding are integrated; regression tests bind two independent layers and reject locked layers.
+- Regression/acceptance evidence: Unit tests passed in CI 51589121039; multi-layer browser acceptance still pending.
 
 ### P2-02 — P2 — Artwork binding and deformation
 - Requirement: Explicit bind-pose capture and reset/rebind workflow.
-- Status: **PARTIAL**
-- Implementation evidence: Capture bind pose and reset angles controls exist; bind pose snapshots are tested.
-- Regression/acceptance evidence: Browser controls passed in CI 51587466393; full position/length reset still needs acceptance.
+- Status: **VERIFIED**
+- Implementation evidence: Bind pose capture persists bone geometry and angles; reset restores length, endpoints, pivot and parent links without overwriting appearance. Legacy angle-only snapshots remain supported.
+- Regression/acceptance evidence: Unit tests verify geometry, hierarchy, deep copies and legacy fallback; browser exercises capture/reset. CI 51589121039 passed.
 
 ### P2-03 — P2 — Artwork binding and deformation
 - Requirement: Separate layer binding (rigid follow) from point/mesh binding (deform).
@@ -466,7 +466,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Requirement: Raster/image-layer binding and deformation.
 - Status: **PARTIAL**
 - Implementation evidence: Raster layer mesh rendering uses affine triangle warping; regression tests cover image bounds and affine mapping.
-- Regression/acceptance evidence: CI 51587913611 passed; browser pixel-level raster deformation acceptance remains pending.
+- Regression/acceptance evidence: CI 51589121039 passed; browser pixel-level raster deformation acceptance remains pending.
 
 ### P2-15 — P2 — Artwork binding and deformation
 - Requirement: Unbind without losing original art; validate references and topology before save/export.
