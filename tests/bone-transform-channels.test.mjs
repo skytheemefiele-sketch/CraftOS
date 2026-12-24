@@ -1,0 +1,21 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+const source=await readFile(new URL('../src/animationDocument.ts',import.meta.url),'utf8');
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}});
+const {createAnimationDocument,createBone,animationDocumentFrameToScene,sceneToAnimationDocument}=await import('data:text/javascript;base64,'+Buffer.from(compiled.outputText).toString('base64'));
+const rig={version:1,id:'r',name:'Rig',root:{x:.5,y:.5},target:{x:.5,y:.5},bones:[]};
+const scene={version:1,id:'test',name:'Test',fps:24,durationFrames:72,updatedAt:0,rig,drawings:[],keyframes:[],layers:[{id:'layer-1',name:'Drawing',visible:true,opacity:1}]};
+test('bone offsets and scale survive conversion and interpolate',()=>{
+ const doc=createAnimationDocument();doc.id='test';
+ doc.bones=[createBone('b','Bone',{x:.2,y:.2},{x:.4,y:.2})];
+ doc.poseKeyframes=[{id:'a',frame:0,easing:'linear',poses:[{boneId:'b',angle:0,position:{x:0,y:0},scale:1}]},{id:'b',frame:10,easing:'linear',poses:[{boneId:'b',angle:1,position:{x:.2,y:.4},scale:2}]}];
+ const result=animationDocumentFrameToScene(doc,scene,5);
+ const bone=result.rig.bones.find(b=>b.id==='b');
+ assert.deepEqual(bone.poseOffset,{x:.1,y:.2});assert.equal(bone.stretch,1.5);
+ assert.deepEqual(result.keyframes[1].boneOffsets.b,{x:.2,y:.4});assert.equal(result.keyframes[1].boneScales.b,2);
+ const round=sceneToAnimationDocument(result);
+ assert.deepEqual(round.poseKeyframes[1].poses.find(p=>p.boneId==='b').position,{x:.2,y:.4});
+ assert.equal(round.poseKeyframes[1].poses.find(p=>p.boneId==='b').scale,2);
+});
