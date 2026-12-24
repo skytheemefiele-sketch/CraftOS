@@ -542,8 +542,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P3-11 — P3 — Real animation timeline and exposure sheet
 - Requirement: Drawing onion skin and rig onion skin independently configurable, with previous/next range, tint and opacity.
 - Status: **PARTIAL**
-- Implementation evidence: Onion skin toggle, range and opacity state exist; independent drawing and rig configuration not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Independent drawing and rig onion controls now expose enable, previous/next ranges, opacity and tint, with scene persistence and legacy defaults. Drawing ghosts and legacy rig ghosts use separate settings. Custom rig ghost rendering and full visual acceptance remain outstanding.
+- Regression/acceptance evidence: Chromium independent control interaction passed in CI run 51537504660 on 970f20e93e88d2f0b463670fdc57e248183a7c9e. Earlier run 51537139254 failed due to popup stacking; fixed. Retain PARTIAL until custom rig ghost rendering and visual/persistence acceptance are complete.
 
 ### P3-12 — P3 — Real animation timeline and exposure sheet
 - Requirement: Deterministic frame evaluation independent of React render timing.
@@ -779,3 +779,7 @@ No criterion is marked complete by this file's creation. Record each status tran
 
 ## Fill acceptance
 - P1-06 verified against [CI run 51390526662](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51390526662), including persisted fill on actual closed artwork. Browser test now recalculates canvas bounds after inspector changes.
+
+## Independent onion controls batch
+- P3-11 remains PARTIAL: independent drawing/rig settings and drawing/legacy-rig ghost rendering added; Chromium controls pass [CI 51537504660](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51537504660). Custom rig ghost rendering and visual/persistence acceptance still needed.
+- Recount: {"VERIFIED":53,"PARTIAL":42}.
