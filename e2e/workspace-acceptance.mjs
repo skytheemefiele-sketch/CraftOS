@@ -440,7 +440,12 @@ try {
   assert.ok(await boneSelect.locator('option').count()>1);
   await boneSelect.selectOption({index:1});
   await page.getByLabel('Weight paint mode',{exact:true}).selectOption({index:1});
-  await page.mouse.click(bounds.x+bounds.width*.5,bounds.y+bounds.height*.5);
+  await page.getByLabel('Maximum bone influences',{exact:true}).fill('2');
+  const weightBounds=await libraryStage.boundingBox();assert.ok(weightBounds);
+  await page.mouse.click(weightBounds.x+weightBounds.width*.5,weightBounds.y+weightBounds.height*.5);
+  await page.getByLabel('Selected vertex influences',{exact:true}).waitFor();
+  assert.ok((await page.getByLabel('Selected vertex influences',{exact:true}).innerText()).includes('%'));
+  assert.equal(await page.getByLabel('Maximum bone influences',{exact:true}).inputValue(),'2');
   await page.getByRole('button',{name:'Refine mesh',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Refine mesh',exact:true}).isEnabled(),true);
   console.log('P2-06: automatic binding followed by editable weight painting');
