@@ -897,6 +897,8 @@ try {
   await tl.getByLabel('Cel exposure hold frames').fill('3');
   await tl.getByRole('button',{name:'Insert frame (all tracks)',exact:true}).click();
   await tl.getByRole('button',{name:'Delete frame (all tracks)',exact:true}).click();
+  await tl.locator('.exposure-block[title="Frame 1 · hold 3"]').waitFor();
+  await tl.getByRole('button',{name:'Delete frame (all tracks)',exact:true}).click();
   await tl.locator('.exposure-block[title="Frame 1 · hold 2"]').waitFor();
   console.log('P3-03: deleting the first frame of a held cel preserves the remaining hold');
   await page.getByRole('tab',{name:'Frame',exact:true}).click();
