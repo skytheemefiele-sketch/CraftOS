@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **63 verified, 32 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **68 verified, 27 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -521,21 +521,21 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-08 — P3 — Real animation timeline and exposure sheet
 - Requirement: Graph editor with Bezier handles and per-channel interpolation.
-- Status: **PARTIAL**
-- Implementation evidence: Graph UI displays sampled curves and per-channel easing; editable Bezier handles not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Graph editor supports per-channel custom cubic Bézier handles with four editable normalized coordinates; sampled graph and pose evaluation use the curve.
+- Regression/acceptance evidence: [CI 51580717451](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51580717451) passed at 2b56e323d27fe6f7c91e3723038838a8cbc6c034, including unit tests, typecheck, build and Chromium workspace acceptance.
 
 ### P3-09 — P3 — Real animation timeline and exposure sheet
 - Requirement: Stepped/constant holds, linear, easing and custom curves.
-- Status: **PARTIAL**
-- Implementation evidence: Pose key UI supports hold, linear and easing options; custom curve editing not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Stepped, linear, ease-in/out and custom Bézier interpolation are supported. Curve coordinates are stored in scene and animation-document pose keys; unit tests cover endpoints, handles, hold and fallback.
+- Regression/acceptance evidence: [CI 51580717451](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51580717451) passed at 2b56e323d27fe6f7c91e3723038838a8cbc6c034, including unit tests, typecheck, build and Chromium workspace acceptance.
 
 ### P3-10 — P3 — Real animation timeline and exposure sheet
 - Requirement: Copy/paste keys, move/scale key ranges, retime, reverse, repeat/cycle.
-- Status: **PARTIAL**
-- Implementation evidence: retimePoseKey moves a pose key; broader range copy, scale, reverse and cycle operations not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Pose-key range tools support copy, paste, move, scale, reverse and repeat, with collision and timeline-bound validation; single-key retiming and copy/paste remain available.
+- Regression/acceptance evidence: [CI 51580717451](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51580717451) passed at 2b56e323d27fe6f7c91e3723038838a8cbc6c034, including unit tests, typecheck, build and Chromium workspace acceptance.
 
 ### P3-11 — P3 — Real animation timeline and exposure sheet
 - Requirement: Drawing onion skin and rig onion skin independently configurable, with previous/next range, tint and opacity.
@@ -551,9 +551,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-13 — P3 — Real animation timeline and exposure sheet
 - Requirement: Audio waveform, scrubbing, offsets and sync markers.
-- Status: **PARTIAL**
-- Implementation evidence: Audio import, waveform, offset and sync marker UI exist; scrubbing and synchronized playback need browser acceptance.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Audio import, decoded waveform, click-to-scrub, offset, sync markers and playback synchronization are integrated; browser acceptance imports a generated WAV and exercises waveform, offset, marker and playback.
+- Regression/acceptance evidence: [CI 51580717451](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51580717451) passed at 2b56e323d27fe6f7c91e3723038838a8cbc6c034, including unit tests, typecheck, build and Chromium workspace acceptance.
 
 ### P4-01 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Scene camera object with pan, zoom, rotation, framing, safe zones and camera keyframes.
@@ -581,9 +581,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-05 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Real-time playback with performance diagnostics.
-- Status: **PARTIAL**
-- Implementation evidence: Playback uses performance.now and playbackFrame; dedicated performance diagnostics and real-time performance acceptance are not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Real-time playback uses requestAnimationFrame and elapsed time; live diagnostics report callback Hz and slow callbacks per sample. Chromium acceptance verifies live diagnostics during playback.
+- Regression/acceptance evidence: [CI 51580717451](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51580717451) passed at 2b56e323d27fe6f7c91e3723038838a8cbc6c034, including unit tests, typecheck, build and Chromium workspace acceptance.
 
 ### P4-06 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Image sequence and transparent PNG export.
@@ -791,3 +791,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Verified: P3-11, P4-07, P4-08, P4-09, P4-11.
 - [CI 51575330013](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51575330013) passed at b7b0f673ffc9594af53e5bc92922a06764774d7b. Browser acceptance includes custom rig ghost rendering, animated GIF/WebP decoding, work-area frame count, WebM output, MP4 output or codec fallback, and legacy migration. Existing recovery-history acceptance also passed.
 - Recount: {"VERIFIED":63,"PARTIAL":32}; 32 open of 95.
+
+## Timeline curves, ranges and playback batch
+- Verified: P3-08, P3-09, P3-10, P3-13, P4-05.
+- [CI 51580717451](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51580717451) passed at 2b56e323d27fe6f7c91e3723038838a8cbc6c034. Browser acceptance covers custom curve controls, range copy/paste, generated WAV waveform, audio offset, sync marker, scrubbing and live playback diagnostics. Unit tests cover cubic interpolation.
+- Recount: {"VERIFIED":68,"PARTIAL":27}; 27 open of 95.
