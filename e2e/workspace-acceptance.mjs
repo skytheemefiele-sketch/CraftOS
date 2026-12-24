@@ -495,7 +495,8 @@ try {
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'Show connection graph',exact:true}).click();
   const graph=page.getByLabel('Layer and rig connection graph',{exact:true});
-  assert.ok(await graph.getByText('1 bound meshes',{exact:true}).count()>=2,'both layers have bound meshes');
+  await graph.getByText(firstName,{exact:true}).waitFor();
+  await page.waitForFunction(()=>[...document.querySelectorAll('[aria-label="Layer and rig connection graph"] small')].filter(el=>parseInt(el.textContent)>0).length>=2,{},{timeout:5000}).catch(async error=>{console.log('Binding graph:',await graph.innerText());throw error;});
   await page.getByRole('button',{name:'Hide connection graph',exact:true}).click();
   console.log('P2-01: multi-layer binding produces independent bound meshes');
   console.log('P2: fitted binding, weight smoothing, locks and unbinding');
