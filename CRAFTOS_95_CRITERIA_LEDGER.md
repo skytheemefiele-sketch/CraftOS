@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **81 verified, 14 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **84 verified, 11 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -23,6 +23,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Initial state: all 95 **UNVERIFIED** pending criterion-level source and acceptance review.
 
 ## Latest integrated CI evidence
+
+- [CI run 51598935097](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51598935097) passed on cdc038c3688a8eeb1e5798e7538ece29cf871bad. Three criteria promoted: P1-10, P2-11, P3-03. Recount: 84 verified, 11 partial, 0 not implemented (95 total). Corrective presets and workspace density are improved but remain partial.
 
 - [CI run 51593912016](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51593912016) passed on commit cb8ac25b73334d9abca276497f1414a601c1ea2f: unit tests, typecheck, build and Chromium acceptance, including vector transform handles, multi-layer binding and raster pixel deformation. Five criteria promoted. Recount: 81 verified, 14 partial, 0 not implemented (95 total).
 
@@ -274,9 +276,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-10 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Cutter/trim tool for overshoots and selected artwork.
-- Status: **PARTIAL**
-- Implementation evidence: Cut tool and splitStrokeAtPoint are present; complete selected-artwork trim workflow not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Cut splits a stroke at the pointer; selected strokes can be trimmed at either endpoint with undo.
+- Regression/acceptance evidence: Chromium verifies selected stroke trim, undo, cut and selection workflows; CI 51598935097 passed.
 
 ### P1-11 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Brush preview, reusable presets, import/export presets and reset-tool settings.
@@ -448,9 +450,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-11 — P2 — Artwork binding and deformation
 - Requirement: Pins/handles, joint falloff and local mesh constraints.
-- Status: **PARTIAL**
-- Implementation evidence: Pinned vertices and editable layer/rig connection controls exist. Joint falloff painting and local mesh constraint authoring remain incomplete.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Mesh vertices support pinning, influence locks, smoothing and selectable linear, smooth or constant joint falloff.
+- Regression/acceptance evidence: Mesh regression tests and Chromium exercise pin/weight controls, smoothing, locks and falloff selection; CI 51598935097 passed.
 
 ### P2-12 — P2 — Artwork binding and deformation
 - Requirement: Corrective shapes for shoulders, elbows, wrists, hips, knees and face.
@@ -490,9 +492,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-03 — P3 — Real animation timeline and exposure sheet
 - Requirement: Create blank frame, duplicate drawing, extend/hold exposure, insert, delete and ripple operations.
-- Status: **PARTIAL**
-- Implementation evidence: App.tsx calls createBlankCel, duplicateCel, removeExposure and shiftExposures; full ripple/hold behavior and interaction acceptance remain pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Timeline supports blank and duplicate cels, holds, exposure movement and clearing, and all-track ripple insertion/deletion. Deleting a held cel's first frame preserves its remaining hold.
+- Regression/acceptance evidence: Chromium exercises blank, duplicate, hold, move, clear, insert and delete, including held-cel start deletion; CI 51598935097 passed.
 
 ### P3-04 — P3 — Real animation timeline and exposure sheet
 - Requirement: Separate artwork exposures from bone-pose keys; both must coexist.
