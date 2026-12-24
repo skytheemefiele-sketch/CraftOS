@@ -357,7 +357,7 @@ export default function App() {
     };
     const customBones = rig.bones.filter(bone => bone.start && bone.end);
     const {customPose,resolveCustomPose}=createCustomPoseResolver(customBones);
-    if(customRigBinding&&animationDocument&&onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview){
+    if(customBones.length&&animationDocument&&onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview){
       const frames=new Set<number>();
       for(let n=1;n<=onionSettings.rig.previous;n++)frames.add(currentFrame-n);
       for(let n=1;n<=onionSettings.rig.next;n++)frames.add(currentFrame+n);
@@ -375,7 +375,7 @@ export default function App() {
     const scale = Math.min(w, h);
     const root = { x: rig.root.x * w, y: rig.root.y * h };
     const target = { x: rig.target.x * w, y: rig.target.y * h };
-    if (onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview&&!customRigBinding) {
+    if (onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview&&!customBones.length) {
       const ghostFrames = new Set<number>();
       for(let offset=1;offset<=onionSettings.rig.previous;offset++)ghostFrames.add(Math.max(0,currentFrame-offset));for(let offset=1;offset<=onionSettings.rig.next;offset++)ghostFrames.add(Math.min((animationDocument?.durationFrames??73)-1,currentFrame+offset));
       for (const ghostFrame of ghostFrames) {
