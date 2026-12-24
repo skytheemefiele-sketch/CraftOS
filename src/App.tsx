@@ -1101,7 +1101,7 @@ export default function App() {
         bound={...bound,cels:bound.cels.map(c=>c.id!==exposure?.sourceCelId?c:{...c,meshes:c.meshes.map((m,i)=>i!==c.meshes.length-1?m:{...captureMeshBindPose(m,bones,poses),bindAngles:Object.fromEntries(rig.bones.map(b=>[b.id,b.angle]))})})};
         return bound;
       });
-      setAnimationDocument({...base,bones,layers:next});setSelectedMeshVertex(null);setMeshSelection([]);setActiveTool('weight');setCloudError('Artwork bound. Select a bone, then paint vertex weights on the canvas.');
+      setAnimationDocument({...base,bones,layers:next});setSelectedMeshVertex(null);setMeshSelection([]);setActiveTool('weight');setCloudError('Mesh bound. Select a bone, then paint vertex weights on the canvas.');
     }catch(error){setCloudError(error instanceof Error?error.message:'Could not bind mesh');}
   };
   const captureActiveBindPose=()=>{
