@@ -455,6 +455,12 @@ try {
   assert.equal(await page.getByLabel('Maximum bone influences',{exact:true}).inputValue(),'2');
   await page.getByRole('button',{name:'Refine mesh',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Refine mesh',exact:true}).isEnabled(),true);
+  await page.getByRole('button',{name:'Capture bind pose',exact:true}).click();
+  await page.getByRole('button',{name:'Reset to bind pose',exact:true}).click();
+  await page.getByLabel('Binding mode',{exact:true}).selectOption('rigid');
+  await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
+  await page.getByLabel('Binding mode',{exact:true}).selectOption('mesh');
+  await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   await page.getByRole('button',{name:'Smooth weights',exact:true}).click();
   await page.getByRole('button',{name:'Lock influence',exact:true}).click();
   await page.getByRole('button',{name:'Unlock influence',exact:true}).click();
