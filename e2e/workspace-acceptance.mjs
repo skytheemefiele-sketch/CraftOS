@@ -857,7 +857,7 @@ try {
   await page.locator('canvas.rig-canvas').waitFor();
   const timeline=page.locator('.timeline');
   await timeline.getByLabel('Next frame',{exact:true}).click();
-  await timeline.getByRole('button',{name:'Add pose key',exact:true}).click();
+  await timeline.getByRole('button',{name:'+ Pose key',exact:true}).click();
   await page.getByLabel('Outgoing channel easing',{exact:true}).selectOption('custom');
   await page.getByLabel('Handle 1 X',{exact:true}).fill('0.4');
   await page.getByLabel('Handle 1 Y',{exact:true}).fill('0.8');
