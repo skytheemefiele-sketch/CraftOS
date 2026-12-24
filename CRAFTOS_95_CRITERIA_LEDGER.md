@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **53 verified, 42 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **63 verified, 32 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -539,9 +539,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-11 — P3 — Real animation timeline and exposure sheet
 - Requirement: Drawing onion skin and rig onion skin independently configurable, with previous/next range, tint and opacity.
-- Status: **PARTIAL**
-- Implementation evidence: Independent drawing and rig onion controls now expose enable, previous/next ranges, opacity and tint, with scene persistence and legacy defaults. Drawing ghosts and legacy rig ghosts use separate settings. Custom rig ghost rendering and full visual acceptance remain outstanding.
-- Regression/acceptance evidence: Chromium independent control interaction passed in CI run 51537504660 on 970f20e93e88d2f0b463670fdc57e248183a7c9e. Earlier run 51537139254 failed due to popup stacking; fixed. Retain PARTIAL until custom rig ghost rendering and visual/persistence acceptance are complete.
+- Status: **VERIFIED**
+- Implementation evidence: Independent drawing and rig controls persist in scene settings; custom skeleton ghosts sample adjacent pose frames and render even in blank artwork-first documents.
+- Regression/acceptance evidence: [CI 51575330013](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51575330013) passed at b7b0f673ffc9594af53e5bc92922a06764774d7b, including npm tests, typecheck, build and Chromium workspace acceptance.
 
 ### P3-12 — P3 — Real animation timeline and exposure sheet
 - Requirement: Deterministic frame evaluation independent of React render timing.
@@ -593,21 +593,21 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-07 — P4 — Scene, camera, compositing, export and polish
 - Requirement: GIF/WebP export where supported.
-- Status: **PARTIAL**
-- Implementation evidence: Animated GIF and WebP export are wired to bounded frame capture, with GIF89a and WebP RIFF/ANMF encoders. Browser output acceptance remains outstanding.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Bounded GIF and WebP frame capture and encoders integrated; browser checks validate signatures, animation chunks and decoded dimensions.
+- Regression/acceptance evidence: [CI 51575330013](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51575330013) passed at b7b0f673ffc9594af53e5bc92922a06764774d7b, including npm tests, typecheck, build and Chromium workspace acceptance.
 
 ### P4-08 — P4 — Scene, camera, compositing, export and polish
 - Requirement: MP4/WebM export with capability detection, fallback notices and memory-safe rendering.
-- Status: **PARTIAL**
-- Implementation evidence: WebM MediaRecorder MIME detection and MP4 export via mediabunny exist; memory safety and codec/browser acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: WebM MIME detection and MP4 codec detection, direct-file streaming and bounded in-memory fallback; WebM duration/byte limits and empty-recording errors. Browser checks validate WebM signature and MP4 output or explicit codec-unavailable notice.
+- Regression/acceptance evidence: [CI 51575330013](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51575330013) passed at b7b0f673ffc9594af53e5bc92922a06764774d7b, including npm tests, typecheck, build and Chromium workspace acceptance.
 
 ### P4-09 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Export current frame, work area or full scene; include/exclude audio and transparent background.
-- Status: **PARTIAL**
-- Implementation evidence: Export range selector supports full scene or work area for frame sequence, animated image, sprite sheet and video exports; video audio inclusion toggle added. Browser acceptance pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Current-frame PNG, full scene and inclusive work-area export; video audio toggle and transparent PNG controls. Browser checks decode PNG alpha and validate work-area ZIP frame count and animated/video exports.
+- Regression/acceptance evidence: [CI 51575330013](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51575330013) passed at b7b0f673ffc9594af53e5bc92922a06764774d7b, including npm tests, typecheck, build and Chromium workspace acceptance.
 
 ### P4-10 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Keyboard shortcuts, undo/redo across all operations, screen-reader labels and configurable workspace density.
@@ -617,9 +617,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-11 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Autosave recovery and versioned document migration tests.
-- Status: **PARTIAL**
-- Implementation evidence: IndexedDB autosave and portable backup/restore exist; user-facing recovery selection and version migration acceptance remain outstanding.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: IndexedDB autosave and bounded recovery history, recovery selection as a copy, portable backups and scene-only legacy migration. Browser acceptance exercises recovery and reload of a legacy scene without an animation-document record.
+- Regression/acceptance evidence: [CI 51575330013](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51575330013) passed at b7b0f673ffc9594af53e5bc92922a06764774d7b, including npm tests, typecheck, build and Chromium workspace acceptance.
 
 ## Closure record
 No criterion is marked complete by this file's creation. Record each status transition, commit SHA, test name/result, and any browser/device evidence here as work is completed.
@@ -786,3 +786,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Verified: P0-18, P2-08, P2-09, P3-05, P4-02.
 - CI: [51541281165](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51541281165), passed.
 - Recount: {"VERIFIED":58,"PARTIAL":37}.
+
+## Export, onion and recovery closure batch
+- Verified: P3-11, P4-07, P4-08, P4-09, P4-11.
+- [CI 51575330013](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51575330013) passed at b7b0f673ffc9594af53e5bc92922a06764774d7b. Browser acceptance includes custom rig ghost rendering, animated GIF/WebP decoding, work-area frame count, WebM output, MP4 output or codec fallback, and legacy migration. Existing recovery-history acceptance also passed.
+- Recount: {"VERIFIED":63,"PARTIAL":32}; 32 open of 95.
