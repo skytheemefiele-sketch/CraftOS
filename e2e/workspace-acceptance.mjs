@@ -981,6 +981,7 @@ try {
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
   await page.getByLabel('Binding mode',{exact:true}).selectOption('rigid');
+  await page.getByLabel('Weight paint bone',{exact:true}).selectOption({index:1});
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor();
   await page.getByRole('tab',{name:'Document',exact:true}).click();
