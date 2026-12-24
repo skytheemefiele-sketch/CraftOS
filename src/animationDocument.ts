@@ -1025,7 +1025,7 @@ export function mergeVectorLayerDown(document:AnimationDocument,upperId:string):
   const upper=document.layers[index],lower=document.layers[index-1];
   if(!upper||!lower)throw new Error('Select a layer with a layer directly below it');
   for(const layer of [lower,upper]){
-    if(layer.type!=='vector'||layer.imageDataUrl||layer.locked||!layer.visible||layer.opacity!==1||layer.blendMode!=='normal'||layer.cels.some(cel=>cel.meshes.length||cel.strokes.some(stroke=>stroke.tool!=='brush')))
+    if(layer.type!=='vector'||layer.clipRect||layer.imageDataUrl||layer.locked||!layer.visible||layer.opacity!==1||layer.blendMode!=='normal'||layer.cels.some(cel=>cel.meshes.length||cel.strokes.some(stroke=>stroke.tool!=='brush')))
       throw new Error('Merge requires visible, unlocked, normal vector layers at full opacity without meshes or erasers');
   }
   if(lower.parentId!==upper.parentId)throw new Error('Layers must belong to the same group');
