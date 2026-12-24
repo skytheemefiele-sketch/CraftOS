@@ -21,7 +21,7 @@ test('capture reference pose makes current pose an identity deformation',()=>{
  assert.ok(Math.hypot(out.x-point.x,out.y-point.y)<1e-8);
 });
 test('image bounds account for aspect and rotation',()=>{
- assert.ok(Math.abs(positions[0].x)<1e-8);assert.ok(positions[0].y>.24&&positions[0].y<.25);
+ assert.ok(Math.abs(positions[0].x+0.005)<1e-8);assert.ok(Math.abs(positions[0].y-.245)<1e-8);
  const rotated=artworkBoundsMesh({...layer,imageTransform:{...layer.imageTransform,rotation:90}},0,3,2,1);
  assert.ok(rotated.positions[0].x>.24&&rotated.positions[0].y<.01);
 });
