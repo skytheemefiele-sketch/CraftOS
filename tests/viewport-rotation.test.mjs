@@ -4,7 +4,7 @@ import {screenToDocument,zoomAtPoint} from '../src/viewport.ts';
 const rect={left:20,top:30,width:800,height:600},pan={x:25,y:-10};
 const close=(a,b)=>assert.ok(Math.abs(a-b)<1e-8,`${a} != ${b}`);
 test('rotated viewport maps screen points back to document coordinates',()=>{
-  const p=screenToDocument(20+25+400,30-10+300+160,100,pan,90);
+  const p=screenToDocument(20+25+400,30-10+300+160,rect,100,pan,90);
   close(p.x,.7);close(p.y,.5);
 });
 test('zoom preserves cursor anchor with rotation',()=>{
