@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **68 verified, 27 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **75 verified, 20 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -387,20 +387,20 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P2-01 — P2 — Artwork binding and deformation
 - Requirement: Bind selected drawing layers to selected skeleton; never require preset character data.
 - Status: **PARTIAL**
-- Implementation evidence: bindActiveLayerMesh selects the active layer and uses document bones or custom rig bones, not just a preset character. Multi-layer binding and browser acceptance are not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Multi-layer selection and binding are integrated; new regression tests bind two independent layers and reject locked layers.
+- Regression/acceptance evidence: Multi-layer browser acceptance still pending; unit tests passed in CI 51587913611.
 
 ### P2-02 — P2 — Artwork binding and deformation
 - Requirement: Explicit bind-pose capture and reset/rebind workflow.
 - Status: **PARTIAL**
-- Implementation evidence: Binding uses a captured mesh and bone data, and the UI exposes bind/unbind. An explicit bind-pose capture/reset/rebind workflow is not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Capture bind pose and reset angles controls exist; bind pose snapshots are tested.
+- Regression/acceptance evidence: Browser controls passed in CI 51587466393; full position/length reset still needs acceptance.
 
 ### P2-03 — P2 — Artwork binding and deformation
 - Requirement: Separate layer binding (rigid follow) from point/mesh binding (deform).
-- Status: **PARTIAL**
-- Implementation evidence: Custom rig binding and weighted mesh binding exist. Distinct rigid layer-follow controls versus deforming point binding require verification.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Rigid layer mode binds all vertices to one selected bone; weighted mode generates per-vertex influences.
+- Regression/acceptance evidence: Regression tests cover rigid versus weighted binding and rigid translation; browser acceptance exercises both modes. CI 51587466393 and 51587913611 passed.
 
 ### P2-04 — P2 — Artwork binding and deformation
 - Requirement: Generate mesh from artwork bounds/contours, not a fixed 3×3 grid only.
@@ -440,9 +440,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-10 — P2 — Artwork binding and deformation
 - Requirement: Linear blend skinning baseline; investigate dual-quaternion/corrective shapes for volume preservation.
-- Status: **PARTIAL**
-- Implementation evidence: Linear blend skinning exists in skinning.ts and animationDocument.ts; corrective/dual-quaternion volume-preservation investigation not recorded here.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Linear blend skinning baseline and volume preservation investigation documented in docs/skinning-investigation.md, including dual-quaternion tradeoffs and corrective offsets.
+- Regression/acceptance evidence: Regression tests cover bind-pose identity and rigid translation; investigation recorded, not a claim of dual-quaternion implementation. CI 51587913611 passed.
 
 ### P2-11 — P2 — Artwork binding and deformation
 - Requirement: Pins/handles, joint falloff and local mesh constraints.
@@ -465,8 +465,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 ### P2-14 — P2 — Artwork binding and deformation
 - Requirement: Raster/image-layer binding and deformation.
 - Status: **PARTIAL**
-- Implementation evidence: Image layers and mesh binding are present; raster pixel deformation end-to-end has not been demonstrated.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Implementation evidence: Raster layer mesh rendering uses affine triangle warping; regression tests cover image bounds and affine mapping.
+- Regression/acceptance evidence: CI 51587913611 passed; browser pixel-level raster deformation acceptance remains pending.
 
 ### P2-15 — P2 — Artwork binding and deformation
 - Requirement: Unbind without losing original art; validate references and topology before save/export.
