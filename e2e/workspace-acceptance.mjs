@@ -1079,6 +1079,28 @@ try {
   assert.ok(paintLayerPersisted,'raster paint layer persists separately');
   console.log('P1-14: separate raster paint layer persists');
   await page.getByRole('button',{name:'Studio help'}).count();
+  // Studio layer transforms, masks and independently keyed effects.
+  await page.goto(base+'/motion/studio-channels-acceptance?preset=blank');
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  await page.getByLabel('Drawing 1 rectangular clip',{exact:true}).check();
+  await page.getByLabel('Drawing 1 mask shape',{exact:true}).selectOption('ellipse');
+  await page.getByLabel('Drawing 1 layer x',{exact:true}).fill('0.4');
+  await page.getByRole('button',{name:'Key transform / opacity',exact:true}).click();
+  await page.getByRole('button',{name:'Next frame',exact:true}).click();
+  await page.getByLabel('Drawing 1 layer x',{exact:true}).fill('0.6');
+  await page.getByRole('button',{name:'Previous frame',exact:true}).click();
+  assert.equal(await page.getByLabel('Drawing 1 layer x',{exact:true}).inputValue(),'0.4');
+  assert.equal(await page.getByLabel('Drawing 1 mask shape',{exact:true}).inputValue(),'ellipse');
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByLabel('Artwork effect',{exact:true}).selectOption('glow');
+  await page.getByRole('button',{name:'Key effect',exact:true}).click();
+  await page.getByRole('button',{name:'Key mesh handles',exact:true}).click();
+  await page.getByRole('button',{name:'Next frame',exact:true}).click();
+  await page.getByLabel('Effect strength',{exact:true}).fill('0.5');
+  await page.getByRole('button',{name:'Previous frame',exact:true}).click();
+  assert.equal(await page.getByLabel('Effect strength',{exact:true}).inputValue(),'1');
+  console.log('P1-15 / P3-07: layer mask, transform and studio key controls');
   // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
   const touch=await browser.newPage({viewport:{width:1024,height:900},hasTouch:true});
   await touch.goto(base+'/motion/touch-acceptance?preset=blank');
