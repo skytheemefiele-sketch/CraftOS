@@ -1457,7 +1457,12 @@ export default function App() {
     } catch { setSaved('error'); }
   };
 
-  const addLayer = () => { const id='layer-'+crypto.randomUUID(); setLayers(items=>[...items,{id,name:'Layer '+(items.length+1),visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId(id); };
+  const addLayer = () => {
+    const id='layer-'+crypto.randomUUID(),name='Layer '+(layers.length+1);
+    const base=snapshotCurrentDocument();
+    setAnimationDocument({...base,layers:[...base.layers,{id,name,visible:true,opacity:1,blendMode:'normal',locked:false,type:'vector',parentId:null,cels:[],exposures:[]}]});
+    setLayers(items=>[...items,{id,name,visible:true,opacity:1,blendMode:'normal',locked:false}]);setActiveLayerId(id);
+  };
   const updateLayer = (id:string, patch:Partial<SceneLayer>) => setLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer));
   const removeLayer = (id:string) => { if(layers.length<2)return; const fallback=layers.find(layer=>layer.id!==id)!; setLayers(items=>items.filter(layer=>layer.id!==id)); setStrokes(items=>items.filter(stroke=>stroke.layerId!==id)); if(activeLayerId===id)setActiveLayerId(fallback.id); setSelectedStrokeIndices([]); };
   const duplicateActiveLayer=()=>{
