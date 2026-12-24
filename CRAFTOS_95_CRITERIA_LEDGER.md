@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **76 verified, 19 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **81 verified, 14 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -23,6 +23,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Initial state: all 95 **UNVERIFIED** pending criterion-level source and acceptance review.
 
 ## Latest integrated CI evidence
+
+- [CI run 51593912016](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51593912016) passed on commit cb8ac25b73334d9abca276497f1414a601c1ea2f: unit tests, typecheck, build and Chromium acceptance, including vector transform handles, multi-layer binding and raster pixel deformation. Five criteria promoted. Recount: 81 verified, 14 partial, 0 not implemented (95 total).
 
 - [CI run 51394408384](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51394408384) passed on commit `003a17834ea0150f0fd17823cf689f37ad6cd366`: brush, pencil and segment eraser browser acceptance plus unit tests, typecheck and build. Five criteria promoted. Physical stylus testing remains unperformed.
 
@@ -179,9 +181,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-24 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Bone/Rig Select is active: selected bone name, parent, pivot, angle, length, strength/weight, lock/visibility and constraints.
-- Status: **PARTIAL**
-- Implementation evidence: Bone inspector exposes name, angle, length, strength, pivot, lock, visibility and angular constraints.
-- Regression/acceptance evidence: Browser acceptance now checks strength, name, length, rotation, lock and visibility in CI 51589121039; complete parent and constraint acceptance remains pending.
+- Status: **VERIFIED**
+- Implementation evidence: Bone inspector exposes name, parent, joint attachment, pivot, length, rotation, strength, lock, visibility and angular limits in src/App.tsx.
+- Regression/acceptance evidence: Chromium acceptance exercises parent joint selection, angular limits, pivot, strength, name, length, rotation, lock and visibility; CI 51593912016 passed.
 
 ### P0-25 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Mesh is active: mesh resolution, add/subdivide, vertex/edge/face mode, selected vertex weights, brush radius/strength and weight operations.
@@ -258,9 +260,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-08 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Transform handles for selected objects: move, rotate, scale, skew.
-- Status: **PARTIAL**
-- Implementation evidence: Selection now supports skew and alignment actions as well as rotation and scale; interactive transform handles remain outstanding.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Interactive vector selection handles in src/App.tsx support move, scale, rotate and skew, with undo and pointer cancellation.
+- Regression/acceptance evidence: Chromium acceptance drags move, scale, rotate and skew handles on selected artwork; CI 51593912016 passed.
 
 ### P1-09 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Point/subselection editor with Bezier handles, node add/delete, weld and curve smoothing.
@@ -362,9 +364,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-25 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Pivot/rest-pose editing and visible joint/pivot labels.
-- Status: **PARTIAL**
-- Implementation evidence: Bind pose now captures and restores custom bone pivots and geometry; pivot editing controls exist.
-- Regression/acceptance evidence: Geometry restoration unit tests and browser bind pose controls passed in CI 51589121039. Visible joint/pivot labels still require acceptance.
+- Status: **VERIFIED**
+- Implementation evidence: Bind pose captures/restores custom bone geometry; pivot editing and selected pivot, tip and joint labels are rendered in src/App.tsx.
+- Regression/acceptance evidence: Bind pose geometry regression tests and browser pivot editing, joint attachment and bind/reset controls passed in CI 51593912016.
 
 ### P1-26 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Angle limits, pin/target, preferred bend, stretch and rotation-inheritance constraints.
@@ -386,9 +388,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-01 — P2 — Artwork binding and deformation
 - Requirement: Bind selected drawing layers to selected skeleton; never require preset character data.
-- Status: **PARTIAL**
-- Implementation evidence: Multi-layer selection and binding are integrated; regression tests bind two independent layers and reject locked layers.
-- Regression/acceptance evidence: Unit tests passed in CI 51589121039; multi-layer browser acceptance still pending.
+- Status: **VERIFIED**
+- Implementation evidence: Multi-layer selection and binding in src/App.tsx bind independently selected artwork layers to the custom skeleton; locked layers are rejected.
+- Regression/acceptance evidence: Regression tests plus Chromium multi-layer binding acceptance verify independent bound meshes in the connection graph; CI 51593912016 passed.
 
 ### P2-02 — P2 — Artwork binding and deformation
 - Requirement: Explicit bind-pose capture and reset/rebind workflow.
@@ -464,9 +466,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-14 — P2 — Artwork binding and deformation
 - Requirement: Raster/image-layer binding and deformation.
-- Status: **PARTIAL**
-- Implementation evidence: Raster layer mesh rendering uses affine triangle warping; regression tests cover image bounds and affine mapping.
-- Regression/acceptance evidence: CI 51589121039 passed; browser pixel-level raster deformation acceptance remains pending.
+- Status: **VERIFIED**
+- Implementation evidence: Raster layers retain image data and transforms during scene-to-document conversion in src/animationDocument.ts; bound raster triangles are warped in the canvas renderer.
+- Regression/acceptance evidence: Affine mapping regression tests and Chromium acceptance verify bound raster pixels move in exported transparent PNG after bone rotation; CI 51593912016 passed.
 
 ### P2-15 — P2 — Artwork binding and deformation
 - Requirement: Unbind without losing original art; validate references and topology before save/export.
