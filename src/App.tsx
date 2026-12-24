@@ -1104,7 +1104,7 @@ export default function App() {
         const {positions,triangles}=artworkBoundsMesh(layer,currentFrame,meshResolution,aspect,documentWidth/documentHeight);
         let bound=bindLayerArtwork(layer,currentFrame,'mesh-'+crypto.randomUUID(),bones,positions,triangles,bindingMode==='rigid'?selectedBoneId??undefined:undefined);
         const exposure=exposureAtFrame(bound,currentFrame);
-        bound={...bound,cels:bound.cels.map(c=>c.id!==exposure?.sourceCelId?c:{...c,meshes:c.meshes.map((m,i)=>i!==c.meshes.length-1?m:{...captureMeshBindPose(m,bones,poses),bindAngles:Object.fromEntries(rig.bones.map(b=>[b.id,b.angle]))})})};
+        bound={...bound,cels:bound.cels.map(c=>c.id!==exposure?.sourceCelId?c:{...c,meshes:c.meshes.map((m,i)=>i!==c.meshes.length-1?m:{...captureMeshBindPose(m,bones,poses),bindAngles:Object.fromEntries(rig.bones.map(b=>[b.id,b.angle])),bindRigBones:rig.bones.map(b=>({...b,start:b.start?{...b.start}:undefined,end:b.end?{...b.end}:undefined,pivot:b.pivot?{...b.pivot}:undefined,constraint:b.constraint?{...b.constraint}:undefined}))})})};
         return bound;
       });
       setAnimationDocument({...base,bones,layers:next});setSelectedMeshVertex(null);setMeshSelection([]);setActiveTool('weight');setCloudError('Mesh bound. Select a bone, then paint vertex weights on the canvas.');
@@ -1113,11 +1113,16 @@ export default function App() {
   const captureActiveBindPose=()=>{
     const base=animationDocument;if(!base)return;
     const poses=captureRigPose(rig.bones,documentWidth,documentHeight);
-    updateActiveMesh((mesh,bones)=>({...captureMeshBindPose(mesh,bones,poses),bindAngles:Object.fromEntries(rig.bones.map(b=>[b.id,b.angle]))}));
+    updateActiveMesh((mesh,bones)=>({...captureMeshBindPose(mesh,bones,poses),bindAngles:Object.fromEntries(rig.bones.map(b=>[b.id,b.angle])),bindRigBones:rig.bones.map(b=>({...b,start:b.start?{...b.start}:undefined,end:b.end?{...b.end}:undefined,pivot:b.pivot?{...b.pivot}:undefined,constraint:b.constraint?{...b.constraint}:undefined}))}));
   };
   const resetActiveBindPose=()=>{
-    const angles=activeWeightMesh?.bindAngles;if(!angles)return;
-    setRig(r=>({...r,bones:r.bones.map(b=>angles[b.id]===undefined?b:{...b,angle:angles[b.id]})}));
+    const mesh=activeWeightMesh,angles=mesh?.bindAngles;if(!angles)return;
+    const saved=new Map((mesh?.bindRigBones??[]).map(b=>[b.id,b]));
+    setRig(r=>({...r,bones:r.bones.map(b=>{
+      const reference=saved.get(b.id);
+      if(reference)return {...b,angle:reference.angle,length:reference.length,start:reference.start?{...reference.start}:undefined,end:reference.end?{...reference.end}:undefined,pivot:reference.pivot?{...reference.pivot}:undefined,parentId:reference.parentId,parentJoint:reference.parentJoint};
+      return angles[b.id]===undefined?b:{...b,angle:angles[b.id]};
+    })}));
   };
   const refineActiveMesh=()=>{
     const base=animationDocument;if(!base)return;
