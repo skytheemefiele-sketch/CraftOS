@@ -851,6 +851,7 @@ try {
   console.log('Viewport rotation, scene markers and contextual inspector');
 
 
+  {
   // Timeline curves, range operations, audio scrubbing and playback diagnostics.
   await page.goto(base+'/motion/timeline-closure?preset=blank');
   await page.locator('canvas.rig-canvas').waitFor();
@@ -883,6 +884,7 @@ try {
   await timeline.getByLabel('Pause',{exact:true}).click();
   await page.getByRole('button',{name:'Remove audio',exact:true}).click();
   console.log('P3-08/09/10/13 and P4-05: curves, range, audio and playback diagnostics');
+  }
   // Legacy scene-only projects must migrate without losing their scene.
   await page.goto(base+'/motion/migration-acceptance?preset=blank');
   await page.locator('canvas.rig-canvas').waitFor();
