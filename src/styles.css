@@ -95,3 +95,13 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (pointer: coarse) {
   .compact-workspace .small-action { min-height: 44px; }
 }
+
+/* Coarse-pointer workspace controls retain usable hit areas at either density. */
+@media (pointer:coarse) {
+  .app-shell button, .app-shell select, .app-shell input:not([type="checkbox"]):not([type="radio"]):not([type="range"]) { min-height:44px; }
+  .app-shell button { min-width:44px; }
+  .app-shell input[type="checkbox"], .app-shell input[type="radio"] { width:22px; height:22px; }
+  .app-shell input[type="range"] { min-height:44px; }
+  .app-shell .exposure-block { min-width:12px; }
+  .app-shell .timeline-scroll { overflow-x:auto; }
+}
