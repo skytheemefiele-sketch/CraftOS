@@ -177,6 +177,7 @@ export default function App() {
   const [currentFrame, setCurrentFrame] = useState(0);
   const [timelineZoom,setTimelineZoom]=useState(1);
   const [playing, setPlaying] = useState(false);
+  const [playbackStats,setPlaybackStats]=useState({fps:0,late:0,frames:0});
   const [exporting, setExporting] = useState(false);
   const [transparentPng,setTransparentPng]=useState(false);
   const [exportRange,setExportRange]=useState<'scene'|'work'>('scene');
@@ -715,7 +716,10 @@ export default function App() {
     const fps=animationDocument?.fps??24,duration=animationDocument?.durationFrames??72;
     const loop=animationDocument?.loop;
     let baseFrame=currentFrame,baseTime=performance.now(),previous=currentFrame,handle=0;
+    let statsStart=baseTime,statsFrames=0,late=0,lastTick=baseTime;
     const tick=(now:number)=>{
+      statsFrames++;if(now-lastTick>1000/30)late++;lastTick=now;
+      if(now-statsStart>=500){setPlaybackStats({fps:Math.round(statsFrames*1000/(now-statsStart)),late,frames:statsFrames});statsStart=now;statsFrames=0;late=0;}
       const {frame:next,finished}=playbackFrame(baseFrame,now-baseTime,fps,duration,loop);
       if(finished){if(previous!==next)seekFrame(next,false);setPlaying(false);return;}
       const audio=audioRef.current;
@@ -2017,7 +2021,7 @@ export default function App() {
           <div className="timeline">
             <div className="timeline-head">
               <div><strong>{sceneName}</strong><span>{audioName ? ` · ♪ ${audioName}` : ' · Exposure sheet'} · {animationDocument?.fps??24} fps · {animationDocument?.durationFrames??72} frames</span></div>
-              <div className="timeline-actions">
+              <div className="timeline-actions"><output aria-label="Playback performance diagnostics" title="Animation callback rate and slow callbacks in the last sample">{playing?`${playbackStats.fps} Hz · ${playbackStats.late} slow`:'Playback idle'}</output>
                 <button className="play-button" onClick={togglePlayback} aria-label={playing ? "Pause" : "Play"}><Play size={13} fill="currentColor"/></button>
                 <span>F{String(currentFrame).padStart(3,"0")}</span>
                 <button className="small-action" aria-label="Previous frame" onClick={()=>seekFrame(Math.max(0,currentFrame-1))}>−1f</button>
