@@ -11,6 +11,7 @@ export type Bone2 = {
   name: string;
   parentId: string | null;
   parentJoint?: 'start'|'end';
+  inheritRotation?:boolean; stretch?:number; pinTarget?:Vec2;
   /** Joint position in document coordinates at bind pose. */
   bindStart: Vec2;
   /** End joint in document coordinates at bind pose. */
@@ -451,7 +452,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
   });
   const customBones = scene.rig.bones.filter(bone => bone.start && bone.end);
   const bones: Bone2[] = customBones.map(bone => ({
-    id: bone.id, name: bone.name, parentId: bone.parentId, parentJoint:bone.parentJoint,
+    id: bone.id, name: bone.name, parentId: bone.parentId, parentJoint:bone.parentJoint, inheritRotation:bone.inheritRotation,stretch:bone.stretch,pinTarget:bone.pinTarget?{...bone.pinTarget}:undefined,
     bindStart: { ...bone.start! }, bindEnd: { ...bone.end! },
     angle: bone.angle, pivot: { ...(bone.pivot ?? { x: 0, y: 0 }) },
     visible: bone.visible!==false, locked: !!bone.locked, color:bone.color, strength:bone.strength, length: bone.length, constraint:bone.constraint?{...bone.constraint}:undefined
@@ -500,7 +501,7 @@ export function animationDocumentToScene(document: AnimationDocument, template: 
   }))));
   const customBones = document.bones.map(bone => ({
     id: bone.id, name: bone.name, parentId: bone.parentId, length: bone.length, angle: bone.angle,
-    pivot: { ...bone.pivot }, visible:bone.visible,locked:bone.locked,color:bone.color,strength:bone.strength,constraint:bone.constraint,parentJoint:bone.parentJoint,start: { ...bone.bindStart }, end: { ...bone.bindEnd }
+    pivot: { ...bone.pivot }, visible:bone.visible,locked:bone.locked,color:bone.color,strength:bone.strength,constraint:bone.constraint,parentJoint:bone.parentJoint, inheritRotation:bone.inheritRotation,stretch:bone.stretch,pinTarget:bone.pinTarget?{...bone.pinTarget}:undefined,start: { ...bone.bindStart }, end: { ...bone.bindEnd }
   }));
   const rig = { ...template.rig, bones: [...template.rig.bones, ...customBones] };
   const keyframes: MotionKeyframe[] = document.poseKeyframes.map(key => ({
@@ -607,7 +608,7 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
     }));
   });
   const customBones:CraftRig['bones']=document.bones.map(bone=>({
-    id:bone.id,name:bone.name,parentId:bone.parentId,parentJoint:bone.parentJoint,length:bone.length,angle:bone.angle,
+    id:bone.id,name:bone.name,parentId:bone.parentId,parentJoint:bone.parentJoint, inheritRotation:bone.inheritRotation,stretch:bone.stretch,pinTarget:bone.pinTarget?{...bone.pinTarget}:undefined,length:bone.length,angle:bone.angle,
     pivot:{...bone.pivot},visible:bone.visible,locked:bone.locked,color:bone.color,constraint:bone.constraint?{...bone.constraint}:undefined,start:{...bone.bindStart},end:{...bone.bindEnd}
   }));
   const rig={...template.rig,bones:[...template.rig.bones.filter(bone=>!bone.start&&!bone.end&&!customBones.some(item=>item.id===bone.id)),...customBones]};
