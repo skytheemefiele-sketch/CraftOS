@@ -130,8 +130,8 @@ export default function App() {
     }catch{setCloudError('Could not import image.');}
   };
 
-  const [strokeUndo,setStrokeUndo] = useState<SceneChunk['drawings'][]>([]);
-  const [strokeRedo,setStrokeRedo] = useState<SceneChunk['drawings'][]>([]);
+  const [,setStrokeUndo] = useState<SceneChunk['drawings'][]>([]);
+  const [,setStrokeRedo] = useState<SceneChunk['drawings'][]>([]);
   const [eraserSize,setEraserSize]=useState<number>(()=>{try{const n=Number(localStorage.getItem('craftos.eraser-size'));return n>=1&&n<=100?n:20;}catch{return 20;}});
   useEffect(()=>{try{localStorage.setItem('craftos.eraser-size',String(eraserSize));}catch{/* storage unavailable */}},[eraserSize]);
   const [brushSettings,setBrushSettings]=useState<Record<BrushKind,BrushSettings>>(()=>{
@@ -1555,8 +1555,61 @@ export default function App() {
   };
   const moveLayer=(id:string,direction:-1|1)=>setLayers(items=>{const index=items.findIndex(layer=>layer.id===id),next=index+direction;if(index<0||next<0||next>=items.length)return items;const copy=[...items];[copy[index],copy[next]]=[copy[next],copy[index]];return copy;});
   const setSwapOption = (group:string, option:string) => { setLayers(items=>items.map(layer=>layer.swapGroup===group?{...layer,visible:layer.swapOption===option}:layer)); };
-  const undoDrawing = () => { if(!strokeUndo.length)return; setStrokes(strokeUndo[strokeUndo.length-1]); setStrokeUndo(items=>items.slice(0,-1)); setStrokeRedo(items=>[...items,strokes]); };
-  const redoDrawing = () => { if(!strokeRedo.length)return; setStrokes(strokeRedo[strokeRedo.length-1]); setStrokeRedo(items=>items.slice(0,-1)); setStrokeUndo(items=>[...items,strokes]); };
+  // History captures the editor's persistent state, not just the active drawing.
+  // Consecutive changes within a short interval form one undo step (e.g. a drag).
+  const captureHistory=()=>({rig,strokes,layers,animationDocument,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,effectMode,studioKeys,effectAmount,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight,backgroundColor,backgroundTransparent,sceneName,sceneMarkers,maxBoneInfluences,onionSettings,onionRange,onionOpacity,audioOffsetFrames,audioMarkers,cameraKeys,currentFrame,activeLayerId});
+  type HistorySnapshot=ReturnType<typeof captureHistory>;
+  const historyRef=useRef<{scene:string;frame:number;baseline:HistorySnapshot|null;pending:HistorySnapshot|null;past:HistorySnapshot[];future:HistorySnapshot[];timer:number|null}>({scene:'',frame:0,baseline:null,pending:null,past:[],future:[],timer:null});
+  const [historyCounts,setHistoryCounts]=useState({undo:0,redo:0});
+  const publishHistory=()=>{const h=historyRef.current;setHistoryCounts({undo:h.past.length+(h.pending?1:0),redo:h.future.length});};
+  const flushHistory=()=>{
+    const h=historyRef.current;
+    if(h.timer!==null){window.clearTimeout(h.timer);h.timer=null;}
+    if(h.pending&&h.baseline){h.past.push(h.baseline);if(h.past.length>80)h.past.shift();h.baseline=h.pending;h.pending=null;h.future=[];publishHistory();}
+  };
+  const restoreHistory=(v:HistorySnapshot)=>{
+    setRig(v.rig);setStrokes(v.strokes);setLayers(v.layers);setAnimationDocument(v.animationDocument);setKeyframes(v.keyframes);
+    setBackgroundImage(v.backgroundImage);setScanCleanup(v.scanCleanup);setAudioDataUrl(v.audioDataUrl);setAudioName(v.audioName);
+    setGlowEnabled(v.glowEnabled);setEffectMode(v.effectMode);setStudioKeys(v.studioKeys);setEffectAmount(v.effectAmount);setMeshPoints(v.meshPoints);
+    setCustomRigBinding(v.customRigBinding);setShowCharacter(v.showCharacter);setDocumentWidth(v.documentWidth);setDocumentHeight(v.documentHeight);
+    setBackgroundColor(v.backgroundColor);setBackgroundTransparent(v.backgroundTransparent);setSceneName(v.sceneName);setSceneMarkers(v.sceneMarkers);
+    setMaxBoneInfluences(v.maxBoneInfluences);setOnionSettings(v.onionSettings);setOnionRange(v.onionRange);setOnionOpacity(v.onionOpacity);
+    setAudioOffsetFrames(v.audioOffsetFrames);setAudioMarkers(v.audioMarkers);setCameraKeys(v.cameraKeys);setCurrentFrame(v.currentFrame);
+    setActiveLayerId(v.activeLayerId);setSelectedStrokeIndices([]);setSelectedNode(null);setSelectedBoneId(null);setSelectedBoneIds([]);
+    setSelectedMeshVertex(null);setMeshSelection([]);setStrokeUndo([]);setStrokeRedo([]);
+  };
+  useEffect(()=>{
+    const h=historyRef.current;
+    if(!hydrated||h.scene!==sceneId){
+      if(h.timer!==null)window.clearTimeout(h.timer);
+      h.scene=sceneId;h.frame=currentFrame;h.baseline=hydrated?captureHistory():null;h.pending=null;h.past=[];h.future=[];h.timer=null;
+      publishHistory();return;
+    }
+    const next=captureHistory();
+    if(!h.baseline){h.baseline=next;h.frame=currentFrame;return;}
+    if(playing||exporting||h.frame!==currentFrame){
+      flushHistory();h.baseline=next;h.frame=currentFrame;return;
+    }
+    const previous=h.pending??h.baseline;
+    if(JSON.stringify(previous)===JSON.stringify(next))return;
+    if(JSON.stringify(h.baseline)===JSON.stringify(next)){
+      if(h.timer!==null)window.clearTimeout(h.timer);h.timer=null;h.pending=null;publishHistory();return;
+    }
+    h.pending=next;h.future=[];
+    if(h.timer!==null)window.clearTimeout(h.timer);
+    h.timer=window.setTimeout(flushHistory,350);publishHistory();
+  });
+  useEffect(()=>()=>{const h=historyRef.current;if(h.timer!==null)window.clearTimeout(h.timer);},[]);
+  const undoDrawing=()=>{
+    if(playing||exporting)return;
+    flushHistory();const h=historyRef.current,previous=h.past.pop();if(!previous||!h.baseline)return;
+    h.future.push(h.baseline);h.baseline=previous;h.frame=previous.currentFrame;restoreHistory(previous);publishHistory();
+  };
+  const redoDrawing=()=>{
+    if(playing||exporting)return;
+    flushHistory();const h=historyRef.current,next=h.future.pop();if(!next||!h.baseline)return;
+    h.past.push(h.baseline);h.baseline=next;h.frame=next.currentFrame;restoreHistory(next);publishHistory();
+  };
   const clearDrawings = () => { if(!strokes.length)return; setStrokeUndo(items=>[...items,strokes]); setStrokeRedo([]); setStrokes([]); };
   const clearSceneArtwork = () => {
     if(!window.confirm('Clear all drawings on every frame, reference images, audio and rig animation from this project?'))return;
@@ -2192,8 +2245,8 @@ export default function App() {
               <button className="small-action" onClick={()=>imageLayerInput.current?.click()}>Import artwork</button>
               <input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event=>{void importScan(event.target.files?.[0]);event.target.value='';}}/>
               {showProjectSettings&&<div className="project-settings" style={{position:"fixed",top:90,left:24,zIndex:1000}}><label>Width <input aria-label="Document width" type="number" min="64" max="8192" value={documentWidth} onChange={event=>setDocumentWidth(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Height <input aria-label="Document height" type="number" min="64" max="8192" value={documentHeight} onChange={event=>setDocumentHeight(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Background <input aria-label="Document background color" type="color" value={backgroundColor} onChange={event=>setBackgroundColor(event.target.value)}/></label><label><input aria-label="Transparent document background" type="checkbox" checked={backgroundTransparent} onChange={event=>setBackgroundTransparent(event.target.checked)}/> Transparent stage</label><span>Aspect {documentWidth}:{documentHeight} · pixels · FPS, duration and work area are in the timeline.</span></div>}
-              <button className="small-action" onClick={undoDrawing} disabled={!strokeUndo.length}>Undo</button>
-              <button className="small-action" onClick={redoDrawing} disabled={!strokeRedo.length}>Redo</button>
+              <button className="small-action" onClick={undoDrawing} disabled={!historyCounts.undo||playing||exporting}>Undo</button>
+              <button className="small-action" onClick={redoDrawing} disabled={!historyCounts.redo||playing||exporting}>Redo</button>
               <button className="small-action" onClick={clearDrawings} disabled={!strokes.length}>Clear ink</button>
               <button className="small-action" onClick={clearSceneArtwork}>Clear scene</button>
               {backgroundImage&&<><label className="mini-range-label">Threshold <input type="range" min="40" max="220" step="5" value={vectorThreshold} onChange={event=>setVectorThreshold(Number(event.target.value))}/></label><button className="small-action" onClick={vectorizeScan}>Vectorize</button><button className="small-action" onClick={()=>{setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}
