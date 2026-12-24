@@ -61,7 +61,7 @@ test('blank studio route and new-project action use the empty-rig model', () => 
   assert.match(appSource, /zoomAtPoint\(rect/);
   assert.match(appSource, /event\.currentTarget\.setPointerCapture\(event\.pointerId\)/);
   assert.match(appSource, /onPointerCancel=/);
-  assert.match(appSource, /event\.pointerType==='mouse'\?0\.5:Math\.pow\(event\.pressure\|\|0\.5,pressureGamma\)/);
+  assert.match(appSource, /pointerPressure\(event\.pointerType,event\.pressure,pressureGamma\)/);
   assert.match(appSource, /canvas-hint/);
   assert.match(appSource, /Keyboard: V select/);
   assert.match(appSource, /rig\.bones\.length===0&&<div className="inspector-section"><div className="section-title">DOCUMENT PROPERTIES/);
