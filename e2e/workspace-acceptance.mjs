@@ -440,7 +440,7 @@ try {
   await page.mouse.up();
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
-  await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor();
+  try { await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor({timeout:5000}); } catch(e) { console.log('Mesh binding diagnostic:',(await page.locator('body').innerText()).slice(-12000)); throw e; }
   const boneSelect=page.getByLabel('Weight paint bone',{exact:true});
   assert.ok(await boneSelect.locator('option').count()>1);
   await boneSelect.selectOption({index:1});
