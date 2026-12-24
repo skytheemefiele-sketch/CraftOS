@@ -487,6 +487,13 @@ try {
   const secondLayer=page.locator('.layer-stack .layer-card').last();
   const secondName=await secondLayer.getByLabel('Layer name',{exact:true}).inputValue();
   assert.notEqual(firstName,secondName);
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await libraryStage.scrollIntoViewIfNeeded();
+  const multiBounds=await libraryStage.boundingBox();assert.ok(multiBounds);
+  await page.mouse.move(multiBounds.x+multiBounds.width*.2,multiBounds.y+multiBounds.height*.2);
+  await page.mouse.down();
+  await page.mouse.move(multiBounds.x+multiBounds.width*.35,multiBounds.y+multiBounds.height*.3,{steps:8});
+  await page.mouse.up();
   await page.getByLabel(firstName+' select for binding',{exact:true}).check();
   await page.getByLabel(secondName+' select for binding',{exact:true}).check();
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
