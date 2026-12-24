@@ -108,3 +108,13 @@ export function transformRigBranches(bones:Bone[],ids:string[],pivot:{x:number;y
  const transform=(p:{x:number;y:number})=>({x:pivot.x+k*((p.x-pivot.x)*c-(p.y-pivot.y)*s),y:pivot.y+k*((p.x-pivot.x)*s+(p.y-pivot.y)*c)});
  return bones.map(b=>moving.has(b.id)&&b.start&&b.end?{...b,start:transform(b.start),end:transform(b.end),length:b.length*k}:b);
 }
+
+/** Restore the captured geometry without overwriting current bone appearance or adding/deleting bones. */
+export function restoreRigBindBones(bones:Bone[],snapshot:Bone[]|undefined,angles:Record<string,number>):Bone[]{
+  const saved=new Map((snapshot??[]).map(b=>[b.id,b]));
+  return bones.map(b=>{
+    const reference=saved.get(b.id);
+    if(reference)return {...b,angle:reference.angle,length:reference.length,start:reference.start?{...reference.start}:undefined,end:reference.end?{...reference.end}:undefined,pivot:reference.pivot?{...reference.pivot}:undefined,parentId:reference.parentId,parentJoint:reference.parentJoint};
+    return angles[b.id]===undefined?b:{...b,angle:angles[b.id]};
+  });
+}
