@@ -227,7 +227,7 @@ export default function App() {
     const right = ordered.find(k => k.frame >= frame) ?? ordered[ordered.length-1];
     if (!left || !right) return channel === 'root' ? rig.root : rig.target;
     let t = clamp((frame-left.frame)/Math.max(1,right.frame-left.frame),0,1);
-    t=applyMotionEasing(t,left.channelEasing?.[channel] ?? left.easing ?? 'linear');
+    t=applyMotionEasing(t,left.channelEasing?.[channel] ?? left.easing ?? 'linear',left.channelCurves?.[channel]);
     const from = left[channel] ?? (channel === 'root' ? rig.root : rig.target);
     const to = right[channel] ?? from;
     return { x:from.x+(to.x-from.x)*t, y:from.y+(to.y-from.y)*t };
@@ -242,7 +242,7 @@ export default function App() {
     const fallback = rig.bones.find(b => b.id === boneId)?.angle ?? 0;
     if (!left || !right) return fallback;
     let t = clamp((frame-left.frame)/Math.max(1,right.frame-left.frame),0,1);
-    t=applyMotionEasing(t,left.channelEasing?.[boneId] ?? left.easing ?? 'linear');
+    t=applyMotionEasing(t,left.channelEasing?.[boneId] ?? left.easing ?? 'linear',left.channelCurves?.[boneId]);
     const from = left.boneAngles?.[boneId] ?? fallback;
     const to = right.boneAngles?.[boneId] ?? from;
     const delta = Math.atan2(Math.sin(to-from),Math.cos(to-from));
@@ -1689,11 +1689,11 @@ export default function App() {
   const [poseClipboard,setPoseClipboard]=useState<MotionKeyframe|null>(null);
   const copyPoseKey=()=>{
     const key=keyframes.find(item=>item.frame===currentFrame);
-    if(key)setPoseClipboard({...key,target:{...key.target},root:key.root?{...key.root}:undefined,boneAngles:key.boneAngles?{...key.boneAngles}:undefined,channelEasing:key.channelEasing?{...key.channelEasing}:undefined});
+    if(key)setPoseClipboard({...key,target:{...key.target},root:key.root?{...key.root}:undefined,boneAngles:key.boneAngles?{...key.boneAngles}:undefined,channelEasing:key.channelEasing?{...key.channelEasing}:undefined,channelCurves:key.channelCurves?{...key.channelCurves}:undefined});
   };
   const pastePoseKey=()=>{
     if(!poseClipboard)return;
-    const key={...poseClipboard,frame:currentFrame,target:{...poseClipboard.target},root:poseClipboard.root?{...poseClipboard.root}:undefined,boneAngles:poseClipboard.boneAngles?{...poseClipboard.boneAngles}:undefined,channelEasing:poseClipboard.channelEasing?{...poseClipboard.channelEasing}:undefined};
+    const key={...poseClipboard,frame:currentFrame,target:{...poseClipboard.target},root:poseClipboard.root?{...poseClipboard.root}:undefined,boneAngles:poseClipboard.boneAngles?{...poseClipboard.boneAngles}:undefined,channelEasing:poseClipboard.channelEasing?{...poseClipboard.channelEasing}:undefined,channelCurves:poseClipboard.channelCurves?{...poseClipboard.channelCurves}:undefined};
     setKeyframes(items=>[...items.filter(item=>item.frame!==currentFrame),key].sort((a,b)=>a.frame-b.frame));
     setRig(current=>({...current,target:{...key.target},root:{...(key.root??current.root)},bones:current.bones.map(bone=>({...bone,angle:key.boneAngles?.[bone.id]??bone.angle}))}));
   };
@@ -1728,6 +1728,16 @@ export default function App() {
   };
   const setGraphEasing=(easing:MotionKeyframe['easing'])=>{
     setKeyframes(items=>items.map(key=>key.frame===currentFrame?{...key,channelEasing:{...key.channelEasing,[graphEasingChannel]:easing}}:key));
+  };
+  const graphCurve=graphKey?.channelCurves?.[graphEasingChannel]??[0.25,0.1,0.25,1];
+  const setGraphCurve=(index:number,value:number)=>{
+    if(!Number.isFinite(value))return;
+    setKeyframes(items=>items.map(key=>{
+      if(key.frame!==currentFrame)return key;
+      const curve:[number,number,number,number]=[...(key.channelCurves?.[graphEasingChannel]??[0.25,0.1,0.25,1])];
+      curve[index]=clamp(value,0,1);
+      return {...key,channelCurves:{...key.channelCurves,[graphEasingChannel]:curve},channelEasing:{...key.channelEasing,[graphEasingChannel]:'custom'}};
+    }));
   };
   const retimePoseKey=(destination:number)=>{
     if(!graphKey||!Number.isFinite(destination))return;
@@ -2019,6 +2029,7 @@ export default function App() {
                 <label>Key value {graphChannel.startsWith('root-')||graphChannel.startsWith('target-')?'(0–1)':'(radians)'} <input aria-label="Selected pose channel key value" type="number" step="0.01" key={graphChannel+':'+currentFrame+':'+(graphKey?graphValue(currentFrame):'none')} defaultValue={graphKey?Number(graphValue(currentFrame).toFixed(4)):''} disabled={!graphKey} onBlur={event=>setGraphValue(Number(event.target.value))} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></label>
                 <label>Move pose key to <input aria-label="Move pose key to frame" type="number" min="0" max={graphDuration-1} key={currentFrame} defaultValue={currentFrame} disabled={!graphKey} onBlur={event=>{retimePoseKey(Number(event.target.value));event.target.value=String(currentFrame);}} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></label>
               </div>
+              {graphKey?.channelEasing?.[graphEasingChannel]==='custom'&&<div className="selection-actions" aria-label="Bezier handles">{['Handle 1 X','Handle 1 Y','Handle 2 X','Handle 2 Y'].map((label,index)=><label key={label}>{label}<input aria-label={label} type="range" min="0" max="1" step="0.01" value={graphCurve[index]} onChange={e=>setGraphCurve(index,Number(e.target.value))}/></label>)}</div>}
               <svg viewBox="0 0 300 80" preserveAspectRatio="none" width="100%" height="80" role="img" aria-label="Selected channel value over time">
                 <polyline points={graphPoints} fill="none" stroke="currentColor" strokeWidth="1.5"/>
                 <line x1={currentFrame/Math.max(1,graphDuration-1)*300} x2={currentFrame/Math.max(1,graphDuration-1)*300} y1="0" y2="80" stroke="currentColor" strokeDasharray="3 3"/>
