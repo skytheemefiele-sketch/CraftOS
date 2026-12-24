@@ -313,7 +313,9 @@ try {
   await page.getByRole('button',{name:copyName,exact:true}).first().click();
   await page.getByLabel('Bone delete policy',{exact:true}).selectOption('detach');
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
-  await page.mouse.click(boneBox.x+boneBox.width*.45,boneBox.y+boneBox.height*.45);
+  await libraryStage.scrollIntoViewIfNeeded();
+  const refreshedBoneBox=await libraryStage.boundingBox();assert.ok(refreshedBoneBox);
+  await page.mouse.click(refreshedBoneBox.x+refreshedBoneBox.width*.45,refreshedBoneBox.y+refreshedBoneBox.height*.45);
   assert.equal(await page.getByLabel('Custom bone name',{exact:true}).inputValue(),originalBoneName);
   assert.equal(await page.getByLabel('Bone colour',{exact:true}).inputValue(),'#33aa77');
   console.log('P1-23/24: bone colour, branch duplication and safe deletion');
