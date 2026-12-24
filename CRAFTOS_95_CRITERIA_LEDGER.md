@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **51 verified, 44 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **53 verified, 42 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -323,15 +323,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-18 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Bone Select, Translate, Rotate, Scale and Manipulate/pose tools with distinct documented behaviour.
-- Status: **PARTIAL**
+- Status: **VERIFIED**
 - Implementation evidence: Select/translate/rotate/scale UI and pose drag implemented; transform helper tests pass. Browser acceptance checks mode selection, not full interactive transforms.
-- Regression/acceptance evidence: [CI 51440160939](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51440160939) passed unit tests, typecheck, build and browser acceptance; criterion remains partial.
+- Regression/acceptance evidence: [CI 51528463599](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51528463599) passed unit tests, typecheck, build and Chromium acceptance. Browser checks translate, rotate, scale, pose, base and tip dragging, lock and visibility; helper tests cover descendant propagation.
 
 ### P1-19 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Drag bone base to reposition the joint and drag tip to change length/direction.
-- Status: **PARTIAL**
+- Status: **VERIFIED**
 - Implementation evidence: Joint dragging and descendant propagation implemented; multi-generation unit tests pass. Full browser drag acceptance pending.
-- Regression/acceptance evidence: [CI 51440160939](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51440160939) passed unit tests, typecheck, build and browser acceptance; criterion remains partial.
+- Regression/acceptance evidence: [CI 51528463599](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51528463599) passed unit tests, typecheck, build and Chromium acceptance. Browser checks translate, rotate, scale, pose, base and tip dragging, lock and visibility; helper tests cover descendant propagation.
 
 ### P1-20 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Selecting a bone by clicking anywhere on its shaft; Shift-click multi-select; click blank space to deselect.
