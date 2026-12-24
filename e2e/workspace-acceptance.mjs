@@ -360,29 +360,35 @@ try {
   await page.mouse.move(rootBox.x+rootBox.width*.26,rootBox.y+rootBox.height*.73,{steps:8});
   await page.mouse.up();
   assert.ok(Number(await pivotX.inputValue())>beforeTranslate+.01,'translate moves branch pivot');
-  // Exercise affine rig transforms on the same independent root.
-  const boneLength=page.getByLabel('Custom bone length',{exact:true});
-  const boneRotation=page.getByLabel('Custom bone rotation',{exact:true});
-  const dragRig=async(x1,y1,x2,y2)=>{
-    await page.mouse.move(rootBox.x+rootBox.width*x1,rootBox.y+rootBox.height*y1);
+  // Exercise rotation and scale using the actual editable endpoints, not stale canvas bounds.
+  const tipX=page.getByLabel('Bone tip x',{exact:true}),tipY=page.getByLabel('Bone tip y',{exact:true});
+  const pivotY=page.getByLabel('Bone pivot y',{exact:true});
+  const endpoints=async()=>({a:{x:Number(await pivotX.inputValue()),y:Number(await pivotY.inputValue())},b:{x:Number(await tipX.inputValue()),y:Number(await tipY.inputValue())}});
+  const dragRig=async(from,to)=>{
+    await libraryStage.scrollIntoViewIfNeeded();
+    const box=await libraryStage.boundingBox();assert.ok(box);
+    await page.mouse.move(box.x+box.width*from.x,box.y+box.height*from.y);
     await page.mouse.down();
-    await page.mouse.move(rootBox.x+rootBox.width*x2,rootBox.y+rootBox.height*y2,{steps:10});
+    await page.mouse.move(box.x+box.width*to.x,box.y+box.height*to.y,{steps:10});
     await page.mouse.up();
   };
   await page.getByRole('button',{name:'Rotate bones',exact:true}).click();
-  const rotationBefore=Number(await boneRotation.inputValue());
-  await dragRig(.26,.72,.25,.77);
-  assert.ok(Math.abs(Number(await boneRotation.inputValue())-rotationBefore)>.05,'rotate changes bone angle');
+  let ep=await endpoints();
+  const mid={x:(ep.a.x+ep.b.x)/2,y:(ep.a.y+ep.b.y)/2};
+  await dragRig(mid,{x:mid.x-.025,y:mid.y+.04});
+  let after=await endpoints();
+  assert.ok(Math.hypot(after.b.x-ep.b.x,after.b.y-ep.b.y)>.01,'rotate changes bind tip');
   await page.getByRole('button',{name:'Scale bones',exact:true}).click();
-  // Select the shaft after rotation using the displayed pivot and length.
-  const px=Number(await pivotX.inputValue());
-  const py=Number(await page.getByLabel('Bone pivot y',{exact:true}).inputValue());
-  const angle=Number(await boneRotation.inputValue());
-  const len=Number(await boneLength.inputValue());
-  const sx=px+Math.cos(angle)*len*.5,sy=py+Math.sin(angle)*len*.5;
-  await dragRig(sx,sy,px+(sx-px)*1.3,py+(sy-py)*1.3);
-  assert.ok(Number(await boneLength.inputValue())>len+.005,'scale changes bone length');
+  ep=await endpoints();
+  const middle={x:(ep.a.x+ep.b.x)/2,y:(ep.a.y+ep.b.y)/2};
+  const lenBefore=Number(await page.getByLabel('Custom bone length',{exact:true}).inputValue());
+  await dragRig(middle,{x:ep.a.x+(middle.x-ep.a.x)*1.5,y:ep.a.y+(middle.y-ep.a.y)*1.5});
+  assert.ok(Number(await page.getByLabel('Custom bone length',{exact:true}).inputValue())>lenBefore+.005,'scale changes length');
   await page.getByRole('button',{name:'Select bones',exact:true}).click();
+  ep=await endpoints();
+  await dragRig(ep.b,{x:ep.b.x+.04,y:ep.b.y+.025});
+  after=await endpoints();
+  assert.ok(Math.hypot(after.b.x-ep.b.x,after.b.y-ep.b.y)>.01,'tip drag changes endpoint');
   const lock=page.getByLabel('Lock bone',{exact:true}),visible=page.getByLabel('Show bone',{exact:true});
   await lock.check();assert.equal(await lock.isChecked(),true);
   assert.equal(await pivotX.isDisabled(),true);
