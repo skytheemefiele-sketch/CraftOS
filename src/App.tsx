@@ -351,15 +351,15 @@ export default function App() {
     const drawRasterLayer=(layer:SceneLayer)=>{
       if(!layer.visible||!layer.imageDataUrl)return;
       const image=imageLayerCache.current.get(layer.imageDataUrl);if(!image)return;
-      let opacity=layer.opacity,visible=true,parentId=animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??null;
+      let opacity=layer.opacity,visible=true,blendMode=layer.blendMode??'normal',parentId=animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??null;
       const visited=new Set<string>();
-      while(parentId&&!visited.has(parentId)){visited.add(parentId);const parent=animationDocument?.layers.find(item=>item.id===parentId);if(!parent)break;visible=visible&&parent.visible;opacity*=parent.opacity;parentId=parent.parentId;}
+      while(parentId&&!visited.has(parentId)){visited.add(parentId);const parent=animationDocument?.layers.find(item=>item.id===parentId);if(!parent)break;visible=visible&&parent.visible;opacity*=clamp(parent.opacity,0,1);if(parent.blendMode!=='normal')blendMode=parent.blendMode;parentId=parent.parentId;}
       if(!visible)return;
       const transform=layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0};
       const fit=Math.min(w/image.naturalWidth,h/image.naturalHeight)*transform.scale;
       const iw=image.naturalWidth*fit,ih=image.naturalHeight*fit;
       ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(opacity,0,1);
-      ctx.globalCompositeOperation=layer.blendMode==='multiply'?'multiply':layer.blendMode==='screen'?'screen':layer.blendMode==='add'?'lighter':layer.blendMode==='overlay'?'overlay':'source-over';
+      ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';
       const camera=cameraAt(currentFrame),parallax=layer.parallax??1;
       const shiftX=(cameraPreview||exporting)?(camera.x-0.5)*(1-parallax):0,shiftY=(cameraPreview||exporting)?(camera.y-0.5)*(1-parallax):0;
       const mesh=meshForLayerFrame(layer.id,currentFrame);
