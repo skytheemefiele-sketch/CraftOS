@@ -27,7 +27,7 @@ export type Bone2 = {
   constraint?: { min:number; max:number };
 };
 export type VertexInfluence = { boneId: string; weight: number };
-export type MeshVertex = { position: Vec2; influences: VertexInfluence[]; pinned?: boolean; lockedInfluences?: string[]; corrective?: { boneId:string; offset:Vec2; angle:number } };
+export type MeshVertex = { position: Vec2; influences: VertexInfluence[]; pinned?: boolean; lockedInfluences?: string[]; corrective?: { boneId:string; offset:Vec2; angle:number; name?:string } };
 export type ArtworkMesh = { id: string; layerId: string; binding?: 'rigid'|'mesh'; rigidBoneId?: string; bindBones?: Bone2[]; bindAngles?: Record<string,number>; bindRigBones?: Bone[]; vertices: MeshVertex[]; triangles: [number, number, number][] };
 export type CelExposure = { id: string; frame: number; sourceCelId: string; hold: number };
 export type DrawingCel = {
