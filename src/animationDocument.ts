@@ -1,3 +1,4 @@
+import { applyMotionEasing } from './rig';
 import type { Vec2, MotionEasing, SceneChunk, SceneLayer, MotionKeyframe, CraftRig } from './rig';
 
 /**
@@ -51,7 +52,7 @@ export type AnimationLayer = {
   exposures: CelExposure[];
 };
 export type BonePose = { boneId: string; angle: number; position?: Vec2 };
-export type PoseKeyframe = { id: string; frame: number; poses: BonePose[]; easing: MotionEasing; channelEasing?: Record<string, MotionEasing> };
+export type PoseKeyframe = { id: string; frame: number; poses: BonePose[]; easing: MotionEasing; channelEasing?: Record<string, MotionEasing>; channelCurves?: Record<string,[number,number,number,number]> };
 export type AnimationDocument = {
   schemaVersion: 2;
   id: string;
@@ -453,7 +454,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
     id: `pose-${scene.id}-${key.frame}`,
     frame: Math.max(0, Math.min(durationFrames - 1, key.frame)),
     poses: bones.map(bone => ({ boneId: bone.id, angle: key.boneAngles?.[bone.id] ?? bone.angle })),
-    easing: key.easing, channelEasing: key.channelEasing ? {...key.channelEasing} : undefined
+    easing: key.easing, channelEasing: key.channelEasing ? {...key.channelEasing} : undefined, channelCurves:key.channelCurves?{...key.channelCurves}:undefined
   }));
   return {
     schemaVersion: 2,
@@ -499,7 +500,7 @@ export function animationDocumentToScene(document: AnimationDocument, template: 
   const keyframes: MotionKeyframe[] = document.poseKeyframes.map(key => ({
     frame: key.frame, target: { ...template.rig.target }, root: { ...template.rig.root },
     boneAngles: Object.fromEntries(key.poses.map(pose => [pose.boneId, pose.angle])),
-    easing: key.easing, channelEasing: key.channelEasing ? {...key.channelEasing} : undefined
+    easing: key.easing, channelEasing: key.channelEasing ? {...key.channelEasing} : undefined, channelCurves:key.channelCurves?{...key.channelCurves}:undefined
   }));
   return {
     ...template,
@@ -613,10 +614,7 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
     const to=right.poses.find(pose=>pose.boneId===bone.id)!.angle;
     let t=Math.max(0,Math.min(1,(safeFrame-left.frame)/Math.max(1,right.frame-left.frame)));
     const easing=left.channelEasing?.[bone.id]??left.easing;
-    if(easing==='hold')t=t>=1?1:0;
-    else if(easing==='ease-in')t=t*t;
-    else if(easing==='ease-out')t=1-(1-t)*(1-t);
-    else if(easing==='ease-in-out')t=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
+    t=applyMotionEasing(t,easing,left.channelCurves?.[bone.id]);
     const delta=Math.atan2(Math.sin(to-from),Math.cos(to-from));
     const angle=from+delta*t;
     return {...bone,angle:bone.constraint?Math.max(bone.constraint.min,Math.min(bone.constraint.max,angle)):angle};
