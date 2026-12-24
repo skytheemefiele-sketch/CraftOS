@@ -39,6 +39,7 @@ export type DrawingCel = {
   meshes: ArtworkMesh[];
 };
 export type AnimationLayer = {
+  clipRect?: {x:number;y:number;width:number;height:number};
   parallax?: number;
   imageDataUrl?: string;
   imageTransform?: {x:number;y:number;scale:number;rotation:number};
