@@ -141,11 +141,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-18 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Inspector must follow active tool and selection. It must not display rig settings by default when Draw or another tool is active.
-- Status: **PARTIAL**
-- Implementation evidence: Blank rigs hide rig-only panels and show document properties. Rig hierarchy and rig editing panels now appear only for rig-related tools; full contextual switching for every active tool and selection remains unverified.
-- Additional implementation evidence: Browser acceptance added for brush/eraser contextual controls and empty selection; execution pending.
-- Batch evidence: Contextual tool and frame inspector acceptance expanded to cover brush and rig selection; browser execution pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance not yet recorded.
+- Status: **VERIFIED**
+- Implementation evidence: Tool-context inspector switches between drawing, rig and selection properties; rig panels are hidden when drawing. Chromium verifies brush controls and no bone hierarchy after switching from rig selection.
+- Regression/acceptance evidence: CI [51541281165](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51541281165) passed on commit 32a5fd912bef1680875dbbe40dde8adf9fd43536.
 
 ### P0-19 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: Define four context tabs inspired by Animate: Tool, Object, Frame, Document.
@@ -431,15 +429,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-08 — P2 — Artwork binding and deformation
 - Requirement: Show selected vertex's influence list and per-bone percentages.
-- Status: **PARTIAL**
-- Implementation evidence: Selected mesh vertex is tracked and displayed, and bone selection/weight amount are exposed. Per-influence percentage list not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Selected mesh vertex can be chosen by canvas painting or the vertex selector; the inspector lists each bone name, percentage and total. Chromium checks the vertex selector and percentage display.
+- Regression/acceptance evidence: CI [51541281165](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51541281165) passed on commit 32a5fd912bef1680875dbbe40dde8adf9fd43536.
 
 ### P2-09 — P2 — Artwork binding and deformation
 - Requirement: Configurable influence count; normalized weights must sum to 1.
-- Status: **PARTIAL**
-- Implementation evidence: normalizeInfluences accepts a maxInfluences parameter, default four; user-facing configurable influence count and full normalization acceptance not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Maximum influences is user-configurable (1–16), persisted in the scene and passed through to normalized weight painting. Chromium checks the control and vertex inspection; existing unit tests cover normalized weights.
+- Regression/acceptance evidence: CI [51541281165](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51541281165) passed on commit 32a5fd912bef1680875dbbe40dde8adf9fd43536.
 
 ### P2-10 — P2 — Artwork binding and deformation
 - Requirement: Linear blend skinning baseline; investigate dual-quaternion/corrective shapes for volume preservation.
@@ -503,9 +501,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-05 — P3 — Real animation timeline and exposure sheet
 - Requirement: Add frame rate, scene duration, work area, markers and loop range.
-- Status: **PARTIAL**
-- Implementation evidence: Timeline UI exposes FPS, duration, loop and work area; audio sync markers exist. General scene marker acceptance not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Scene FPS, duration, work area and loop controls are joined by named scene markers with add, seek and remove, persistence and ripple/duration updates. Chromium checks marker creation and removal.
+- Regression/acceptance evidence: CI [51541281165](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51541281165) passed on commit 32a5fd912bef1680875dbbe40dde8adf9fd43536.
 
 ### P3-06 — P3 — Real animation timeline and exposure sheet
 - Requirement: Timeline zoom/scroll and frame stepping.
@@ -565,9 +563,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-02 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Independent viewport navigation tools (pan/zoom/rotate) that never alter scene data.
-- Status: **PARTIAL**
-- Implementation evidence: Hand pan, wheel/pinch zoom and fit stage use viewport state separately from scene camera; viewport rotation not established, so full criterion needs review.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Viewport-only pan, zoom and rotation are independent of scene camera; fit stage resets all three. Screen-to-document conversion accounts for rotation. Unit tests cover inverse mapping and zoom anchoring; Chromium checks rotation and reset.
+- Regression/acceptance evidence: CI [51541281165](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51541281165) passed on commit 32a5fd912bef1680875dbbe40dde8adf9fd43536.
 
 ### P4-03 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Layer compositing: blend modes, masks, clipping, effects and depth/parallax.
@@ -783,3 +781,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 ## Independent onion controls batch
 - P3-11 remains PARTIAL: independent drawing/rig settings and drawing/legacy-rig ghost rendering added; Chromium controls pass [CI 51537504660](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51537504660). Custom rig ghost rendering and visual/persistence acceptance still needed.
 - Recount: {"VERIFIED":53,"PARTIAL":42}.
+
+## Five-criterion closure batch
+- Verified: P0-18, P2-08, P2-09, P3-05, P4-02.
+- CI: [51541281165](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51541281165), passed.
+- Recount: {"VERIFIED":58,"PARTIAL":37}.
