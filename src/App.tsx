@@ -330,7 +330,7 @@ export default function App() {
     const scale = Math.min(w, h);
     const root = { x: rig.root.x * w, y: rig.root.y * h };
     const target = { x: rig.target.x * w, y: rig.target.y * h };
-    if (onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview) {
+    if (onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview&&!customRigBinding) {
       const ghostFrames = new Set<number>();
       for(let offset=1;offset<=onionSettings.rig.previous;offset++)ghostFrames.add(Math.max(0,currentFrame-offset));for(let offset=1;offset<=onionSettings.rig.next;offset++)ghostFrames.add(Math.min((animationDocument?.durationFrames??73)-1,currentFrame+offset));
       for (const ghostFrame of ghostFrames) {
@@ -361,7 +361,8 @@ export default function App() {
     ctx.setLineDash([]);
 
     // Custom skeletons are evaluated parent-first so posing a parent carries its child joints.
-    const customBones = rig.bones.filter(bone => bone.start && bone.end);
+    const createCustomPoseResolver = (customBones:CraftRig['bones']) => {
+
     const customPose = new Map<string,{start:Vec2;end:Vec2;angle:number}>();
     const customVisiting = new Set<string>();
     const resolveCustomPose = (boneId:string):{start:Vec2;end:Vec2;angle:number}|null => {
@@ -387,6 +388,24 @@ export default function App() {
       const end={x:start.x+Math.cos(worldAngle)*length,y:start.y+Math.sin(worldAngle)*length};
       const pose={start,end,angle:worldAngle};customPose.set(boneId,pose);customVisiting.delete(boneId);return pose;
     };
+      return {customPose,resolveCustomPose};
+    };
+    const customBones = rig.bones.filter(bone => bone.start && bone.end);
+    const {customPose,resolveCustomPose}=createCustomPoseResolver(customBones);
+    if(customRigBinding&&animationDocument&&onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview){
+      const frames=new Set<number>();
+      for(let n=1;n<=onionSettings.rig.previous;n++)frames.add(currentFrame-n);
+      for(let n=1;n<=onionSettings.rig.next;n++)frames.add(currentFrame+n);
+      const template=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+      for(const frame of frames){
+        if(frame<0||frame>=animationDocument.durationFrames)continue;
+        const ghost=animationDocumentFrameToScene(animationDocument,template,frame).rig.bones.filter(bone=>bone.start&&bone.end);
+        const resolver=createCustomPoseResolver(ghost);
+        ctx.save();ctx.globalAlpha=onionSettings.rig.opacity/Math.abs(frame-currentFrame);ctx.strokeStyle=onionSettings.rig.tint;ctx.lineWidth=5;
+        for(const bone of ghost){if(bone.visible===false)continue;const pose=resolver.resolveCustomPose(bone.id);if(!pose)continue;ctx.beginPath();ctx.moveTo(pose.start.x,pose.start.y);ctx.lineTo(pose.end.x,pose.end.y);ctx.stroke();}
+        ctx.restore();
+      }
+    }
     const meshForLayerFrame=(layerId:string|undefined,frame:number):ArtworkMesh|undefined=>{
       const layer=animationDocument?.layers.find(item=>item.id===layerId);
       const exposure=layer?exposureAtFrame(layer,frame):null;
