@@ -1008,3 +1008,37 @@ export function captureRigPose(bones:CraftRig['bones'],width:number,height:numbe
   };
   for(const b of bones)resolve(b.id);return result;
 }
+
+/** Merge adjacent, plain vector layers without flattening the timeline.
+ * Reject unsupported compositing instead of silently losing artwork or animation.
+ */
+export function mergeVectorLayerDown(document:AnimationDocument,upperId:string):AnimationDocument {
+  const index=document.layers.findIndex(layer=>layer.id===upperId);
+  const upper=document.layers[index],lower=document.layers[index-1];
+  if(!upper||!lower)throw new Error('Select a layer with a layer directly below it');
+  for(const layer of [lower,upper]){
+    if(layer.type!=='vector'||layer.imageDataUrl||layer.locked||!layer.visible||layer.opacity!==1||layer.blendMode!=='normal'||layer.cels.some(cel=>cel.meshes.length||cel.strokes.some(stroke=>stroke.tool!=='brush')))
+      throw new Error('Merge requires visible, unlocked, normal vector layers at full opacity without meshes or erasers');
+  }
+  if(lower.parentId!==upper.parentId)throw new Error('Layers must belong to the same group');
+  const boundaries=new Set<number>([0,document.durationFrames]);
+  for(const layer of [lower,upper])for(const exposure of layer.exposures){
+    boundaries.add(Math.max(0,Math.min(document.durationFrames,exposure.frame)));
+    boundaries.add(Math.max(0,Math.min(document.durationFrames,exposure.frame+exposure.hold)));
+  }
+  const frames=[...boundaries].sort((a,b)=>a-b),cels:DrawingCel[]=[],exposures:CelExposure[]=[];
+  for(let i=0;i<frames.length-1;i++){
+    const frame=frames[i],hold=frames[i+1]-frame;
+    const active=[lower,upper].map(layer=>{
+      const exposure=exposureAtFrame(layer,frame);
+      return exposure?layer.cels.find(cel=>cel.id===exposure.sourceCelId):undefined;
+    });
+    if(!active.some(Boolean)||hold<=0)continue;
+    const id=cryptoSafeId();
+    const strokes=active.flatMap(cel=>cel?.strokes??[]).map((stroke,n)=>({...stroke,id:id+'-stroke-'+n,points:stroke.points.map(point=>({...point,handleIn:point.handleIn?{...point.handleIn}:undefined,handleOut:point.handleOut?{...point.handleOut}:undefined}))}));
+    cels.push({id,layerId:lower.id,strokes,meshes:[]});
+    exposures.push({id:cryptoSafeId(),frame,hold,sourceCelId:id});
+  }
+  const merged={...lower,cels,exposures};
+  return {...document,layers:document.layers.filter(layer=>layer.id!==upperId).map(layer=>layer.id===lower.id?merged:layer)};
+}
