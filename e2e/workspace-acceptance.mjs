@@ -1122,7 +1122,16 @@ try {
   await page.getByLabel('Graph mask of Drawing 1',{exact:true}).check();
   assert.equal(await page.getByLabel('Drawing 1 blend mode',{exact:true}).inputValue(),'multiply');
   assert.equal(await page.getByLabel('Drawing 1 rectangular clip',{exact:true}).isChecked(),true);
-  console.log('P4-03 / P4-04: graph compositing controls update layer properties');
+  // Graph changes must participate in document history, not only update inspector controls.
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Undo')?.disabled);
+  await undo.click();
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
+  await redo.click();
+  assert.equal(await page.getByLabel('Graph mask of Drawing 1',{exact:true}).isChecked(),true);
+  assert.equal(await page.getByLabel('Graph blend of Drawing 1',{exact:true}).inputValue(),'multiply');
+  await page.getByLabel('Graph opacity of Drawing 1',{exact:true}).fill('0.5');
+  assert.equal(await page.getByLabel('Drawing 1 opacity',{exact:true}).inputValue(),'0.5');
+  console.log('P4-03 / P4-04: graph compositing controls and history');
   console.log('P4-10: layer history, redo and workspace density');
   // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
   const touch=await browser.newPage({viewport:{width:1024,height:900},hasTouch:true});
