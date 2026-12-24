@@ -731,7 +731,7 @@ export function deformMeshVertex(vertex:MeshVertex,bones:Bone2[],poses:Map<strin
   return {x:result.x+correction.offset.x*amount,y:result.y+correction.offset.y*amount};
 }
 
-export function editMeshVertex(layer:AnimationLayer,frame:number,meshId:string,index:number,patch:Partial<Pick<MeshVertex,'pinned'|'corrective'>>):AnimationLayer {
+export function editMeshVertex(layer:AnimationLayer,frame:number,meshId:string,index:number,patch:Partial<Pick<MeshVertex,'pinned'|'corrective'|'lockedInfluences'>>):AnimationLayer {
   if(layer.locked)throw new Error('Cannot edit a locked layer');
   const exposure=exposureAtFrame(layer,frame);
   if(!exposure)throw new Error('No exposed cel');
