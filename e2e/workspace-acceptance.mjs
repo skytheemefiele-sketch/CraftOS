@@ -444,6 +444,7 @@ try {
   await libraryStage.scrollIntoViewIfNeeded();
   const weightBounds=await libraryStage.boundingBox();assert.ok(weightBounds);
   await page.mouse.click(weightBounds.x+weightBounds.width*.5,weightBounds.y+weightBounds.height*.5);
+  await page.getByLabel('Inspect mesh vertex',{exact:true}).selectOption('4');
   await page.getByLabel('Selected vertex influences',{exact:true}).waitFor();
   assert.ok((await page.getByLabel('Selected vertex influences',{exact:true}).innerText()).includes('%'));
   assert.equal(await page.getByLabel('Maximum bone influences',{exact:true}).inputValue(),'2');
