@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **90 verified (including 1 provisional owner waiver), 5 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **92 verified (including 1 provisional owner waiver), 3 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -23,6 +23,8 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Initial state: all 95 **UNVERIFIED** pending criterion-level source and acceptance review.
 
 ## Latest integrated CI evidence
+
+- [CI run 51613030000](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51613030000) passed on 0793605c098861c1a7e51ca285e3b3157327eb1a. P1-15 and P3-07 promoted; P0-15 remains provisionally accepted with physical-device testing deferred by owner.
 
 - [CI run 51598935097](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51598935097) passed on cdc038c3688a8eeb1e5798e7538ece29cf871bad. Three criteria promoted: P1-10, P2-11, P3-03. Recount: 84 verified, 11 partial, 0 not implemented (95 total). Corrective presets and workspace density are improved but remain partial.
 
@@ -306,9 +308,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-15 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Layer groups, clipping/masks, blend modes, reorder, lock, hide, duplicate, merge and non-destructive transforms.
-- Status: **PARTIAL**
-- Implementation evidence: Layer UI supports grouping, reorder, lock, hide, copy and blend modes. Clipping/masks and merge acceptance not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Layer groups, reorder, lock, visibility, duplication, blend modes, rectangular/elliptical clipping masks, non-destructive layer transforms and guarded merge-down are integrated. Merge-down is restricted to compatible plain vector layers to avoid losing compositing or animation data.
+- Regression/acceptance evidence: [CI run 51613030000](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51613030000) passed on 0793605c098861c1a7e51ca285e3b3157327eb1a, including unit tests, typecheck, build and Chromium workspace acceptance. Studio channel interpolation and browser controls are covered.
 
 ### P1-16 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Separate Rig Setup from Rig Pose/Animate modes.
@@ -518,9 +520,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-07 — P3 — Real animation timeline and exposure sheet
 - Requirement: Per-bone transform channels; root, mesh handles, layer transforms, opacity, camera and supported effect channels.
-- Status: **PARTIAL**
-- Implementation evidence: Graph channel UI covers root, target and bone angles; full per-bone transforms, mesh, layer opacity, camera and effect channels not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Per-bone rotation, position and scale, root and target, mesh handle, layer transform and opacity, camera and effect channels are available. Studio keys interpolate and persist in scene projects; effect modes switch at key boundaries.
+- Regression/acceptance evidence: [CI run 51613030000](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51613030000) passed on 0793605c098861c1a7e51ca285e3b3157327eb1a, including unit tests, typecheck, build and Chromium workspace acceptance. Studio channel interpolation and browser controls are covered.
 
 ### P3-08 — P3 — Real animation timeline and exposure sheet
 - Requirement: Graph editor with Bezier handles and per-channel interpolation.
