@@ -389,6 +389,16 @@ try {
   await dragRig(ep.b,{x:ep.b.x+.04,y:ep.b.y+.025});
   endpointAfter=await endpoints();
   assert.ok(Math.hypot(endpointAfter.b.x-ep.b.x,endpointAfter.b.y-ep.b.y)>.01,'tip drag changes endpoint');
+  // Pose mode rotates the posed bone without changing its bind endpoints.
+  await page.getByRole('button',{name:'02 Pose',exact:true}).click();
+  ep=await endpoints();
+  const poseAngle=Number(await page.getByLabel('Custom bone rotation',{exact:true}).inputValue());
+  const poseMid={x:(ep.a.x+ep.b.x)/2,y:(ep.a.y+ep.b.y)/2};
+  await dragRig(poseMid,{x:poseMid.x-.02,y:poseMid.y+.035});
+  assert.ok(Math.abs(Number(await page.getByLabel('Custom bone rotation',{exact:true}).inputValue())-poseAngle)>.05,'pose drag rotates bone');
+  await page.getByRole('button',{name:'01 Setup',exact:true}).click();
+  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await page.getByRole('button',{name:'Select bones',exact:true}).click();
   const lock=page.getByLabel('Lock bone',{exact:true}),visible=page.getByLabel('Show bone',{exact:true});
   await lock.check();assert.equal(await lock.isChecked(),true);
   assert.equal(await pivotX.isDisabled(),true);
