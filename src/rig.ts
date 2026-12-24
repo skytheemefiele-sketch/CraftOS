@@ -17,6 +17,8 @@ export type Bone = {
   inheritRotation?: boolean;
   stretch?: number;
   pinTarget?: Vec2;
+  /** Animated local pose offset in normalized stage coordinates. */
+  poseOffset?: Vec2;
   /** Explicit normalized endpoints for user-authored bones. */
   start?: Vec2;
   end?: Vec2;
@@ -35,7 +37,7 @@ export type CraftRig = {
 export type SceneLayer = { parallax?: number; imageDataUrl?: string; imageTransform?: {x:number;y:number;scale:number;rotation:number}; id: string; name: string; visible: boolean; opacity: number; blendMode?: 'normal' | 'multiply' | 'screen' | 'add' | 'overlay'; locked?: boolean; swapGroup?: string; swapOption?: string };
 export type SceneStroke = { points: Array<Vec2 & { pressure?: number; handleIn?: Vec2; handleOut?: Vec2 }>; color: string; width: number; layerId?: string; fillColor?: string; opacity?: number; tip?:'round'|'square'; texture?:number };
 export type MotionEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'hold' | 'custom';
-export type MotionKeyframe = { frame: number; target: Vec2; root?: Vec2; boneAngles?: Record<string, number>; easing: MotionEasing; channelEasing?: Record<string, MotionEasing>; channelCurves?: Record<string, [number,number,number,number]> };
+export type MotionKeyframe = { frame: number; target: Vec2; root?: Vec2; boneAngles?: Record<string, number>; boneOffsets?: Record<string, Vec2>; boneScales?: Record<string, number>; easing: MotionEasing; channelEasing?: Record<string, MotionEasing>; channelCurves?: Record<string, [number,number,number,number]> };
 
 export type SceneChunk = {
   version: 1;
