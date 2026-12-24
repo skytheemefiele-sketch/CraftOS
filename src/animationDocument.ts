@@ -18,6 +18,8 @@ export type Bone2 = {
   bindEnd: Vec2;
   /** Local rotation relative to the parent bone. */
   angle: number;
+  poseOffset?: Vec2;
+  poseScale?: number;
   /** Optional local pivot offset from bindStart. */
   pivot: Vec2;
   visible: boolean;
@@ -52,7 +54,7 @@ export type AnimationLayer = {
   cels: DrawingCel[];
   exposures: CelExposure[];
 };
-export type BonePose = { boneId: string; angle: number; position?: Vec2 };
+export type BonePose = { boneId: string; angle: number; position?: Vec2; scale?: number };
 export type PoseKeyframe = { id: string; frame: number; poses: BonePose[]; easing: MotionEasing; channelEasing?: Record<string, MotionEasing>; channelCurves?: Record<string,[number,number,number,number]> };
 export type AnimationDocument = {
   schemaVersion: 2;
@@ -381,6 +383,8 @@ export function validateAnimationDocument(value: unknown): string[] {
       if (!boneIds.has(pose.boneId)) errors.push(`poseKeyframes[${index}].poses: missing bone ${pose.boneId}`);
       if (seen.has(pose.boneId)) errors.push(`poseKeyframes[${index}].poses: duplicate bone ${pose.boneId}`);
       seen.add(pose.boneId);
+      if (pose.position!==undefined&&(!finite(pose.position?.x)||!finite(pose.position?.y))) errors.push(`poseKeyframes[${index}].poses: invalid position`);
+      if (pose.scale!==undefined&&(!finite(pose.scale)||pose.scale<=0)) errors.push(`poseKeyframes[${index}].poses: invalid scale`);
       if (!finite(pose.angle)) errors.push(`poseKeyframes[${index}].poses: non-finite angle for ${pose.boneId}`);
     }
   }
@@ -454,13 +458,13 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
   const bones: Bone2[] = customBones.map(bone => ({
     id: bone.id, name: bone.name, parentId: bone.parentId, parentJoint:bone.parentJoint, inheritRotation:bone.inheritRotation,stretch:bone.stretch,pinTarget:bone.pinTarget?{...bone.pinTarget}:undefined,
     bindStart: { ...bone.start! }, bindEnd: { ...bone.end! },
-    angle: bone.angle, pivot: { ...(bone.pivot ?? { x: 0, y: 0 }) },
+    angle: bone.angle, poseOffset:bone.poseOffset?{...bone.poseOffset}:undefined, poseScale:bone.stretch, pivot: { ...(bone.pivot ?? { x: 0, y: 0 }) },
     visible: bone.visible!==false, locked: !!bone.locked, color:bone.color, strength:bone.strength, length: bone.length, constraint:bone.constraint?{...bone.constraint}:undefined
   }));
   const poseKeyframes: PoseKeyframe[] = scene.keyframes.map(key => ({
     id: `pose-${scene.id}-${key.frame}`,
     frame: Math.max(0, Math.min(durationFrames - 1, key.frame)),
-    poses: bones.map(bone => ({ boneId: bone.id, angle: key.boneAngles?.[bone.id] ?? bone.angle })),
+    poses: bones.map(bone => ({ boneId: bone.id, angle: key.boneAngles?.[bone.id] ?? bone.angle, position:key.boneOffsets?.[bone.id]?{...key.boneOffsets[bone.id]}:undefined, scale:key.boneScales?.[bone.id] })),
     easing: key.easing, channelEasing: key.channelEasing ? {...key.channelEasing} : undefined, channelCurves:key.channelCurves?{...key.channelCurves}:undefined
   }));
   return {
@@ -501,12 +505,13 @@ export function animationDocumentToScene(document: AnimationDocument, template: 
   }))));
   const customBones = document.bones.map(bone => ({
     id: bone.id, name: bone.name, parentId: bone.parentId, length: bone.length, angle: bone.angle,
-    pivot: { ...bone.pivot }, visible:bone.visible,locked:bone.locked,color:bone.color,strength:bone.strength,constraint:bone.constraint,parentJoint:bone.parentJoint, inheritRotation:bone.inheritRotation,stretch:bone.stretch,pinTarget:bone.pinTarget?{...bone.pinTarget}:undefined,start: { ...bone.bindStart }, end: { ...bone.bindEnd }
+    poseOffset:bone.poseOffset?{...bone.poseOffset}:undefined, pivot: { ...bone.pivot }, visible:bone.visible,locked:bone.locked,color:bone.color,strength:bone.strength,constraint:bone.constraint,parentJoint:bone.parentJoint, inheritRotation:bone.inheritRotation,stretch:bone.stretch,pinTarget:bone.pinTarget?{...bone.pinTarget}:undefined,start: { ...bone.bindStart }, end: { ...bone.bindEnd }
   }));
   const rig = { ...template.rig, bones: [...template.rig.bones, ...customBones] };
   const keyframes: MotionKeyframe[] = document.poseKeyframes.map(key => ({
     frame: key.frame, target: { ...template.rig.target }, root: { ...template.rig.root },
     boneAngles: Object.fromEntries(key.poses.map(pose => [pose.boneId, pose.angle])),
+    boneOffsets:Object.fromEntries(key.poses.filter(p=>p.position).map(p=>[p.boneId,{...p.position!}])), boneScales:Object.fromEntries(key.poses.filter(p=>p.scale!==undefined).map(p=>[p.boneId,p.scale!])),
     easing: key.easing, channelEasing: key.channelEasing ? {...key.channelEasing} : undefined, channelCurves:key.channelCurves?{...key.channelCurves}:undefined
   }));
   return {
@@ -609,7 +614,7 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
   });
   const customBones:CraftRig['bones']=document.bones.map(bone=>({
     id:bone.id,name:bone.name,parentId:bone.parentId,parentJoint:bone.parentJoint, inheritRotation:bone.inheritRotation,stretch:bone.stretch,pinTarget:bone.pinTarget?{...bone.pinTarget}:undefined,length:bone.length,angle:bone.angle,
-    pivot:{...bone.pivot},visible:bone.visible,locked:bone.locked,color:bone.color,constraint:bone.constraint?{...bone.constraint}:undefined,start:{...bone.bindStart},end:{...bone.bindEnd}
+    poseOffset:bone.poseOffset?{...bone.poseOffset}:undefined,pivot:{...bone.pivot},visible:bone.visible,locked:bone.locked,color:bone.color,constraint:bone.constraint?{...bone.constraint}:undefined,start:{...bone.bindStart},end:{...bone.bindEnd}
   }));
   const rig={...template.rig,bones:[...template.rig.bones.filter(bone=>!bone.start&&!bone.end&&!customBones.some(item=>item.id===bone.id)),...customBones]};
   const orderedKeys=[...document.poseKeyframes].sort((a,b)=>a.frame-b.frame);
@@ -632,9 +637,12 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
     else if(easing==='ease-in-out')t=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
     const delta=Math.atan2(Math.sin(to-from),Math.cos(to-from));
     const angle=from+delta*t;
-    return {...bone,angle:bone.constraint?Math.max(bone.constraint.min,Math.min(bone.constraint.max,angle)):angle};
+    const lp=left.poses.find(p=>p.boneId===bone.id)!,rp=right.poses.find(p=>p.boneId===bone.id)!;
+    const fromPos=lp.position??bone.poseOffset??{x:0,y:0},toPos=rp.position??fromPos;
+    const fromScale=lp.scale??bone.stretch??1,toScale=rp.scale??fromScale;
+    return {...bone,poseOffset:{x:fromPos.x+(toPos.x-fromPos.x)*t,y:fromPos.y+(toPos.y-fromPos.y)*t},stretch:fromScale+(toScale-fromScale)*t,angle:bone.constraint?Math.max(bone.constraint.min,Math.min(bone.constraint.max,angle)):angle};
   });
-  return {...template,id:document.id,name:document.name,width:document.width,height:document.height,fps:document.fps,durationFrames:document.durationFrames,rig,drawings,layers,keyframes:document.poseKeyframes.map(key=>({frame:key.frame,target:{...template.rig.target},root:{...template.rig.root},boneAngles:Object.fromEntries(key.poses.map(pose=>[pose.boneId,pose.angle])),easing:key.easing,channelEasing:key.channelEasing ? {...key.channelEasing} : undefined}))};
+  return {...template,id:document.id,name:document.name,width:document.width,height:document.height,fps:document.fps,durationFrames:document.durationFrames,rig,drawings,layers,keyframes:document.poseKeyframes.map(key=>({frame:key.frame,target:{...template.rig.target},root:{...template.rig.root},boneAngles:Object.fromEntries(key.poses.map(pose=>[pose.boneId,pose.angle])),boneOffsets:Object.fromEntries(key.poses.filter(p=>p.position).map(p=>[p.boneId,{...p.position!}])),boneScales:Object.fromEntries(key.poses.filter(p=>p.scale!==undefined).map(p=>[p.boneId,p.scale!])),easing:key.easing,channelEasing:key.channelEasing ? {...key.channelEasing} : undefined}))};
 }
 
 /** Merge the legacy studio's current-frame edits into v2 while preserving every other cel/exposure. */
