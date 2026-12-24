@@ -458,10 +458,10 @@ try {
   await page.getByRole('button',{name:'Smooth weights',exact:true}).click();
   await page.getByRole('button',{name:'Lock influence',exact:true}).click();
   await page.getByRole('button',{name:'Unlock influence',exact:true}).click();
-  await page.getByRole('button',{name:'Unbind mesh',exact:true}).click();
-  assert.equal(await page.getByRole('button',{name:'Unbind mesh',exact:true}).isDisabled(),true);
   await page.getByRole('button',{name:'Capture bind pose',exact:true}).click();
   await page.getByRole('button',{name:'Reset to bind pose',exact:true}).click();
+  await page.getByRole('button',{name:'Unbind mesh',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Unbind mesh',exact:true}).isDisabled(),true);
   await page.getByLabel('Binding mode',{exact:true}).selectOption('rigid');
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   await page.getByLabel('Binding mode',{exact:true}).selectOption('mesh');
