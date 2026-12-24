@@ -330,6 +330,14 @@ try {
   await branchRow.getByText('CHILD',{exact:true}).waitFor();
   const parentSelect=page.getByLabel('Custom bone parent',{exact:true});
   assert.notEqual(await parentSelect.inputValue(),'','child inspector exposes parent');
+  await page.getByLabel('Inherit parent rotation',{exact:true}).uncheck();
+  await page.getByLabel('Bone stretch',{exact:true}).fill('1.5');
+  await page.getByRole('button',{name:'Pin bone target',exact:true}).click();
+  await page.getByLabel('Bone target x',{exact:true}).fill('0.4');
+  assert.equal(await page.getByLabel('Bone target x',{exact:true}).inputValue(),'0.4');
+  await page.getByRole('button',{name:'Unpin bone target',exact:true}).click();
+  await page.getByLabel('Inherit parent rotation',{exact:true}).check();
+  console.log('P1-26: bone limits, target pin, stretch and inheritance');
   await page.getByRole('button',{name:'Enable limits',exact:true}).click();
   const minLimit=page.locator('.custom-bone-editor input[type=number]').first();
   assert.equal(await minLimit.inputValue(),'-90');
