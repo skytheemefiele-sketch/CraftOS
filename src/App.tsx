@@ -2028,6 +2028,7 @@ export default function App() {
     const duration=Math.max(1,Math.min(9999,Math.floor(requested)||1));
     setAnimationDocument(doc=>doc?{...doc,durationFrames:duration,activeFrame:Math.min(doc.activeFrame,duration-1),loop:{...doc.loop,start:Math.min(doc.loop.start,duration-1),end:Math.min(doc.loop.end,duration-1)},poseKeyframes:doc.poseKeyframes.filter(key=>key.frame<duration),layers:doc.layers.map(layer=>({...layer,exposures:layer.exposures.filter(e=>e.frame<duration).map(e=>({...e,hold:Math.min(e.hold,duration-e.frame)}))}))}:doc);
     setKeyframes(keys=>keys.filter(key=>key.frame<duration));
+    setStudioKeys(keys=>keys.filter(key=>key.frame<duration));
     setCameraKeys(keys=>{const kept=keys.filter(key=>key.frame<duration);return kept.length?kept:[{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}];});
     setAudioMarkers(markers=>markers.filter(marker=>marker.frame<duration));setSceneMarkers(markers=>markers.filter(marker=>marker.frame<duration));
     if(currentFrame>=duration)seekFrame(duration-1);
