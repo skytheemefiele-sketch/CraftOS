@@ -23,6 +23,7 @@ export type Bone2 = {
   locked: boolean;
   length: number;
   color?: string;
+  strength?: number;
   constraint?: { min:number; max:number };
 };
 export type VertexInfluence = { boneId: string; weight: number };
@@ -175,7 +176,7 @@ export function bindVertexToNearestBones(position: Vec2, bones: Bone2[], count =
     const t = Math.max(0, Math.min(1, ((position.x - ax) * dx + (position.y - ay) * dy) / (dx * dx + dy * dy || 1)));
     return { boneId: bone.id, distance: Math.hypot(position.x - (ax + t * dx), position.y - (ay + t * dy)) };
   }).sort((a, b) => a.distance - b.distance).slice(0, count);
-  const weighted = distances.map(item => ({ boneId: item.boneId, weight: 1 / Math.max(0.0001, item.distance * item.distance) }));
+  const weighted = distances.map(item => ({ boneId: item.boneId, weight: (bones.find(b=>b.id===item.boneId)?.strength??1) / Math.max(0.0001, item.distance * item.distance) }));
   const total = weighted.reduce((sum, item) => sum + item.weight, 0);
   return total ? weighted.map(item => ({ boneId: item.boneId, weight: item.weight / total })) : [];
 }
@@ -450,7 +451,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
     id: bone.id, name: bone.name, parentId: bone.parentId, parentJoint:bone.parentJoint,
     bindStart: { ...bone.start! }, bindEnd: { ...bone.end! },
     angle: bone.angle, pivot: { ...(bone.pivot ?? { x: 0, y: 0 }) },
-    visible: bone.visible!==false, locked: !!bone.locked, color:bone.color, length: bone.length, constraint:bone.constraint?{...bone.constraint}:undefined
+    visible: bone.visible!==false, locked: !!bone.locked, color:bone.color, strength:bone.strength, length: bone.length, constraint:bone.constraint?{...bone.constraint}:undefined
   }));
   const poseKeyframes: PoseKeyframe[] = scene.keyframes.map(key => ({
     id: `pose-${scene.id}-${key.frame}`,
@@ -496,7 +497,7 @@ export function animationDocumentToScene(document: AnimationDocument, template: 
   }))));
   const customBones = document.bones.map(bone => ({
     id: bone.id, name: bone.name, parentId: bone.parentId, length: bone.length, angle: bone.angle,
-    pivot: { ...bone.pivot }, start: { ...bone.bindStart }, end: { ...bone.bindEnd }
+    pivot: { ...bone.pivot }, visible:bone.visible,locked:bone.locked,color:bone.color,strength:bone.strength,constraint:bone.constraint,parentJoint:bone.parentJoint,start: { ...bone.bindStart }, end: { ...bone.bindEnd }
   }));
   const rig = { ...template.rig, bones: [...template.rig.bones, ...customBones] };
   const keyframes: MotionKeyframe[] = document.poseKeyframes.map(key => ({
