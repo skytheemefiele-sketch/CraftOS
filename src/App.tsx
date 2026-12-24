@@ -18,6 +18,13 @@ function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
 }
 
+type SelectionHandle = 'move' | 'scale' | 'rotate' | 'skew';
+function selectionHandles(b: NonNullable<ReturnType<typeof strokeBounds>>, w:number, h:number):Record<SelectionHandle,Vec2> {
+  return {move:{x:b.left+b.width/2,y:b.top+b.height/2},
+    scale:{x:b.left+b.width+5/w,y:b.top+b.height+5/h},
+    rotate:{x:b.left+b.width/2,y:b.top-25/h},
+    skew:{x:b.left+b.width+5/w,y:b.top-5/h}};
+}
 function isCustomDescendant(bones: CraftRig['bones'], candidateId: string, ancestorId: string): boolean {
   let current = bones.find(bone => bone.id === candidateId);
   const visited = new Set<string>();
@@ -222,6 +229,7 @@ export default function App() {
   const customBoneDragRef = useRef<{id:string;part:'start'|'end';offset:Vec2}|null>(null);
   const posedBonesRef = useRef<Map<string,{start:Vec2;end:Vec2}>>(new Map());
   const poseDragRef = useRef<{id:string;pivot:Vec2;initialPointerAngle:number;initialBoneAngle:number}|null>(null);
+  const selectionHandleRef=useRef<{mode:SelectionHandle; start:Vec2; center:Vec2; original:SceneChunk['drawings']; indices:number[]; w:number; h:number; width:number; height:number}|null>(null);
   const strokeDragRef=useRef<{start:Vec2;indices:number[];original:SceneChunk['drawings']}|null>(null);
   const nodeDragRef=useRef<{strokeIndex:number;pointIndex:number;handle?:'in'|'out'}|null>(null);
   const selectedCustomBone = rig.bones.find(bone => bone.id === selectedBoneId && bone.start && bone.end);
@@ -581,7 +589,19 @@ export default function App() {
     if(selectedStrokeIndices.length&&!exporting&&!cameraPreview){
       const selected=strokes.filter((_,index)=>selectedStrokeIndices.includes(index));
       const points=selected.flatMap(stroke=>stroke.points);
-      if(points.length){const minX=Math.min(...points.map(point=>point.x))*w,minY=Math.min(...points.map(point=>point.y))*h,maxX=Math.max(...points.map(point=>point.x))*w,maxY=Math.max(...points.map(point=>point.y))*h;ctx.save();ctx.strokeStyle='#ffb800';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(minX-5,minY-5,Math.max(10,maxX-minX+10),Math.max(10,maxY-minY+10));ctx.setLineDash([]);ctx.restore();}
+      if(points.length){const minX=Math.min(...points.map(point=>point.x))*w,minY=Math.min(...points.map(point=>point.y))*h,maxX=Math.max(...points.map(point=>point.x))*w,maxY=Math.max(...points.map(point=>point.y))*h;ctx.save();ctx.strokeStyle='#ffb800';ctx.lineWidth=1.5;ctx.setLineDash([5,4]);ctx.strokeRect(minX-5,minY-5,Math.max(10,maxX-minX+10),Math.max(10,maxY-minY+10));ctx.setLineDash([]);
+        const bounds=strokeBounds(points);
+        if(activeTool==='select'&&bounds&&!isLayerLocked(activeLayerId)){
+          const handles=selectionHandles(bounds,w,h);
+          ctx.strokeStyle='#ffb800';ctx.fillStyle='#10141d';
+          ctx.beginPath();ctx.moveTo(handles.move.x*w,minY-5);ctx.lineTo(handles.rotate.x*w,handles.rotate.y*h);ctx.stroke();
+          for(const [mode,p] of Object.entries(handles)){
+            ctx.beginPath();if(mode==='rotate'||mode==='move')ctx.arc(p.x*w,p.y*h,5,0,Math.PI*2);
+            else ctx.rect(p.x*w-5,p.y*h-5,10,10);
+            ctx.fill();ctx.stroke();
+          }
+        }
+        ctx.restore();}
     }
     if(activeStroke&&!exporting&&!cameraPreview) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth,undefined,meshForLayerFrame(activeLayerId,currentFrame),brushOpacity); ctx.restore(); } }
     if(!exporting&&!cameraPreview&&(activeTool==='mesh'||activeTool==='weight')){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
@@ -644,7 +664,7 @@ export default function App() {
       ctx.beginPath();ctx.moveTo(pose.start.x,pose.start.y);ctx.lineTo(pose.end.x,pose.end.y);ctx.stroke();
       for(const p of [pose.start,pose.end]){ctx.beginPath();ctx.arc(p.x,p.y,5,0,Math.PI*2);ctx.fillStyle='#f4f7fb';ctx.fill();}
       ctx.fillStyle='#dce6f1';ctx.font='10px ui-monospace, monospace';ctx.fillText(bone.name,pose.end.x+7,pose.end.y-7);
-      if(bone.id===selectedBoneId){ctx.fillText('BASE',pose.start.x+7,pose.start.y+13);ctx.fillText('TIP',pose.end.x+7,pose.end.y+13);}
+      if(bone.id===selectedBoneId){ctx.fillText('PIVOT / BASE',pose.start.x+7,pose.start.y+13);ctx.fillText('TIP',pose.end.x+7,pose.end.y+13);if(bone.parentId){ctx.fillText('JOINT',pose.start.x-36,pose.start.y-9);}}
       });
     }
     if (!exporting&&!cameraPreview&&activeTool === 'bone' && boneDraftStart && boneDraftEnd) {
@@ -947,6 +967,22 @@ export default function App() {
     if(activeTool==='bone'){if(boneDraftStart){const point=canvasPoint(event);if(point)setBoneDraftEnd(point);}return;}
     if(activeTool==='marquee'&&marqueeStart){const point=canvasPoint(event);if(point)setActiveStroke([marqueeStart,point]);return;}
     if(activeTool==='lasso'){const point=canvasPoint(event);if(point)setActiveStroke(points=>points?[...points,point]:[point]);return;}
+    if(selectionHandleRef.current){
+      const point=canvasPoint(event),d=selectionHandleRef.current;if(!point)return;
+      const dx=point.x-d.start.x,dy=point.y-d.start.y;
+      const ax=(d.start.x-d.center.x)*d.w,ay=(d.start.y-d.center.y)*d.h;
+      const bx=(point.x-d.center.x)*d.w,by=(point.y-d.center.y)*d.h;
+      const angle=Math.atan2(by,bx)-Math.atan2(ay,ax);
+      const sx=Math.max(.02,1+dx/Math.max(.01,d.width)),sy=Math.max(.02,1+dy/Math.max(.01,d.height));
+      const skew=-dx/Math.max(.01,d.height);
+      setStrokes(d.original.map((stroke,index)=>!d.indices.includes(index)?stroke:{...stroke,points:transformStroke(stroke.points,p=>{
+        const x=p.x-d.center.x,y=p.y-d.center.y;
+        if(d.mode==='move')return {x:p.x+dx,y:p.y+dy};
+        if(d.mode==='scale')return {x:d.center.x+x*sx,y:d.center.y+y*sy};
+        if(d.mode==='skew')return {x:p.x+skew*y,y:p.y};
+        return {x:d.center.x+(x*d.w*Math.cos(angle)-y*d.h*Math.sin(angle))/d.w,y:d.center.y+(x*d.w*Math.sin(angle)+y*d.h*Math.cos(angle))/d.h};
+      })}));return;
+    }
     if(strokeDragRef.current){const point=canvasPoint(event);const drag=strokeDragRef.current;if(point){const raw={x:point.x-drag.start.x,y:point.y-drag.start.y};const delta=snapSelection?{x:Math.round(raw.x*20)/20,y:Math.round(raw.y*20)/20}:raw;setStrokes(drag.original.map((stroke,index)=>drag.indices.includes(index)?{...stroke,points:translateStroke(stroke.points,delta)}:stroke));}return;}
     if(activeTool==='weight'){const point=canvasPoint(event);if(point)paintWeightAt(point);return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point){if(meshDragRef.current===-1)editMeshSelection(point);else setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));}return;}
@@ -1325,6 +1361,14 @@ export default function App() {
       if(isLayerLocked(activeLayerId))return;
       const canvas=event.currentTarget,w=canvas.clientWidth,h=canvas.clientHeight;
       const tolerance=10/Math.max(1,Math.min(w,h)*(zoom/100));
+      if(activeTool==='select'&&selectedStrokeIndices.length&&selectedBounds){
+        const handles=selectionHandles(selectedBounds,w,h);
+        const hit=(Object.entries(handles) as [SelectionHandle,Vec2][]).find(([,p])=>Math.hypot((p.x-point.x)*w,(p.y-point.y)*h)<(event.pointerType==='touch'?22:10));
+        if(hit){
+          setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);
+          selectionHandleRef.current={mode:hit[0],start:point,center:handles.move,indices:[...selectedStrokeIndices],original:strokes,w,h,width:selectedBounds.width,height:selectedBounds.height};return;
+        }
+      }
       const hitIndex=[...strokes.keys()].reverse().find(index=>strokes[index].layerId===activeLayerId&&hitTestStroke(point,strokes[index].points,tolerance));
       if(hitIndex!==undefined){
         const nextSelection=event.shiftKey?(selectedStrokeIndices.includes(hitIndex)?selectedStrokeIndices.filter(index=>index!==hitIndex):[...selectedStrokeIndices,hitIndex]):selectedStrokeIndices.includes(hitIndex)?selectedStrokeIndices:[hitIndex];
@@ -2074,7 +2118,7 @@ export default function App() {
               onPointerMove={event=>{if(!cameraPreview&&(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'))updateBrushCursor(event);else if(brushCursor.current)brushCursor.current.style.display='none';updateTarget(event);}} onPointerLeave={()=>{if(brushCursor.current)brushCursor.current.style.display='none';}}
               onPointerUp={event=>{
                 pointersRef.current.delete(event.pointerId);if(pointersRef.current.size<2)pinchRef.current=null;
-                dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;strokeDragRef.current=null;nodeDragRef.current=null;
+                dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;strokeDragRef.current=null;selectionHandleRef.current=null;nodeDragRef.current=null;
                 if(rigAffineRef.current){rigAffineRef.current=null;return;}
                 if(rigTranslateRef.current){rigTranslateRef.current=null;return;}
                 if(poseDragRef.current){poseDragRef.current=null;return;}
@@ -2109,7 +2153,7 @@ export default function App() {
                 drawingStartRef.current=null;
                 setActiveStroke(null);
               }}
-              onPointerCancel={event=>{strokeDragRef.current=null;nodeDragRef.current=null;setMarqueeStart(null);pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;poseDragRef.current=null;rigTranslateRef.current=null;rigAffineRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
+              onPointerCancel={event=>{selectionHandleRef.current=null;strokeDragRef.current=null;nodeDragRef.current=null;setMarqueeStart(null);pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;poseDragRef.current=null;rigTranslateRef.current=null;rigAffineRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
               onWheel={event=>{event.preventDefault();const next=clamp(zoom*Math.exp(-event.deltaY*0.001),25,400);setViewportPan(zoomAtPoint(event.currentTarget.getBoundingClientRect(),event.clientX,event.clientY,zoom,next,viewportPan));setZoom(next);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
