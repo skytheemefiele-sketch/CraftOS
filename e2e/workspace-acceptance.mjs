@@ -953,6 +953,37 @@ try {
   await page.getByRole('button',{name:'Remove audio',exact:true}).click();
   console.log('P3-08/09/10/13 and P4-05: curves, range, audio and playback diagnostics');
   }
+  // Raster binding must deform actual exported pixels, not only the mesh overlay.
+  await page.goto(base+'/motion/raster-binding-acceptance?preset=blank');
+  const rasterStage=page.locator('canvas.rig-canvas');await rasterStage.waitFor();
+  await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  await rasterStage.scrollIntoViewIfNeeded();
+  const rb=await rasterStage.boundingBox();assert.ok(rb);
+  await page.mouse.move(rb.x+rb.width*.4,rb.y+rb.height*.5);await page.mouse.down();
+  await page.mouse.move(rb.x+rb.width*.65,rb.y+rb.height*.5,{steps:8});await page.mouse.up();
+  const rasterData=await page.evaluate(()=>{
+    const c=document.createElement('canvas');c.width=120;c.height=120;
+    const ctx=c.getContext('2d');ctx.fillStyle='#ff0000';ctx.fillRect(65,35,45,50);
+    return c.toDataURL('image/png').split(',')[1];
+  });
+  await page.locator('input[type=file][accept="image/png,image/jpeg,image/webp,image/svg+xml"]').setInputFiles({name:'raster-test.png',mimeType:'image/png',buffer:Buffer.from(rasterData,'base64')});
+  await page.getByRole('button',{name:'raster-test.png',exact:true}).first().waitFor();
+  await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
+  await page.getByRole('tab',{name:'Tool',exact:true}).click();
+  await page.getByLabel('Binding mode',{exact:true}).selectOption('rigid');
+  await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
+  await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByLabel('Transparent PNG',{exact:true}).check();
+  const rasterBefore=await artworkBounds(await downloadFrame());
+  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await page.getByRole('tab',{name:'Tool',exact:true}).click();
+  await page.getByLabel('Custom bone rotation',{exact:true}).fill('1.2');
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  const rasterAfter=await artworkBounds(await downloadFrame());
+  assert.ok(rasterBefore.right>rasterBefore.left&&rasterAfter.right>rasterAfter.left,'raster remains visible');
+  assert.ok(Math.abs((rasterAfter.top+rasterAfter.bottom)-(rasterBefore.top+rasterBefore.bottom))>10,'bound raster pixels move with bone');
+  console.log('P2-14: raster mesh deformation changes exported pixels');
   // Legacy scene-only projects must migrate without losing their scene.
   await page.goto(base+'/motion/migration-acceptance?preset=blank');
   await page.locator('canvas.rig-canvas').waitFor();
