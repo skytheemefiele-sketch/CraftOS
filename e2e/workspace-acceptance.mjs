@@ -983,7 +983,7 @@ try {
   await page.getByLabel('Binding mode',{exact:true}).selectOption('rigid');
   await page.getByLabel('Weight paint bone',{exact:true}).selectOption({index:1});
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
-  await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor();
+  await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor({timeout:5000}).catch(async error=>{console.log('Raster binding diagnostic:',(await page.locator('body').innerText()).slice(-9000));throw error;});
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   await page.getByLabel('Transparent PNG',{exact:true}).check();
   const rasterBefore=await artworkBounds(await downloadFrame());
