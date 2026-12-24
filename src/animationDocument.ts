@@ -753,13 +753,13 @@ function deformVertex(position:Vec2,influences:VertexInfluence[],bones:Bone2[],p
 }
 
 /** Paint one vertex of an exposed artwork mesh and return a new immutable layer. */
-export function paintArtworkMeshVertex(layer:AnimationLayer,frame:number,meshId:string,vertexIndex:number,boneId:string,amount:number,bones:Bone2[],mode:'add'|'subtract'='add'):AnimationLayer {
+export function paintArtworkMeshVertex(layer:AnimationLayer,frame:number,meshId:string,vertexIndex:number,boneId:string,amount:number,bones:Bone2[],mode:'add'|'subtract'='add',maxInfluences=4):AnimationLayer {
   if(layer.locked)throw new Error('Cannot edit a locked layer');
   const exposure=exposureAtFrame(layer,frame);if(!exposure)throw new Error('No cel is exposed at this frame');
   return {...layer,cels:layer.cels.map(cel=>cel.id!==exposure.sourceCelId?cel:{...cel,meshes:cel.meshes.map(mesh=>{
     if(mesh.id!==meshId)return mesh;
     if(!mesh.vertices[vertexIndex])throw new Error('Mesh vertex does not exist');
-    return {...mesh,vertices:mesh.vertices.map((vertex,index)=>index===vertexIndex?paintVertexInfluence(vertex,boneId,amount,bones,mode):vertex)};
+    return {...mesh,vertices:mesh.vertices.map((vertex,index)=>index===vertexIndex?paintVertexInfluence(vertex,boneId,amount,bones,mode,maxInfluences):vertex)};
   })})};
 }
 
