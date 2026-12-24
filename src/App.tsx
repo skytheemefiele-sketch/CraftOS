@@ -1541,6 +1541,7 @@ export default function App() {
     setExporting(true);setCloudError('');
     try{
       const picker=(window as unknown as {showSaveFilePicker?: (options:unknown)=>Promise<{createWritable:()=>Promise<WritableStream<unknown>>}>}).showSaveFilePicker;
+      if(!picker&&(totalFrames>240||totalFrames/exportFps>30))throw new Error('MP4 in-memory export is limited to 240 frames or 30 seconds. Use a browser with direct file saving or shorten the work area.');
       const fileName=(sceneName||'craftos-scene').replace(/[^a-z0-9-_]+/gi,'-').toLowerCase()+'.mp4';
       const fileHandlePromise=picker?picker({suggestedName:fileName,types:[{description:'MP4 video',accept:{'video/mp4':['.mp4']}}]}):Promise.resolve(null);
       const [media,fileHandle]=await Promise.all([import('mediabunny'),fileHandlePromise]);
@@ -1591,6 +1592,8 @@ export default function App() {
     const mimeType=['video/webm;codecs=vp9','video/webm;codecs=vp8','video/webm'].find(type=>MediaRecorder.isTypeSupported(type));
     if(!mimeType){setCloudError('This browser cannot record WebM.');return;}
     const source=snapshotCurrentDocument(),originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
+    const videoBounds=exportBounds(source);
+    if((videoBounds.end-videoBounds.start+1)/source.fps>60){setCloudError('WebM export is limited to 60 seconds per batch. Shorten the work area.');return;}
     const canvasStream=canvas.captureStream(source.fps);
     let destination:MediaStreamAudioDestinationNode|null=null,stream:MediaStream|null=null,timer:number|undefined;
     setPlaying(false);setCloudError('');setExporting(true);setPngExport(false);
@@ -1605,15 +1608,16 @@ export default function App() {
       const bounds=exportBounds(source);setAnimationDocument({...source,loop:{...source.loop,enabled:false}});seekFrame(bounds.start,false,source);
       await new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
       stream=new MediaStream([...canvasStream.getVideoTracks(),...(destination?.stream.getAudioTracks()??[])]);
-      const recorder=new MediaRecorder(stream,{mimeType}),chunks:BlobPart[]=[];
+      const recorder=new MediaRecorder(stream,{mimeType}),chunks:BlobPart[]=[];let recordedBytes=0,overflow=false;
       const finished=new Promise<void>((resolve,reject)=>{
-        recorder.ondataavailable=event=>{if(event.data.size)chunks.push(event.data);};
+        recorder.ondataavailable=event=>{if(!event.data.size)return;recordedBytes+=event.data.size;if(recordedBytes>128*1024*1024){overflow=true;if(recorder.state!=='inactive')recorder.stop();}else chunks.push(event.data);};
         recorder.onerror=()=>reject(new Error('WebM recording failed.'));
         recorder.onstop=()=>resolve();
       });
       recorder.start(200);setPlaying(true);
       timer=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},(bounds.end-bounds.start+1)/source.fps*1000);
       await finished;
+      if(overflow)throw new Error('WebM export exceeded the 128 MB memory limit. Shorten the work area.');
       const url=URL.createObjectURL(new Blob(chunks,{type:mimeType})),link=document.createElement('a');
       link.href=url;link.download=(sceneName||'craft-motion').replace(/[^a-z0-9-_]+/gi,'-')+'.webm';link.click();
       window.setTimeout(()=>URL.revokeObjectURL(url),1500);
