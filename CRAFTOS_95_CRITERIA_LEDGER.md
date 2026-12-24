@@ -577,12 +577,14 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Status: **PARTIAL**
 - Implementation evidence: Layer UI exposes blend modes, group opacity and image parallax; masks, clipping and effects require full workflow verification.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Work in progress: blank-scene rendering now applies keyed layer transforms and opacity consistently with the character-scene path. Acceptance still pending.
 
 ### P4-04 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Node/graph view for advanced compositing and rig connections (later phase; not required before the basic editor).
 - Status: **PARTIAL**
 - Implementation evidence: Connection graph view exposes layer group parenting and rig hierarchy; advanced compositing nodes and full rig connection editing remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Work in progress: connection graph now exposes cycle-safe custom bone parent and parent-joint editing. Advanced compositing node graph and acceptance remain outstanding.
 
 ### P4-05 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Real-time playback with performance diagnostics.
@@ -619,6 +621,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - Status: **PARTIAL**
 - Implementation evidence: Help lists shortcuts and many controls have accessible labels; comprehensive undo/redo, screen-reader and density acceptance not established.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Still outstanding: document-wide undo/redo and comprehensive keyboard, accessibility and density acceptance; existing drawing undo is not sufficient.
 
 ### P4-11 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Autosave recovery and versioned document migration tests.
