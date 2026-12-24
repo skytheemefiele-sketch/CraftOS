@@ -1599,7 +1599,13 @@ export default function App() {
     if(h.timer!==null)window.clearTimeout(h.timer);
     h.timer=window.setTimeout(flushHistory,350);publishHistory();
   });
-  useEffect(()=>()=>{const h=historyRef.current;if(h.timer!==null)window.clearTimeout(h.timer);},[]);
+  useEffect(()=>{
+    // A new gesture is a new undo step, even when it follows the last one quickly.
+    const beginGesture=()=>flushHistory();
+    window.addEventListener('pointerdown',beginGesture,true);
+    window.addEventListener('keydown',beginGesture,true);
+    return()=>{window.removeEventListener('pointerdown',beginGesture,true);window.removeEventListener('keydown',beginGesture,true);const h=historyRef.current;if(h.timer!==null)window.clearTimeout(h.timer);};
+  },[]);
   const undoDrawing=()=>{
     if(playing||exporting)return;
     flushHistory();const h=historyRef.current,previous=h.past.pop();if(!previous||!h.baseline)return;
