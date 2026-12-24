@@ -334,7 +334,7 @@ try {
   // A bone drawn away from all existing joints must create an independent root.
   await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
   await libraryStage.scrollIntoViewIfNeeded();
-  const rootBox=await libraryStage.boundingBox();assert.ok(rootBox);
+  let rootBox=await libraryStage.boundingBox();assert.ok(rootBox);
   await page.mouse.move(rootBox.x+rootBox.width*.15,rootBox.y+rootBox.height*.72);
   await page.mouse.down();
   await page.mouse.move(rootBox.x+rootBox.width*.28,rootBox.y+rootBox.height*.78,{steps:8});
@@ -350,6 +350,8 @@ try {
   const pivotX=page.getByLabel('Bone pivot x',{exact:true});
   await pivotX.waitFor();
   const initialPivot=Number(await pivotX.inputValue());
+  await libraryStage.scrollIntoViewIfNeeded();
+  rootBox=await libraryStage.boundingBox();assert.ok(rootBox);
   await page.mouse.move(rootBox.x+rootBox.width*.15,rootBox.y+rootBox.height*.72);
   await page.mouse.down();
   await page.mouse.move(rootBox.x+rootBox.width*.18,rootBox.y+rootBox.height*.68,{steps:8});
