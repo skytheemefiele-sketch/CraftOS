@@ -428,7 +428,10 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
       locked: layer.locked ?? false,
       opacity: layer.opacity,
       blendMode: layer.blendMode ?? 'normal',
-      type: 'vector' as const,
+      type: layer.imageDataUrl ? 'raster' as const : 'vector' as const,
+      imageDataUrl: layer.imageDataUrl,
+      imageTransform: layer.imageTransform ? {...layer.imageTransform} : undefined,
+      parallax: layer.parallax,
       parentId: null,
       cels: [{
         id: celId,
