@@ -250,6 +250,18 @@ try {
   await timeline.getByRole('button',{name:'Clear exposure',exact:true}).click();
   assert.equal(await timeline.locator('.exposure-block[title^="Frame 2 "]').count(),0);
   console.log('P3-02: create, duplicate, hold, move and clear layer cels');
+  // Multi-layer dopesheet: each layer has an independent exposure lane.
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  await page.getByRole('button',{name:'＋ Add',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('.timeline .exposure-lane').length>=2);
+  const lanes=timeline.locator('.exposure-lane');
+  await lanes.last().getByRole('button').count();
+  await timeline.getByRole('button',{name:'+ Blank cel',exact:true}).click();
+  await page.waitForFunction(()=>document.querySelectorAll('.timeline .exposure-lane').length>=2);
+  assert.ok(await lanes.last().locator('.exposure-block').count()>=1);
+  assert.ok(await lanes.first().locator('.exposure-block').count()>=1);
+  console.log('P3-01: independent layer lanes and exposures');
+
 
   // Camera controls and reusable rig library: exercise real UI, not just helpers.
   await page.goto(base+'/motion/library-acceptance?preset=blank');
@@ -471,6 +483,9 @@ try {
   assert.equal(await page.getByLabel('Joint falloff',{exact:true}).inputValue(),'smooth');
   await page.getByLabel('Corrective shape',{exact:true}).selectOption('Elbow');
   await page.getByLabel('Corrective driver angle',{exact:true}).waitFor();
+  assert.equal(await page.getByLabel('Corrective driver angle',{exact:true}).inputValue(),'90');
+  await page.getByLabel('Corrective shape',{exact:true}).selectOption('Face');
+  assert.equal(await page.getByLabel('Corrective driver angle',{exact:true}).inputValue(),'45');
   await page.getByRole('button',{name:'Remove corrective',exact:true}).click();
   await page.getByRole('button',{name:'Smooth weights',exact:true}).click();
   await page.getByRole('button',{name:'Lock influence',exact:true}).click();
