@@ -494,6 +494,7 @@ try {
   await page.mouse.down();
   await page.mouse.move(multiBounds.x+multiBounds.width*.35,multiBounds.y+multiBounds.height*.3,{steps:8});
   await page.mouse.up();
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByLabel(firstName+' select for binding',{exact:true}).check();
   await page.getByLabel(secondName+' select for binding',{exact:true}).check();
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
