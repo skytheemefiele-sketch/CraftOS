@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
-import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, createBlankRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type Vec2 } from './rig';
+import { identityLayerTransform, sampleMesh, sampleLayer, sampleEffect, putStudioKey } from './studioChannels';
+import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, createBlankRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type StudioKey, type Vec2 } from './rig';
 import { bindLayerArtwork, captureMeshBindPose, captureRigPose, triangleAffine, assertValidAnimationDocument, artworkBoundsMesh, meshTopologyErrors, smoothMeshVertex, removeArtworkMesh, mirrorVertexInfluences, editMeshVertex, restoreProjectBackup, animationDocumentFrameToScene, createBlankCel, createBone, deformPointWithArtworkMesh, duplicateCel, duplicateLayer as duplicateAnimationLayer, mergeVectorLayerDown, exposureAtFrame, mergeSceneIntoAnimationDocument, moveExposure, shiftExposures, paintArtworkMeshVertex, refineArtworkMesh, reparentLayer, removeExposure, sceneToAnimationDocument, solveFabrikChain, type AnimationDocument, type ArtworkMesh, type Bone2 } from './animationDocument';
 import { eraseVectorStroke, type EraserSettings } from './eraserWorkflow';
 import { brushDefaults, defaultBrush, parseBrush, stabilizedPoint, documentBrushWidth, type BrushKind, type BrushSettings } from './brushWorkflow';
@@ -90,10 +91,12 @@ export default function App() {
   const [waveform,setWaveform]=useState<number[]>([]);
   const [audioDuration,setAudioDuration]=useState(0);
   const audioStartedRef=useRef(false);
-  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...createSceneChunk(...args),audioOffsetFrames,audioMarkers,cameraKeys,backgroundColor,backgroundTransparent,onionSettings,maxBoneInfluences,sceneMarkers});
+  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...createSceneChunk(...args),studioKeys,effectAmount,audioOffsetFrames,audioMarkers,cameraKeys,backgroundColor,backgroundTransparent,onionSettings,maxBoneInfluences,sceneMarkers});
 
   const [glowEnabled, setGlowEnabled] = useState(false);
   const [effectMode, setEffectMode] = useState<NonNullable<SceneChunk['effectMode']>>('none');
+  const [studioKeys,setStudioKeys]=useState<StudioKey[]>([]);
+  const [effectAmount,setEffectAmount]=useState(1);
   const [meshPoints, setMeshPoints] = useState<Vec2[]>(()=>defaultMeshPoints());
   const [strokes, setStrokes] = useState<SceneChunk['drawings']>([]);
   const [animationDocument,setAnimationDocument]=useState<AnimationDocument|null>(null);
@@ -211,6 +214,7 @@ export default function App() {
   const [gpuJobId,setGpuJobId]=useState<string|null>(null);
   const [gpuJob,setGpuJob]=useState<GpuRenderJob|null>(null);
   const [gpuBusy,setGpuBusy]=useState(false);
+  const displayMesh=sampleMesh(studioKeys,currentFrame,meshPoints);
   const [keyframes, setKeyframes] = useState<MotionKeyframe[]>([{ frame: 0, target: createBlankRig().target, root: createBlankRig().root, easing: 'linear' }]);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
@@ -325,10 +329,11 @@ export default function App() {
 
     // Apply the selected look to artwork as well as the starter character.
     // The same renderer is used for preview, stills and frame/video export.
+    const renderEffect=sampleEffect(studioKeys,currentFrame,effectMode,effectAmount);
     const applyArtworkEffect=()=>{
-      ctx.filter=effectMode==='soft'?'blur(0.7px)':effectMode==='mono'?'grayscale(1) contrast(1.15)':effectMode==='neon'?'saturate(1.8) contrast(1.12)':'none';
-      ctx.shadowBlur=effectMode==='glow'||glowEnabled?16:effectMode==='shadow'?7:effectMode==='neon'?20:0;
-      ctx.shadowColor=effectMode==='shadow'?'rgba(0,0,0,.75)':effectMode==='neon'?'#ff4fd8':'#00e5ff';
+      ctx.filter=renderEffect.mode==='soft'?`blur(${0.7*renderEffect.amount}px)`:renderEffect.mode==='mono'?`grayscale(${renderEffect.amount}) contrast(${1+.15*renderEffect.amount})`:renderEffect.mode==='neon'?`saturate(${1+.8*renderEffect.amount}) contrast(${1+.12*renderEffect.amount})`:'none';
+      ctx.shadowBlur=(renderEffect.mode==='glow'||glowEnabled?16:renderEffect.mode==='shadow'?7:renderEffect.mode==='neon'?20:0)*renderEffect.amount;
+      ctx.shadowColor=renderEffect.mode==='shadow'?'rgba(0,0,0,.75)':renderEffect.mode==='neon'?'#ff4fd8':'#00e5ff';
     };
 
     // Render each layer in stack order, keeping raster and vector content together.
@@ -340,7 +345,7 @@ export default function App() {
     };
     const applyLayerClip=(layer:SceneLayer)=>{
       const clip=layer.clipRect;if(!clip)return;
-      ctx.beginPath();ctx.rect(clip.x*w,clip.y*h,Math.max(0,clip.width)*w,Math.max(0,clip.height)*h);ctx.clip();
+      ctx.beginPath();if(layer.maskShape==='ellipse')ctx.ellipse((clip.x+clip.width/2)*w,(clip.y+clip.height/2)*h,Math.max(0,clip.width)*w/2,Math.max(0,clip.height)*h/2,0,0,Math.PI*2);else ctx.rect(clip.x*w,clip.y*h,Math.max(0,clip.width)*w,Math.max(0,clip.height)*h);ctx.clip();
     };
     const drawRasterLayer=(layer:SceneLayer)=>{
       if(!layer.visible||!layer.imageDataUrl)return;
@@ -417,7 +422,7 @@ export default function App() {
       const frames=new Set<number>();
       for(let n=1;n<=onionSettings.rig.previous;n++)frames.add(currentFrame-n);
       for(let n=1;n<=onionSettings.rig.next;n++)frames.add(currentFrame+n);
-      const template=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
+      const template=makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,renderEffect.mode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight);
       for(const frame of frames){
         if(frame<0||frame>=animationDocument.durationFrames)continue;
         const ghost=animationDocumentFrameToScene(animationDocument,template,frame).rig.bones.filter(bone=>bone.start&&bone.end);
@@ -583,12 +588,13 @@ export default function App() {
         }
       }
     }
-    layers.forEach(stackLayer=>{
-      ctx.save();applyLayerClip(stackLayer);
+    layers.forEach(rawLayer=>{
+      const stackLayer=sampleLayer(studioKeys,currentFrame,rawLayer);
+      ctx.save();const tr=stackLayer.layerTransform??identityLayerTransform();ctx.translate(tr.x*w,tr.y*h);ctx.rotate(tr.rotation*Math.PI/180);ctx.scale(tr.scale,tr.scale);ctx.translate(-w/2,-h/2);applyLayerClip(stackLayer);
       drawRasterLayer(stackLayer);
       strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
       const layerId=stroke.layerId??layers[0]?.id;
-      const layer=layers.find(item=>item.id===layerId);
+      const layer=stackLayer;
       let visible=layer?.visible!==false,opacity=clamp(layer?.opacity??1,0,1);
       let blendMode=layer?.blendMode??'normal';
       let parentId=animationDocument?.layers.find(item=>item.id===layerId)?.parentId??null;
@@ -628,7 +634,7 @@ export default function App() {
         ctx.restore();}
     }
     if(activeStroke&&!exporting&&!cameraPreview) { const layer=layers.find(item=>item.id===activeLayerId); if(layer?.visible!==false) { ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(layer?.opacity ?? 1,0,1); ctx.globalCompositeOperation=layer?.blendMode==='multiply'?'multiply':layer?.blendMode==='screen'?'screen':layer?.blendMode==='add'?'lighter':layer?.blendMode==='overlay'?'overlay':'source-over'; paintStroke(activeStroke,drawColor,drawWidth,undefined,meshForLayerFrame(activeLayerId,currentFrame),brushOpacity); ctx.restore(); } }
-    if(!exporting&&!cameraPreview&&(activeTool==='mesh'||activeTool==='weight')){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=meshPoints[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=meshPoints[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}meshPoints.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
+    if(!exporting&&!cameraPreview&&(activeTool==='mesh'||activeTool==='weight')){ctx.save();ctx.strokeStyle='rgba(0,229,255,.55)';ctx.lineWidth=1;for(let row=0;row<3;row++){ctx.beginPath();for(let col=0;col<3;col++){const p=displayMesh[row*3+col];if(col===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}for(let col=0;col<3;col++){ctx.beginPath();for(let row=0;row<3;row++){const p=displayMesh[row*3+col];if(row===0)ctx.moveTo(p.x*w,p.y*h);else ctx.lineTo(p.x*w,p.y*h);}ctx.stroke();}displayMesh.forEach(p=>{ctx.beginPath();ctx.arc(p.x*w,p.y*h,7,0,Math.PI*2);ctx.fillStyle='#00e5ff';ctx.fill();ctx.strokeStyle='#10141d';ctx.stroke();});ctx.restore();}
 
     // Simple full-body character blockout around the editable IK arm.
     const unit = scale;
@@ -637,9 +643,9 @@ export default function App() {
     const head = { x: root.x, y: root.y - unit * 0.29 };
     ctx.save();
     ctx.lineCap = 'round';
-    ctx.filter = effectMode==='soft' ? 'blur(0.7px)' : effectMode==='mono' ? 'grayscale(1) contrast(1.15)' : effectMode==='neon' ? 'saturate(1.8) contrast(1.12)' : 'none';
-    ctx.shadowBlur = effectMode==='glow' || glowEnabled ? 16 : effectMode==='shadow' ? 7 : effectMode==='neon' ? 20 : 0;
-    ctx.shadowColor = effectMode==='shadow' ? 'rgba(0,0,0,.75)' : effectMode==='neon' ? '#ff4fd8' : '#00e5ff';
+    ctx.filter = renderEffect.mode==='soft' ? `blur(${0.7*renderEffect.amount}px)` : renderEffect.mode==='mono' ? `grayscale(${renderEffect.amount}) contrast(${1+.15*renderEffect.amount})` : renderEffect.mode==='neon' ? `saturate(${1+.8*renderEffect.amount}) contrast(${1+.12*renderEffect.amount})` : 'none';
+    ctx.shadowBlur = (renderEffect.mode==='glow' || glowEnabled ? 16 : renderEffect.mode==='shadow' ? 7 : renderEffect.mode==='neon' ? 20 : 0)*renderEffect.amount;
+    ctx.shadowColor = renderEffect.mode==='shadow' ? 'rgba(0,0,0,.75)' : renderEffect.mode==='neon' ? '#ff4fd8' : '#00e5ff';
     ctx.strokeStyle = '#7f91a8'; ctx.lineWidth = 17;
     ctx.beginPath(); ctx.moveTo(neck.x, neck.y); ctx.lineTo(hip.x, hip.y); ctx.stroke();
     ctx.fillStyle = '#dce6f1'; ctx.beginPath(); ctx.arc(head.x, head.y, unit * 0.105, 0, Math.PI * 2); ctx.fill();
@@ -676,7 +682,7 @@ export default function App() {
     drawSkinnedChain('left-thigh','left-shin','#7f91a8');
     drawSkinnedChain('right-thigh','right-shin','#7f91a8');
     ctx.strokeStyle='#7f91a8';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(root.x+unit*.12,root.y-unit*.13);ctx.lineTo(root.x+unit*.29,root.y+unit*.03);ctx.stroke();
-    drawSkinnedChain('upper','fore',effectMode==='neon'?'#ff4fd8':'#00e5ff');
+    drawSkinnedChain('upper','fore',renderEffect.mode==='neon'?'#ff4fd8':'#00e5ff');
     if(!exporting&&!cameraPreview){
       posedBonesRef.current=new Map();
       customBones.forEach(bone=>{
@@ -763,7 +769,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, onionSettings, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, selectedBoneIds, customRigBinding, viewportPan, viewportRotation, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, backgroundColor, backgroundTransparent, pngExport, transparentPng, selectedStrokeIndices]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, studioKeys, effectAmount, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, onionSettings, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, selectedBoneIds, customRigBinding, viewportPan, viewportRotation, showCharacter, animationDocument, selectedNode, cameraKeys, studioKeys, effectAmount, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, backgroundColor, backgroundTransparent, pngExport, transparentPng, selectedStrokeIndices]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -852,6 +858,7 @@ export default function App() {
         setBackgroundImage(scene.backgroundImage);
         setScanCleanup(scene.scanCleanup ?? false);
         setGlowEnabled(scene.glowEnabled ?? false);
+        setStudioKeys(scene.studioKeys??[]);setEffectAmount(scene.effectAmount??1);
         setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none'));
         setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints());
         setMaxBoneInfluences(scene.maxBoneInfluences??4);setSceneMarkers(scene.sceneMarkers??[]);
@@ -879,7 +886,7 @@ export default function App() {
         setBackgroundImage(undefined);
         setScanCleanup(false);
         setGlowEnabled(false);
-        setEffectMode('none');
+        setStudioKeys([]);setEffectAmount(1);setEffectMode('none');
         setMeshPoints(defaultMeshPoints());
         setMaxBoneInfluences(4);setSceneMarkers([]);setViewportRotation(0);
         setOnionSettings({drawing:{enabled:true,previous:1,next:1,opacity:0.32,tint:'#ff5ca8'},rig:{enabled:true,previous:1,next:1,opacity:0.32,tint:'#00e5ff'}});
@@ -916,7 +923,7 @@ export default function App() {
       }
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, backgroundColor, backgroundTransparent, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys, onionSettings, maxBoneInfluences, sceneMarkers]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, backgroundColor, backgroundTransparent, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys, studioKeys, effectAmount, onionSettings, maxBoneInfluences, sceneMarkers]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current;if(!canvas)return null;return screenToDocument(event.clientX,event.clientY,canvas.getBoundingClientRect(),zoom,viewportPan,viewportRotation); };
 
@@ -943,7 +950,7 @@ export default function App() {
     if(JSON.stringify(next)!==JSON.stringify(strokes)){setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);setStrokes(next);setSelectedNode(null);setSelectedStrokeIndices([]);}
   };
 
-  const warpPoint = (point:Vec2):Vec2 => { const gx=clamp(point.x*2,0,2), gy=clamp(point.y*2,0,2); const col=Math.min(1,Math.floor(gx)), row=Math.min(1,Math.floor(gy)); const u=gx-col, v=gy-row; const a=meshPoints[row*3+col], b=meshPoints[row*3+col+1], c=meshPoints[(row+1)*3+col], d=meshPoints[(row+1)*3+col+1]; return {x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+(1-u)*v*c.x+u*v*d.x,y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+(1-u)*v*c.y+u*v*d.y}; };
+  const warpPoint = (point:Vec2):Vec2 => { const gx=clamp(point.x*2,0,2), gy=clamp(point.y*2,0,2); const col=Math.min(1,Math.floor(gx)), row=Math.min(1,Math.floor(gy)); const u=gx-col, v=gy-row; const a=displayMesh[row*3+col], b=displayMesh[row*3+col+1], c=displayMesh[(row+1)*3+col], d=displayMesh[(row+1)*3+col+1]; return {x:(1-u)*(1-v)*a.x+u*(1-v)*b.x+(1-u)*v*c.x+u*v*d.x,y:(1-u)*(1-v)*a.y+u*(1-v)*b.y+(1-u)*v*c.y+u*v*d.y}; };
 
   const finishMultiShape = () => {
     const points=shapeDraftRef.current;
@@ -1010,7 +1017,7 @@ export default function App() {
     }
     if(strokeDragRef.current){const point=canvasPoint(event);const drag=strokeDragRef.current;if(point){const raw={x:point.x-drag.start.x,y:point.y-drag.start.y};const delta=snapSelection?{x:Math.round(raw.x*20)/20,y:Math.round(raw.y*20)/20}:raw;setStrokes(drag.original.map((stroke,index)=>drag.indices.includes(index)?{...stroke,points:translateStroke(stroke.points,delta)}:stroke));}return;}
     if(activeTool==='weight'){const point=canvasPoint(event);if(point)paintWeightAt(point);return;}
-    if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point){if(meshDragRef.current===-1)editMeshSelection(point);else setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));}return;}
+    if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point){if(meshDragRef.current===-1)editMeshSelection(point);else {const next=displayMesh.map((item,index)=>index===meshDragRef.current?point:item);setMeshPoints(next);if(studioKeys.some(k=>k.mesh))setStudioKeys(keys=>putStudioKey(keys,currentFrame,{mesh:next}));}}return;}
     if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point,pointerPressure(event.pointerType,event.pressure,1,true));return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
     if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=pointerPressure(event.pointerType,event.pressure,pressureGamma);const sample={...point,pressure};setActiveStroke(points=>points?[...points,stabilizedPoint(points[points.length-1],sample,brush.lag)]:[sample]);}return;}
@@ -1341,8 +1348,8 @@ export default function App() {
       if(!point)return;
       if(activeWeightMesh&&selectMeshElement(point)){meshDragRef.current=-1;dragRef.current=true;return;}
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
-      const nearest=meshPoints.reduce((best,p,index)=>Math.hypot((p.x-point.x)*w,(p.y-point.y)*h)<Math.hypot((meshPoints[best].x-point.x)*w,(meshPoints[best].y-point.y)*h)?index:best,0);
-      const distance=Math.hypot((meshPoints[nearest].x-point.x)*w,(meshPoints[nearest].y-point.y)*h);
+      const nearest=displayMesh.reduce((best,p,index)=>Math.hypot((p.x-point.x)*w,(p.y-point.y)*h)<Math.hypot((displayMesh[best].x-point.x)*w,(displayMesh[best].y-point.y)*h)?index:best,0);
+      const distance=Math.hypot((displayMesh[nearest].x-point.x)*w,(displayMesh[nearest].y-point.y)*h);
       meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);return;
     }
     if(activeTool==='eraser'){if(point)eraseAt(point,pointerPressure(event.pointerType,event.pressure,1,true));return;}
@@ -1503,6 +1510,9 @@ export default function App() {
     setLayers(items=>items.map(l=>l.id===layer.id?{...l,imageDataUrl}:l));
     setAnimationDocument(doc=>doc?{...doc,layers:doc.layers.map(l=>l.id===layer.id?{...l,imageDataUrl}:l)}:doc);
   };
+  const keyLayerStudio=(layer:SceneLayer)=>setStudioKeys(keys=>putStudioKey(keys,currentFrame,{layers:{[layer.id]:{transform:layer.layerTransform??identityLayerTransform(),opacity:layer.opacity}}}));
+  const keyMeshStudio=()=>setStudioKeys(keys=>putStudioKey(keys,currentFrame,{mesh:displayMesh.map(p=>({...p}))}));
+  const keyEffectStudio=()=>setStudioKeys(keys=>putStudioKey(keys,currentFrame,{effect:{mode:effectMode,amount:effectAmount}}));
   const updateLayer = (id:string, patch:Partial<SceneLayer>) => setLayers(items=>items.map(layer=>layer.id===id?{...layer,...patch}:layer));
   const removeLayer = (id:string) => { if(layers.length<2)return; const fallback=layers.find(layer=>layer.id!==id)!; setLayers(items=>items.filter(layer=>layer.id!==id)); setStrokes(items=>items.filter(stroke=>stroke.layerId!==id)); if(activeLayerId===id)setActiveLayerId(fallback.id); setSelectedStrokeIndices([]); };
   const duplicateActiveLayer=()=>{
@@ -1547,7 +1557,7 @@ export default function App() {
     setBackgroundImage(undefined);setScanCleanup(false);setAudioDataUrl(undefined);setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);
     setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]);setCustomRigBinding(false);setShowCharacter(false);setSelectedBoneId(null);
     setRig(blankRig);setKeyframes(blankKeys);setCurrentFrame(0);setPlaying(false);setActiveTool('draw');
-    setEffectMode('none');setGlowEnabled(false);setMeshPoints(defaultMeshPoints());
+    setStudioKeys([]);setEffectAmount(1);setEffectMode('none');setGlowEnabled(false);setMeshPoints(defaultMeshPoints());
   };
   const vectorizeScan = () => {
     const image=imageRef.current,canvas=canvasRef.current;
@@ -1618,7 +1628,7 @@ export default function App() {
   const refreshLocalProjects = async () => { try { setLocalProjects(await listScenes()); } catch { setSaved('error'); } };
   const openLocalProject = async (id:string) => { setLocalPanel(false); if(id===sceneId) return; setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setSceneId(id); };
   const removeLocalProject = async (id:string) => { if(!window.confirm('Delete this local project permanently?'))return; await deleteProject(id); if(id===sceneId){newLocalProject();} await refreshLocalProjects(); };
-  const newLocalProject = () => { const id=`scene-${crypto.randomUUID()}`; const blankRig=createBlankRig(id); setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setRig(blankRig); setSceneId(id); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setBackgroundColor('#10141d'); setBackgroundTransparent(false); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:blankRig.target,root:blankRig.root,boneAngles:{},easing:'linear'}]); setAnimationDocument(null); setBindingLayers([]); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
+  const newLocalProject = () => { setStudioKeys([]);setEffectAmount(1); const id=`scene-${crypto.randomUUID()}`; const blankRig=createBlankRig(id); setHydrated(false); setCloudProjectId(null); setCloudRevision(null); setCustomRigBinding(false); setSelectedBoneId(null); setBoneDraftStart(null); setBoneDraftEnd(null); setRig(blankRig); setSceneId(id); setSceneName('Untitled animation'); setDocumentWidth(1080); setDocumentHeight(1920); setBackgroundColor('#10141d'); setBackgroundTransparent(false); setLocalPanel(false); setShowCharacter(false); setActiveTool('draw'); setStrokes([]); setStrokeUndo([]); setStrokeRedo([]); setLayers([{id:'layer-ink',name:'Drawing 1',visible:true,opacity:1,blendMode:'normal',locked:false}]); setActiveLayerId('layer-ink'); setBackgroundImage(undefined); setAudioDataUrl(undefined); setAudioName(undefined);setAudioOffsetFrames(0);setAudioMarkers([]);setCameraKeys([{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); setKeyframes([{frame:0,target:blankRig.target,root:blankRig.root,boneAngles:{},easing:'linear'}]); setAnimationDocument(null); setBindingLayers([]); setViewportPan({x:0,y:0}); setZoom(100); setCurrentFrame(0); };
 
     const duplicateLocalProject = async (id:string) => {
     try {
@@ -1632,7 +1642,7 @@ export default function App() {
     } catch(error) { setCloudError(error instanceof Error?error.message:'Could not duplicate local project'); }
   };
   const refreshCloudProjects = async () => { setCloudBusy(true); setCloudError(''); try { setCloudProjects(await listCloudProjects()); } catch (error) { setCloudError(error instanceof Error ? error.message : 'Could not load cloud projects'); } finally { setCloudBusy(false); } };
-  const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk & {animationDocument?:AnimationDocument}; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); if(scene.id!==sceneId){cloudHydrationIdRef.current=scene.id;setSceneId(scene.id);} setHydrated(true); const cloudAnimation=scene.animationDocument; const renderedScene=cloudAnimation?animationDocumentFrameToScene(cloudAnimation,scene,cloudAnimation.activeFrame):scene; setAnimationDocument(cloudAnimation??sceneToAnimationDocument(scene,0)); setCurrentFrame(cloudAnimation?.activeFrame??0); setSceneName(project.name); setDocumentWidth(scene.width ?? 1080); setDocumentHeight(scene.height ?? 1920); setShowCharacter(scene.showCharacter ?? true); setRig(normalizeRig(renderedScene.rig)); setCustomRigBinding(scene.customRigBinding ?? false); setStrokes(renderedScene.drawings ?? []); const restoredLayers=renderedScene.layers?.length?renderedScene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id); setStrokeUndo([]); setStrokeRedo([]); setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setGlowEnabled(scene.glowEnabled ?? false); setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')); setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()); setOnionRange(scene.onionRange ?? 1); setOnionOpacity(scene.onionOpacity ?? 0.32); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); setAudioOffsetFrames(scene.audioOffsetFrames??0); setAudioMarkers(scene.audioMarkers??[]); setCameraKeys(scene.cameraKeys?.length?scene.cameraKeys:[{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
+  const loadCloudProject = async (id:string) => { setCloudBusy(true); setCloudError(''); try { const project=await getCloudProject(id); const scene=project.document as SceneChunk & {animationDocument?:AnimationDocument}; if(!scene?.rig) throw new Error('This cloud project is not a Craft Motion scene'); if(scene.id!==sceneId){cloudHydrationIdRef.current=scene.id;setSceneId(scene.id);} setHydrated(true); const cloudAnimation=scene.animationDocument; const renderedScene=cloudAnimation?animationDocumentFrameToScene(cloudAnimation,scene,cloudAnimation.activeFrame):scene; setAnimationDocument(cloudAnimation??sceneToAnimationDocument(scene,0)); setCurrentFrame(cloudAnimation?.activeFrame??0); setSceneName(project.name); setDocumentWidth(scene.width ?? 1080); setDocumentHeight(scene.height ?? 1920); setShowCharacter(scene.showCharacter ?? true); setRig(normalizeRig(renderedScene.rig)); setCustomRigBinding(scene.customRigBinding ?? false); setStrokes(renderedScene.drawings ?? []); const restoredLayers=renderedScene.layers?.length?renderedScene.layers:[{id:'layer-ink',name:'Ink',visible:true,opacity:1}]; setLayers(restoredLayers); setActiveLayerId(restoredLayers[0].id); setStrokeUndo([]); setStrokeRedo([]); setKeyframes(scene.keyframes?.length ? scene.keyframes.map(key=>({...key,root:key.root ?? scene.rig.root})) : [{frame:0,target:scene.rig.target,root:scene.rig.root,easing:'linear'}]); setBackgroundImage(scene.backgroundImage); setScanCleanup(scene.scanCleanup ?? false); setGlowEnabled(scene.glowEnabled ?? false); setStudioKeys(scene.studioKeys??[]);setEffectAmount(scene.effectAmount??1);setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none')); setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints()); setOnionRange(scene.onionRange ?? 1); setOnionOpacity(scene.onionOpacity ?? 0.32); setAudioDataUrl(scene.audioDataUrl); setAudioName(scene.audioName); setAudioOffsetFrames(scene.audioOffsetFrames??0); setAudioMarkers(scene.audioMarkers??[]); setCameraKeys(scene.cameraKeys?.length?scene.cameraKeys:[{frame:0,x:0.5,y:0.5,zoom:1,rotation:0}]); audioRef.current?.pause(); setCloudProjectId(project.id); setCloudRevision(project.revision); setCloudPanel(false); setSaved('cloud'); } catch(error) { setCloudError(error instanceof Error ? error.message : 'Could not open cloud project'); } finally { setCloudBusy(false); } };
   const removeCloudProject = async (id:string) => { if(!window.confirm('Archive this cloud project?'))return; setCloudBusy(true); try{await archiveCloudProject(id);if(id===cloudProjectId){setCloudProjectId(null);setCloudRevision(null);}await refreshCloudProjects();}catch(error){setCloudError(error instanceof Error?error.message:'Could not archive cloud project');}finally{setCloudBusy(false);} };
   const cloudSave = async () => { setSaved('saving'); setCloudError('');setCloudConflict(false); try { const scene=makeScene(rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, customRigBinding, showCharacter, documentWidth, documentHeight); scene.durationFrames=animationDocument?.durationFrames??scene.durationFrames; const document={...scene,animationDocument:mergeSceneIntoAnimationDocument(scene,animationDocument??undefined,currentFrame)}; const project=cloudProjectId && cloudRevision ? await updateCloudProject(cloudProjectId,document,cloudRevision,sceneName.trim() || 'Untitled scene') : await createCloudProject(sceneName.trim() || 'Untitled scene',document); setCloudProjectId(project.id); setCloudRevision(project.revision ?? 1); setSaved('cloud'); } catch(error) { const message=error instanceof Error?error.message:'Cloud save failed';if(message.includes('project_conflict_or_not_found')){setCloudConflict(true);setCloudError('Cloud project changed or is unavailable. Your local edits are intact. Save a separate copy or reopen the cloud project.');}else setCloudError(message); setSaved('error'); } };
   const queueGpuRender = async () => {
@@ -2308,7 +2318,7 @@ export default function App() {
         <aside id="studio-inspector" className={mobileInspector?"inspector mobile-open":"inspector"}>
           <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Properties</h2></div><button className="mobile-inspector-close small-action" onClick={()=>setMobileInspector(false)} aria-label="Close inspector">Close</button><Activity size={18}/></div>
           <div className="selection-actions" role="tablist" aria-label="Properties context">{(['Tool','Object','Frame','Document'] as const).map(tab=><button key={tab} role="tab" aria-selected={propertyTab===tab} className={propertyTab===tab?'small-action active':'small-action'} onClick={()=>setPropertyTab(tab)}>{tab}</button>)}</div>
-          {propertyTab==='Document'&&<>          <div className="inspector-section"><div className="section-title">SCENE CAMERA</div>
+          {propertyTab==='Document'&&<>          <div className="inspector-section"><div className="section-title">STUDIO CHANNELS</div><label>Effect <select aria-label="Artwork effect" value={effectMode} onChange={e=>setEffectMode(e.target.value as NonNullable<SceneChunk['effectMode']>)}>{(['none','glow','shadow','soft','mono','neon'] as const).map(mode=><option key={mode} value={mode}>{mode}</option>)}</select></label><label>Effect strength <input aria-label="Effect strength" type="range" min="0" max="1" step="0.05" value={effectAmount} onChange={e=>setEffectAmount(Number(e.target.value))}/></label><div className="selection-actions"><button className="small-action" onClick={keyEffectStudio}>Key effect</button><button className="small-action" onClick={keyMeshStudio}>Key mesh handles</button><button className="small-action" onClick={()=>setStudioKeys(keys=>keys.filter(k=>k.frame!==currentFrame))}>Delete studio keys at frame</button></div><small>{studioKeys.length} studio key frames</small></div><div className="inspector-section"><div className="section-title">SCENE CAMERA</div>
             <p className="panel-note">Camera keys frame the scene independently of viewport zoom. Preview to see the camera move.</p>
             {([['x','Centre X',0,1,0.01],['y','Centre Y',0,1,0.01],['zoom','Zoom',0.25,4,0.05],['rotation','Rotation °',-180,180,1]] as const).map(([field,label,min,max,step])=><label className="pivot-control" key={field}>{label} <input aria-label={'Camera '+label} type="range" min={min} max={max} step={step} value={cameraAt(currentFrame)[field]} onChange={event=>editCamera({[field]:Number(event.target.value)})}/></label>)}
             <div className="selection-actions"><button className="small-action" onClick={()=>editCamera({})}>Key camera</button><button className="small-action" disabled={cameraKeys.length<2||!cameraKeys.some(k=>k.frame===currentFrame)} onClick={()=>setCameraKeys(keys=>keys.filter(k=>k.frame!==currentFrame))}>Delete key</button><button className="small-action" onClick={()=>setSafeZones(v=>!v)}>{safeZones?'Hide':'Show'} guides</button></div>
@@ -2336,7 +2346,8 @@ export default function App() {
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
               <div className="layer-head"><label title="Include in multi-layer binding"><input aria-label={layer.name+' select for binding'} type="checkbox" checked={bindingLayers.includes(layer.id)} onChange={e=>setBindingLayers(ids=>e.target.checked?[...ids,layer.id]:ids.filter(id=>id!==layer.id))}/></label><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" title="Move layer up" aria-label="Move layer up" onClick={()=>moveLayer(layer.id,-1)}>↑</button><button className="small-action" title="Move layer down" aria-label="Move layer down" onClick={()=>moveLayer(layer.id,1)}>↓</button><button className="small-action" aria-label={layer.locked?'Unlock layer':'Lock layer'} title={layer.locked?'Unlock layer':'Lock layer'} onClick={()=>updateLayer(layer.id,{locked:!layer.locked})}>{layer.locked?<Lock size={13}/>:<Unlock size={13}/>}</button><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
               <div className="layer-edit"><input aria-label="Layer name" value={layer.name} onChange={event=>updateLayer(layer.id,{name:event.target.value})}/><label>Opacity <input aria-label={layer.name+' opacity'} type="range" min="0" max="1" step="0.05" value={layer.opacity} onChange={event=>updateLayer(layer.id,{opacity:Number(event.target.value)})}/></label><label>Blend <select aria-label={layer.name+' blend mode'} value={layer.blendMode??'normal'} onChange={event=>updateLayer(layer.id,{blendMode:event.target.value as NonNullable<SceneLayer['blendMode']>})}><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="add">Add</option><option value="overlay">Overlay</option></select></label></div>
-              <div className="layer-edit"><label><input aria-label={layer.name+' rectangular clip'} type="checkbox" checked={!!layer.clipRect} onChange={e=>updateLayer(layer.id,{clipRect:e.target.checked?{x:0.1,y:0.1,width:0.8,height:0.8}:undefined})}/> Rectangular clip</label>{layer.clipRect&&(['x','y','width','height'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' clip '+field} type="number" min="0" max="1" step=".01" value={layer.clipRect![field]} onChange={e=>updateLayer(layer.id,{clipRect:{...layer.clipRect!,[field]:clamp(Number(e.target.value),0,1)}})}/></label>)}</div>
+              <div className="layer-edit"><button className="small-action" onClick={()=>keyLayerStudio(layer)}>Key transform / opacity</button>{(['x','y','scale','rotation'] as const).map(field=><label key={field}>Layer {field} <input aria-label={layer.name+' layer '+field} type="number" step={field==='rotation'?1:0.05} min={field==='scale'?0.01:undefined} value={(layer.layerTransform??identityLayerTransform())[field]} onChange={e=>updateLayer(layer.id,{layerTransform:{...(layer.layerTransform??identityLayerTransform()),[field]:field==='scale'?Math.max(.01,Number(e.target.value)):Number(e.target.value)}})}/></label>)}<button className="small-action" onClick={()=>updateLayer(layer.id,{layerTransform:undefined})}>Reset transform</button></div>
+              <div className="layer-edit"><label><input aria-label={layer.name+' rectangular clip'} type="checkbox" checked={!!layer.clipRect} onChange={e=>updateLayer(layer.id,{clipRect:e.target.checked?{x:0.1,y:0.1,width:0.8,height:0.8}:undefined})}/> Clip mask</label>{layer.clipRect&&<select aria-label={layer.name+' mask shape'} value={layer.maskShape??'rect'} onChange={e=>updateLayer(layer.id,{maskShape:e.target.value as 'rect'|'ellipse'})}><option value="rect">Rectangle</option><option value="ellipse">Ellipse</option></select>}{layer.clipRect&&(['x','y','width','height'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' clip '+field} type="number" min="0" max="1" step=".01" value={layer.clipRect![field]} onChange={e=>updateLayer(layer.id,{clipRect:{...layer.clipRect!,[field]:clamp(Number(e.target.value),0,1)}})}/></label>)}</div>
               {layer.imageDataUrl&&<div className="layer-edit"><label>Parallax <input aria-label={layer.name+' parallax'} type="number" min="0" max="2" step="0.1" value={layer.parallax??1} onChange={event=>updateLayer(layer.id,{parallax:Math.max(0,Math.min(2,Number(event.target.value)))})}/></label></div>}
               {layer.imageDataUrl&&<div className="layer-edit">{(['x','y','scale','rotation'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' image '+field} type="number" step={field==='rotation'?1:0.05} value={(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0})[field]} onChange={event=>updateLayer(layer.id,{imageTransform:{...(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0}),[field]:Number(event.target.value)}})}/></label>)}</div>}
               <div className="layer-edit swap-edit"><input aria-label={layer.name+' swap group'} placeholder="Swap group (optional)" value={layer.swapGroup??''} onChange={event=>updateLayer(layer.id,{swapGroup:event.target.value||undefined})}/><input aria-label={layer.name+' swap option'} placeholder="Option name" value={layer.swapOption??''} onChange={event=>updateLayer(layer.id,{swapOption:event.target.value||undefined})}/><select aria-label={layer.name+' parent group'} value={animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??''} onChange={event=>setLayerGroup(layer.id,event.target.value||null)}><option value="">Root</option>{animationDocument?.layers.filter(item=>item.type==='group').map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></div>
