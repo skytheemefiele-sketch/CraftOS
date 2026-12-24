@@ -441,6 +441,7 @@ try {
   await boneSelect.selectOption({index:1});
   await page.getByLabel('Weight paint mode',{exact:true}).selectOption({index:1});
   await page.getByLabel('Maximum bone influences',{exact:true}).fill('2');
+  await libraryStage.scrollIntoViewIfNeeded();
   const weightBounds=await libraryStage.boundingBox();assert.ok(weightBounds);
   await page.mouse.click(weightBounds.x+weightBounds.width*.5,weightBounds.y+weightBounds.height*.5);
   await page.getByLabel('Selected vertex influences',{exact:true}).waitFor();
