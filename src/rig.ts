@@ -30,8 +30,8 @@ export type CraftRig = {
 
 export type SceneLayer = { parallax?: number; imageDataUrl?: string; imageTransform?: {x:number;y:number;scale:number;rotation:number}; id: string; name: string; visible: boolean; opacity: number; blendMode?: 'normal' | 'multiply' | 'screen' | 'add' | 'overlay'; locked?: boolean; swapGroup?: string; swapOption?: string };
 export type SceneStroke = { points: Array<Vec2 & { pressure?: number; handleIn?: Vec2; handleOut?: Vec2 }>; color: string; width: number; layerId?: string; fillColor?: string; opacity?: number; tip?:'round'|'square'; texture?:number };
-export type MotionEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'hold';
-export type MotionKeyframe = { frame: number; target: Vec2; root?: Vec2; boneAngles?: Record<string, number>; easing: MotionEasing; channelEasing?: Record<string, MotionEasing> };
+export type MotionEasing = 'linear' | 'ease-in' | 'ease-out' | 'ease-in-out' | 'hold' | 'custom';
+export type MotionKeyframe = { frame: number; target: Vec2; root?: Vec2; boneAngles?: Record<string, number>; easing: MotionEasing; channelEasing?: Record<string, MotionEasing>; channelCurves?: Record<string, [number,number,number,number]> };
 
 export type SceneChunk = {
   version: 1;
@@ -161,8 +161,15 @@ export function createRigPreset(preset:RigPreset):CraftRig {
 }
 
 /** Evaluate the outgoing interpolation of a key, including stepped holds. */
-export function applyMotionEasing(value:number,easing:MotionEasing):number {
+export function applyMotionEasing(value:number,easing:MotionEasing,curve?:[number,number,number,number]):number {
   const t=Math.max(0,Math.min(1,value));
+  if(easing==='custom'&&curve&&curve.every(Number.isFinite)){
+    const [x1,y1,x2,y2]=curve.map(v=>Math.max(0,Math.min(1,v)));
+    const cubic=(u:number,a:number,b:number)=>3*(1-u)*(1-u)*u*a+3*(1-u)*u*u*b+u*u*u;
+    let lo=0,hi=1;
+    for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(cubic(mid,x1,x2)<t)lo=mid;else hi=mid;}
+    return cubic((lo+hi)/2,y1,y2);
+  }
   if(easing==='hold')return t>=1?1:0;
   if(easing==='ease-in')return t*t;
   if(easing==='ease-out')return 1-(1-t)*(1-t);
