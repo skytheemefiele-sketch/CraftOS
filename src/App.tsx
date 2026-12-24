@@ -1981,6 +1981,7 @@ export default function App() {
       if(event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT','BUTTON'].includes(event.target.tagName)))return;
       if(event.ctrlKey||event.metaKey){
         if(event.key.toLowerCase()==='z'){event.preventDefault();if(event.shiftKey)redoDrawing();else undoDrawing();}
+        else if(event.key.toLowerCase()==='y'){event.preventDefault();redoDrawing();}
         return;
       }
       if(event.altKey)return;
