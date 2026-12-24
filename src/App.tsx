@@ -6,7 +6,7 @@ import { eraseVectorStroke, type EraserSettings } from './eraserWorkflow';
 import { brushDefaults, defaultBrush, parseBrush, stabilizedPoint, documentBrushWidth, type BrushKind, type BrushSettings } from './brushWorkflow';
 import { resampleStroke, deleteStrokeNode, moveStrokeNode, strokeIntersectsRect, joinStrokes, strokeBounds, transformStroke } from './drawing';
 import { trimStroke, strokeLength, taperStroke, distanceToSegment, hitTestStroke, insertPointOnStroke, isPointInPolygon, lassoStrokeIndices, pressureWidth, setSmoothNodeHandles, clearNodeHandles, splitStrokeAtPoint, rotateStroke, scaleStroke, shapePoints, smoothStroke, translateStroke } from './drawing';
-import { screenToDocument, zoomAtPoint } from './viewport';
+import { screenToDocument, zoomAtPoint, pointerPressure, pointerHitRadius } from './viewport';
 import { playbackFrame, timelineFrameAt } from './playback';
 import { deleteProject, listScenes, loadAnimationDocument, loadScene, saveProject, saveRecoverySnapshot, listRecoverySnapshots, type RecoverySnapshot } from './storage';
 import { restoreRigBindBones, readLibrary, writeLibrary, instantiateLibraryRig, mirrorRigBranch, removeRigBone, duplicateRigBranch, moveRigJoint, translateRigBranches, transformRigBranches, type LibraryEntry } from './studioLibrary';
@@ -990,9 +990,9 @@ export default function App() {
     if(strokeDragRef.current){const point=canvasPoint(event);const drag=strokeDragRef.current;if(point){const raw={x:point.x-drag.start.x,y:point.y-drag.start.y};const delta=snapSelection?{x:Math.round(raw.x*20)/20,y:Math.round(raw.y*20)/20}:raw;setStrokes(drag.original.map((stroke,index)=>drag.indices.includes(index)?{...stroke,points:translateStroke(stroke.points,delta)}:stroke));}return;}
     if(activeTool==='weight'){const point=canvasPoint(event);if(point)paintWeightAt(point);return;}
     if(activeTool==='mesh' && meshDragRef.current!==null){const point=canvasPoint(event);if(point){if(meshDragRef.current===-1)editMeshSelection(point);else setMeshPoints(items=>items.map((item,index)=>index===meshDragRef.current?point:item));}return;}
-    if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point,event.pointerType==='mouse'?1:(event.pressure||0.5));return;}
+    if(activeTool==='eraser'){const point=canvasPoint(event);if(point)eraseAt(point,pointerPressure(event.pointerType,event.pressure,1,true));return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){const point=canvasPoint(event);if(point&&drawingStartRef.current)setActiveStroke(shapePoints(activeTool,drawingStartRef.current,point));return;}
-    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:Math.pow(event.pressure||0.5,pressureGamma);const sample={...point,pressure};setActiveStroke(points=>points?[...points,stabilizedPoint(points[points.length-1],sample,brush.lag)]:[sample]);}return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){const point=canvasPoint(event);if(isLayerLocked(activeLayerId))return;if(point){const pressure=pointerPressure(event.pointerType,event.pressure,pressureGamma);const sample={...point,pressure};setActiveStroke(points=>points?[...points,stabilizedPoint(points[points.length-1],sample,brush.lag)]:[sample]);}return;}
     // Select is deliberately non-destructive: it may drag a custom bone handle,
     // but empty-space clicks must never fall through to moving the preset IK rig.
     if (activeTool === 'select' || activeTool === 'rig-select' || activeTool === 'pose') return;
@@ -1324,7 +1324,7 @@ export default function App() {
       const distance=Math.hypot((meshPoints[nearest].x-point.x)*w,(meshPoints[nearest].y-point.y)*h);
       meshDragRef.current=distance<30?nearest:null;dragRef.current=meshDragRef.current!==null;updateTarget(event);return;
     }
-    if(activeTool==='eraser'){if(point)eraseAt(point,event.pointerType==='mouse'?1:(event.pressure||0.5));return;}
+    if(activeTool==='eraser'){if(point)eraseAt(point,pointerPressure(event.pointerType,event.pressure,1,true));return;}
     if(activeTool==='eyedropper'){
       if(!point)return;const canvas=event.currentTarget,w=canvas.clientWidth,h=canvas.clientHeight;
       const hit=[...strokes].reverse().find(stroke=>{const layer=layers.find(l=>l.id===(stroke.layerId??layers[0]?.id));return layer?.visible&&hitTestStroke(point,stroke.points,12/Math.max(1,Math.min(w,h)*(zoom/100)));});
@@ -1333,7 +1333,7 @@ export default function App() {
     }
     if(activeTool==='fill'){if(point)fillAt(point);return;}
     if(activeTool==='line'||activeTool==='rectangle'||activeTool==='ellipse'){if(isLayerLocked(activeLayerId)||!point)return;drawingStartRef.current=point;setActiveStroke(shapePoints(activeTool,point,point));return;}
-    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(isLayerLocked(activeLayerId))return;if(point){const pressure=event.pointerType==='mouse'?0.5:Math.pow(event.pressure||0.5,pressureGamma);setActiveStroke([{...point,pressure}]);}return;}
+    if(activeTool==='draw'||activeTool==='pencil'||activeTool==='sketch'){if(isLayerLocked(activeLayerId))return;if(point){const pressure=pointerPressure(event.pointerType,event.pressure,pressureGamma);setActiveStroke([{...point,pressure}]);}return;}
     if((activeTool==='rig-select'||activeTool==='pose')&&point){
       const w=event.currentTarget.clientWidth,h=event.currentTarget.clientHeight;
       const distance=(a:Vec2,b:Vec2)=>Math.hypot((a.x-b.x)*w,(a.y-b.y)*h);
@@ -1342,8 +1342,8 @@ export default function App() {
         const start=posed?.start??b.start!,end=posed?.end??b.end!;
         return {bone:b,start:distance(point,start),end:distance(point,end),shaft:distanceToSegment({x:point.x*w,y:point.y*h},{x:start.x*w,y:start.y*h},{x:end.x*w,y:end.y*h})};
       });
-      const jointRadius=event.pointerType==='touch'?36:event.pointerType==='pen'?22:16;
-      const shaftRadius=event.pointerType==='touch'?24:event.pointerType==='pen'?16:12;
+      const jointRadius=pointerHitRadius(event.pointerType,'joint');
+      const shaftRadius=pointerHitRadius(event.pointerType,'shaft');
       // Prefer explicit joint handles over nearby shafts, including overlapping bones.
       const jointHit=candidates.filter(c=>Math.min(c.start,c.end)<=jointRadius).sort((a,b)=>Math.min(a.start,a.end)-Math.min(b.start,b.end))[0];
       const shaftHit=candidates.filter(c=>c.shaft<=shaftRadius).sort((a,b)=>a.shaft-b.shaft)[0];
@@ -1387,7 +1387,7 @@ export default function App() {
       const tolerance=10/Math.max(1,Math.min(w,h)*(zoom/100));
       if(activeTool==='select'&&selectedStrokeIndices.length&&selectedBounds){
         const handles=selectionHandles(selectedBounds,w,h);
-        const hit=(Object.entries(handles) as [SelectionHandle,Vec2][]).find(([,p])=>Math.hypot((p.x-point.x)*w,(p.y-point.y)*h)<(event.pointerType==='touch'?22:10));
+        const hit=(Object.entries(handles) as [SelectionHandle,Vec2][]).find(([,p])=>Math.hypot((p.x-point.x)*w,(p.y-point.y)*h)<pointerHitRadius(event.pointerType,'handle'));
         if(hit){
           setStrokeUndo(items=>[...items,strokes]);setStrokeRedo([]);
           selectionHandleRef.current={mode:hit[0],start:point,center:handles.move,indices:[...selectedStrokeIndices],original:strokes,w,h,width:selectedBounds.width,height:selectedBounds.height};return;
@@ -2204,7 +2204,7 @@ export default function App() {
                 drawingStartRef.current=null;
                 setActiveStroke(null);
               }}
-              onPointerCancel={event=>{selectionHandleRef.current=null;strokeDragRef.current=null;nodeDragRef.current=null;setMarqueeStart(null);pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;poseDragRef.current=null;rigTranslateRef.current=null;rigAffineRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
+              onPointerCancel={event=>{selectionHandleRef.current=null;strokeDragRef.current=null;nodeDragRef.current=null;setMarqueeStart(null);pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;poseDragRef.current=null;rigTranslateRef.current=null;rigAffineRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}} onLostPointerCapture={event=>{if(!pointersRef.current.has(event.pointerId))return;selectionHandleRef.current=null;strokeDragRef.current=null;nodeDragRef.current=null;setMarqueeStart(null);pointersRef.current.delete(event.pointerId);pinchRef.current=null;dragRef.current=false;meshDragRef.current=null;panDragRef.current=null;customBoneDragRef.current=null;poseDragRef.current=null;rigTranslateRef.current=null;rigAffineRef.current=null;drawingStartRef.current=null;setActiveStroke(null);}}
               onWheel={event=>{event.preventDefault();const next=clamp(zoom*Math.exp(-event.deltaY*0.001),25,400);setViewportPan(zoomAtPoint(event.currentTarget.getBoundingClientRect(),event.clientX,event.clientY,zoom,next,viewportPan));setZoom(next);}}
               aria-label="Interactive rig canvas. Select and drag custom bone joints, drag the root pivot or target crosshair, or create bones with the Bone tool."
             />
