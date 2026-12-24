@@ -338,6 +338,10 @@ export default function App() {
       const cel=layer&&exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):null;
       return cel?.meshes[cel.meshes.length-1];
     };
+    const applyLayerClip=(layer:SceneLayer)=>{
+      const clip=layer.clipRect;if(!clip)return;
+      ctx.beginPath();ctx.rect(clip.x*w,clip.y*h,Math.max(0,clip.width)*w,Math.max(0,clip.height)*h);ctx.clip();
+    };
     const drawRasterLayer=(layer:SceneLayer)=>{
       if(!layer.visible||!layer.imageDataUrl)return;
       const image=imageLayerCache.current.get(layer.imageDataUrl);if(!image)return;
@@ -580,6 +584,7 @@ export default function App() {
       }
     }
     layers.forEach(stackLayer=>{
+      ctx.save();applyLayerClip(stackLayer);
       drawRasterLayer(stackLayer);
       strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
       const layerId=stroke.layerId??layers[0]?.id;
@@ -599,6 +604,7 @@ export default function App() {
       }
       if(visible){ctx.save();applyArtworkEffect();ctx.globalAlpha=opacity;ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layerId,currentFrame),stroke.opacity,stroke.tip,stroke.texture);ctx.restore();}
     });
+    ctx.restore();
     });
     if(selectedNode&&!exporting&&!cameraPreview){
       const stroke=strokes[selectedNode.strokeIndex];
@@ -2322,6 +2328,7 @@ export default function App() {
             {layers.map(layer=><div className={'layer-card '+(activeLayerId===layer.id?'selected':'')} key={layer.id}>
               <div className="layer-head"><label title="Include in multi-layer binding"><input aria-label={layer.name+' select for binding'} type="checkbox" checked={bindingLayers.includes(layer.id)} onChange={e=>setBindingLayers(ids=>e.target.checked?[...ids,layer.id]:ids.filter(id=>id!==layer.id))}/></label><button className="layer-select" onClick={()=>setActiveLayerId(layer.id)}>{layer.name}</button><label className="layer-visible"><input type="checkbox" checked={layer.visible} onChange={event=>updateLayer(layer.id,{visible:event.target.checked})}/> Show</label><button className="small-action" title="Move layer up" aria-label="Move layer up" onClick={()=>moveLayer(layer.id,-1)}>↑</button><button className="small-action" title="Move layer down" aria-label="Move layer down" onClick={()=>moveLayer(layer.id,1)}>↓</button><button className="small-action" aria-label={layer.locked?'Unlock layer':'Lock layer'} title={layer.locked?'Unlock layer':'Lock layer'} onClick={()=>updateLayer(layer.id,{locked:!layer.locked})}>{layer.locked?<Lock size={13}/>:<Unlock size={13}/>}</button><button className="small-action" disabled={layers.length<2} onClick={()=>removeLayer(layer.id)}>×</button></div>
               <div className="layer-edit"><input aria-label="Layer name" value={layer.name} onChange={event=>updateLayer(layer.id,{name:event.target.value})}/><label>Opacity <input aria-label={layer.name+' opacity'} type="range" min="0" max="1" step="0.05" value={layer.opacity} onChange={event=>updateLayer(layer.id,{opacity:Number(event.target.value)})}/></label><label>Blend <select aria-label={layer.name+' blend mode'} value={layer.blendMode??'normal'} onChange={event=>updateLayer(layer.id,{blendMode:event.target.value as NonNullable<SceneLayer['blendMode']>})}><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="add">Add</option><option value="overlay">Overlay</option></select></label></div>
+              <div className="layer-edit"><label><input aria-label={layer.name+' rectangular clip'} type="checkbox" checked={!!layer.clipRect} onChange={e=>updateLayer(layer.id,{clipRect:e.target.checked?{x:0.1,y:0.1,width:0.8,height:0.8}:undefined})}/> Rectangular clip</label>{layer.clipRect&&(['x','y','width','height'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' clip '+field} type="number" min="0" max="1" step=".01" value={layer.clipRect![field]} onChange={e=>updateLayer(layer.id,{clipRect:{...layer.clipRect!,[field]:clamp(Number(e.target.value),0,1)}})}/></label>)}</div>
               {layer.imageDataUrl&&<div className="layer-edit"><label>Parallax <input aria-label={layer.name+' parallax'} type="number" min="0" max="2" step="0.1" value={layer.parallax??1} onChange={event=>updateLayer(layer.id,{parallax:Math.max(0,Math.min(2,Number(event.target.value)))})}/></label></div>}
               {layer.imageDataUrl&&<div className="layer-edit">{(['x','y','scale','rotation'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' image '+field} type="number" step={field==='rotation'?1:0.05} value={(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0})[field]} onChange={event=>updateLayer(layer.id,{imageTransform:{...(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0}),[field]:Number(event.target.value)}})}/></label>)}</div>}
               <div className="layer-edit swap-edit"><input aria-label={layer.name+' swap group'} placeholder="Swap group (optional)" value={layer.swapGroup??''} onChange={event=>updateLayer(layer.id,{swapGroup:event.target.value||undefined})}/><input aria-label={layer.name+' swap option'} placeholder="Option name" value={layer.swapOption??''} onChange={event=>updateLayer(layer.id,{swapOption:event.target.value||undefined})}/><select aria-label={layer.name+' parent group'} value={animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??''} onChange={event=>setLayerGroup(layer.id,event.target.value||null)}><option value="">Root</option>{animationDocument?.layers.filter(item=>item.type==='group').map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></div>
