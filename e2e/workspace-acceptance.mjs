@@ -747,4 +747,21 @@ try {
   console.log('P3-11: independent drawing and rig onion controls');
   console.log('P3-06/P3-03/P0-26/P0-18: timeline zoom, scroll, stepping, frame operations and contextual inspector');
 
+  await page.goto(base+'/motion/closure-batch?preset=blank');
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByLabel('Viewport rotation',{exact:true}).fill('45');
+  assert.equal(await page.getByLabel('Viewport rotation',{exact:true}).inputValue(),'45');
+  await page.getByRole('button',{name:'Fit stage',exact:true}).click();
+  assert.equal(await page.getByLabel('Viewport rotation',{exact:true}).inputValue(),'0');
+  await page.getByLabel('Scene marker name',{exact:true}).fill('Beat A');
+  await page.getByRole('button',{name:'Add scene marker',exact:true}).click();
+  await page.getByRole('button',{name:'Beat A · 0',exact:true}).waitFor();
+  await page.getByLabel('Remove marker Beat A',{exact:true}).click();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
+  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
+  console.log('Viewport rotation, scene markers and contextual inspector');
 } finally { await browser.close(); }
