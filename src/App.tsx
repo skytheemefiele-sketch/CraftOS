@@ -1697,6 +1697,24 @@ export default function App() {
     setKeyframes(items=>[...items.filter(item=>item.frame!==currentFrame),key].sort((a,b)=>a.frame-b.frame));
     setRig(current=>({...current,target:{...key.target},root:{...(key.root??current.root)},bones:current.bones.map(bone=>({...bone,angle:key.boneAngles?.[bone.id]??bone.angle}))}));
   };
+  const [rangeStart,setRangeStart]=useState(0),[rangeEnd,setRangeEnd]=useState(12),[rangeDestination,setRangeDestination]=useState(24),[rangeScale,setRangeScale]=useState(1);
+  const [rangeClipboard,setRangeClipboard]=useState<MotionKeyframe[]>([]);
+  const rangeOperation=(mode:'copy'|'paste'|'move'|'scale'|'reverse'|'repeat')=>{
+    const start=Math.min(rangeStart,rangeEnd),end=Math.max(rangeStart,rangeEnd),duration=animationDocument?.durationFrames??72;
+    const selected=keyframes.filter(k=>k.frame>=start&&k.frame<=end);
+    if(mode==='copy'){setRangeClipboard(selected.map(k=>({...k,frame:k.frame-start})));return;}
+    const source=mode==='paste'?rangeClipboard:mode==='repeat'?selected.map(k=>({...k,frame:k.frame-start})):selected;
+    if(!source.length)return;
+    const dest=Math.max(0,Math.min(duration-1,rangeDestination));
+    const moved=source.map(k=>({...k,frame:mode==='move'?dest+k.frame-start:mode==='scale'?start+Math.round((k.frame-start)*rangeScale):mode==='reverse'?start+end-k.frame:mode==='repeat'?end+1+k.frame:dest+k.frame}));
+    if(moved.some(k=>k.frame<0||k.frame>=duration)||new Set(moved.map(k=>k.frame)).size!==moved.length){setCloudError('Range exceeds the timeline or produces overlapping keys.');return;}
+    const remaining=keyframes.filter(k=>!((mode==='move'||mode==='scale'||mode==='reverse')&&k.frame>=start&&k.frame<=end));
+    if(moved.some(k=>remaining.some(other=>other.frame===k.frame))){setCloudError('Destination contains pose keys.');return;}
+    const next=[...remaining,...moved].sort((a,b)=>a.frame-b.frame);
+    const doc=snapshotCurrentDocument();
+    const poseKeyframes=next.map(k=>({id:'pose-'+sceneId+'-'+k.frame,frame:k.frame,poses:Object.entries(k.boneAngles??{}).map(([boneId,angle])=>({boneId,angle})),easing:k.easing,channelEasing:k.channelEasing,channelCurves:k.channelCurves}));
+    setKeyframes(next);setAnimationDocument({...doc,poseKeyframes});
+  };
   const [graphChannel,setGraphChannel]=useState('root-x');
   const graphKey=keyframes.find(key=>key.frame===currentFrame);
   const graphValue=(frame:number)=>graphChannel==='root-x'?sampleRoot(frame).x:graphChannel==='root-y'?sampleRoot(frame).y:graphChannel==='target-x'?sampleTarget(frame).x:graphChannel==='target-y'?sampleTarget(frame).y:sampleBoneAngle(frame,graphChannel);
@@ -2034,6 +2052,7 @@ export default function App() {
                 <polyline points={graphPoints} fill="none" stroke="currentColor" strokeWidth="1.5"/>
                 <line x1={currentFrame/Math.max(1,graphDuration-1)*300} x2={currentFrame/Math.max(1,graphDuration-1)*300} y1="0" y2="80" stroke="currentColor" strokeDasharray="3 3"/>
               </svg>
+              <details><summary>Pose key range tools</summary><div className="selection-actions">{[['Range start',rangeStart,setRangeStart],['Range end',rangeEnd,setRangeEnd],['Range destination',rangeDestination,setRangeDestination]].map(([label,value,set])=><label key={String(label)}>{String(label)}<input aria-label={String(label)} type="number" min="0" max={graphDuration-1} value={Number(value)} onChange={e=>(set as (v:number)=>void)(clamp(Math.round(Number(e.target.value)),0,graphDuration-1))}/></label>)}<label>Scale factor<input aria-label="Range scale factor" type="number" min="0.1" max="10" step="0.1" value={rangeScale} onChange={e=>setRangeScale(clamp(Number(e.target.value)||1,0.1,10))}/></label>{(['copy','paste','move','scale','reverse','repeat'] as const).map(mode=><button key={mode} className="small-action" disabled={mode==='paste'&&!rangeClipboard.length} onClick={()=>rangeOperation(mode)}>{'Range '+mode}</button>)}</div></details>
               <small>Seek to a pose key to change its outgoing easing or move it to an unoccupied frame. Root and target axes share their channel easing.</small>
             </div>
             {audioDataUrl&&<div className="audio-track"><div className="selection-actions"><strong>Audio · {audioName}</strong><label>Offset (frames) <input aria-label="Audio offset frames" type="number" value={audioOffsetFrames} onChange={event=>setAudioOffsetFrames(Math.max(-9999,Math.min(9999,Math.round(Number(event.target.value)||0))))}/></label><button className="small-action" onClick={()=>setAudioMarkers(items=>[...items.filter(m=>m.frame!==currentFrame),{frame:currentFrame,label:'Sync '+currentFrame}].sort((a,b)=>a.frame-b.frame))}>+ Sync marker</button><button className="small-action" onClick={()=>{setAudioDataUrl(undefined);setAudioName(undefined);setAudioMarkers([]);setAudioOffsetFrames(0);}}>Remove audio</button></div>
