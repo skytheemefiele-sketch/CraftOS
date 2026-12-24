@@ -1112,10 +1112,17 @@ try {
   await undo.click();
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
   await redo.click();
-  await page.getByRole('button',{name:'Studio help'}).click();
+  await page.getByRole('button',{name:'Help',exact:true}).click();
   await page.getByLabel('Workspace density',{exact:true}).selectOption('compact');
   assert.equal(await page.locator('main.app-shell').evaluate(el=>el.classList.contains('compact-workspace')),true);
   await page.getByLabel('Workspace density',{exact:true}).selectOption('comfortable');
+  await page.getByRole('region',{name:'Studio help'}).getByRole('button',{name:'Close'}).click();
+  await page.getByRole('button',{name:'Show connection graph',exact:true}).click();
+  await page.getByLabel('Graph blend of Drawing 1',{exact:true}).selectOption('multiply');
+  await page.getByLabel('Graph mask of Drawing 1',{exact:true}).check();
+  assert.equal(await page.getByLabel('Drawing 1 blend mode',{exact:true}).inputValue(),'multiply');
+  assert.equal(await page.getByLabel('Drawing 1 rectangular clip',{exact:true}).isChecked(),true);
+  console.log('P4-03 / P4-04: graph compositing controls update layer properties');
   console.log('P4-10: layer history, redo and workspace density');
   // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
   const touch=await browser.newPage({viewport:{width:1024,height:900},hasTouch:true});
