@@ -1068,6 +1068,17 @@ try {
   assert.equal(await page.getByLabel('Document width',{exact:true}).inputValue(),'640');
   await page.getByRole('button',{name:'Project settings'}).click();
   console.log('P4-11: legacy scene-only migration and recovery history');
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  await page.getByRole('button',{name:'Paint layer',exact:true}).click();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await libraryStage.scrollIntoViewIfNeeded();const rb=await libraryStage.boundingBox();assert.ok(rb);
+  await page.mouse.move(rb.x+rb.width*.3,rb.y+rb.height*.4);await page.mouse.down();
+  await page.mouse.move(rb.x+rb.width*.6,rb.y+rb.height*.6,{steps:10});await page.mouse.up();
+  await page.waitForTimeout(1200);
+  const rasterData=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('craftos-local');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});const docs=await new Promise((resolve,reject)=>{const q=db.transaction('animation-documents').objectStore('animation-documents').getAll();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});db.close();return docs.some(d=>d.layers?.some(l=>l.type==='raster'&&l.id.startsWith('raster-')&&l.imageDataUrl));});
+  assert.ok(rasterData,'raster paint layer persists separately');
+  console.log('P1-14: separate raster paint layer persists');
+  await page.getByRole('button',{name:'Studio help'}).count();
   // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
   const touch=await browser.newPage({viewport:{width:1024,height:900},hasTouch:true});
   await touch.goto(base+'/motion/touch-acceptance?preset=blank');
