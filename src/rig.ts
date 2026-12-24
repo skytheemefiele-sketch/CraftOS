@@ -61,6 +61,7 @@ export type SceneChunk = {
   audioDataUrl?: string;
   audioName?: string;
   studioKeys?: StudioKey[];
+  effectAmount?: number;
   cameraKeys?: Array<{frame:number;x:number;y:number;zoom:number;rotation:number}>;
   audioOffsetFrames?: number;
   audioMarkers?: Array<{ frame: number; label: string }>;
