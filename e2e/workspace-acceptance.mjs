@@ -1048,4 +1048,21 @@ try {
   assert.equal(await page.getByLabel('Document width',{exact:true}).inputValue(),'640');
   await page.getByRole('button',{name:'Project settings'}).click();
   console.log('P4-11: legacy scene-only migration and recovery history');
+  // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
+  const touch=await browser.newPage({viewport:{width:1024,height:900},hasTouch:true});
+  await touch.goto(base+'/motion/touch-acceptance?preset=blank');
+  const touchCanvas=touch.locator('canvas.rig-canvas');await touchCanvas.waitFor();
+  assert.equal(await touch.evaluate(()=>matchMedia('(pointer:coarse)').matches),true);
+  const brush=touch.getByRole('button',{name:'Brush tool',exact:true});
+  assert.ok((await brush.boundingBox()).height>=44);
+  await brush.click();await touchCanvas.scrollIntoViewIfNeeded();
+  const tb=await touchCanvas.boundingBox();assert.ok(tb);
+  await touchCanvas.evaluate(el=>{window.__touchEvents=[];for(const type of ['pointerdown','pointercancel'])el.addEventListener(type,e=>window.__touchEvents.push([type,e.pointerType]));});
+  const cdp=await touch.context().newCDPSession(touch);
+  const pt={x:tb.x+tb.width*.4,y:tb.y+tb.height*.4,id:1};
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[pt]});
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchCancel',touchPoints:[]});
+  assert.deepEqual(await touch.evaluate(()=>window.__touchEvents),[['pointerdown','touch'],['pointercancel','touch']]);
+  await touch.close();
+  console.log('P0-15: coarse-pointer targets and cancellation in Chromium emulation');
 } finally { await browser.close(); }
