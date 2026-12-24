@@ -1561,7 +1561,7 @@ export default function App() {
   type HistorySnapshot=ReturnType<typeof captureHistory>;
   const historyRef=useRef<{scene:string;frame:number;baseline:HistorySnapshot|null;pending:HistorySnapshot|null;past:HistorySnapshot[];future:HistorySnapshot[];timer:number|null}>({scene:'',frame:0,baseline:null,pending:null,past:[],future:[],timer:null});
   const [historyCounts,setHistoryCounts]=useState({undo:0,redo:0});
-  const publishHistory=()=>{const h=historyRef.current;setHistoryCounts({undo:h.past.length+(h.pending?1:0),redo:h.future.length});};
+  const publishHistory=()=>{const h=historyRef.current;const undo=h.past.length+(h.pending?1:0),redo=h.future.length;setHistoryCounts(old=>old.undo===undo&&old.redo===redo?old:{undo,redo});};
   const flushHistory=()=>{
     const h=historyRef.current;
     if(h.timer!==null){window.clearTimeout(h.timer);h.timer=null;}
