@@ -383,6 +383,10 @@ try {
   await dragRig(sx,sy,px+(sx-px)*1.3,py+(sy-py)*1.3);
   assert.ok(Number(await boneLength.inputValue())>len+.005,'scale changes bone length');
   await page.getByRole('button',{name:'Select bones',exact:true}).click();
+  const lock=page.getByLabel('Lock bone',{exact:true}),visible=page.getByLabel('Show bone',{exact:true});
+  await lock.check();assert.equal(await lock.isChecked(),true);
+  assert.equal(await pivotX.isDisabled(),true);
+  await lock.uncheck();await visible.uncheck();assert.equal(await visible.isChecked(),false);await visible.check();
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
   console.log('P1-22: create and remove an independent root');
   await page.getByLabel('Library asset name',{exact:true}).fill('Acceptance rig');
