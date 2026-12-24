@@ -27,7 +27,7 @@ export type Bone2 = {
 };
 export type VertexInfluence = { boneId: string; weight: number };
 export type MeshVertex = { position: Vec2; influences: VertexInfluence[]; pinned?: boolean; lockedInfluences?: string[]; corrective?: { boneId:string; offset:Vec2; angle:number } };
-export type ArtworkMesh = { id: string; layerId: string; binding?: 'rigid'|'mesh'; rigidBoneId?: string; bindBones?: Bone2[]; vertices: MeshVertex[]; triangles: [number, number, number][] };
+export type ArtworkMesh = { id: string; layerId: string; binding?: 'rigid'|'mesh'; rigidBoneId?: string; bindBones?: Bone2[]; bindAngles?: Record<string,number>; vertices: MeshVertex[]; triangles: [number, number, number][] };
 export type CelExposure = { id: string; frame: number; sourceCelId: string; hold: number };
 export type DrawingCel = {
   id: string;
@@ -948,4 +948,29 @@ export function triangleAffine(src:[Vec2,Vec2,Vec2],dst:[Vec2,Vec2,Vec2]):Matrix
   const a=((v.x-u.x)*t-(w.x-u.x)*y)/det,c=((w.x-u.x)*x-(v.x-u.x)*z)/det;
   const b=((v.y-u.y)*t-(w.y-u.y)*y)/det,d=((w.y-u.y)*x-(v.y-u.y)*z)/det;
   return {a,b,c,d,tx:u.x-a*p.x-c*p.y,ty:u.y-b*p.x-d*p.y};
+}
+
+/** Evaluate the same parent-first rig pose used by the canvas, in document coordinates. */
+export function captureRigPose(bones:CraftRig['bones'],width:number,height:number):Map<string,{start:Vec2;end:Vec2}> {
+  const result=new Map<string,{start:Vec2;end:Vec2}>(),visiting=new Set<string>();
+  const resolve=(id:string):{start:Vec2;end:Vec2}|undefined=>{
+    if(result.has(id))return result.get(id);
+    const bone=bones.find(b=>b.id===id);if(!bone?.start||!bone.end||visiting.has(id))return;
+    visiting.add(id);
+    const parent=bone.parentId?resolve(bone.parentId):undefined;
+    const parentBone=bones.find(b=>b.id===bone.parentId);
+    const angle=Math.atan2((bone.end.y-bone.start.y)*height,(bone.end.x-bone.start.x)*width);
+    let start={...bone.start},world=angle+bone.angle;
+    if(parent&&parentBone?.start&&parentBone.end){
+      const pa=Math.atan2((parent.end.y-parent.start.y)*height,(parent.end.x-parent.start.x)*width);
+      const ba=Math.atan2((parentBone.end.y-parentBone.start.y)*height,(parentBone.end.x-parentBone.start.x)*width);
+      start={...(bone.parentJoint==='start'?parent.start:parent.end)};world=pa+angle-ba+bone.angle;
+    }
+    const base=Math.hypot((bone.end.x-bone.start.x)*width,(bone.end.y-bone.start.y)*height);
+    const norm=Math.hypot(bone.end.x-bone.start.x,bone.end.y-bone.start.y);
+    const length=base*(norm?bone.length/norm:1);
+    const pose={start,end:{x:start.x+Math.cos(world)*length/width,y:start.y+Math.sin(world)*length/height}};
+    visiting.delete(id);result.set(id,pose);return pose;
+  };
+  for(const b of bones)resolve(b.id);return result;
 }
