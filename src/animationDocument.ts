@@ -1,4 +1,3 @@
-import { applyMotionEasing } from './rig';
 import type { Vec2, MotionEasing, SceneChunk, SceneLayer, MotionKeyframe, CraftRig } from './rig';
 
 /**
@@ -614,7 +613,14 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
     const to=right.poses.find(pose=>pose.boneId===bone.id)!.angle;
     let t=Math.max(0,Math.min(1,(safeFrame-left.frame)/Math.max(1,right.frame-left.frame)));
     const easing=left.channelEasing?.[bone.id]??left.easing;
-    t=applyMotionEasing(t,easing,left.channelCurves?.[bone.id]);
+    if(easing==='custom'&&left.channelCurves?.[bone.id]){
+      const [x1,y1,x2,y2]=left.channelCurves[bone.id].map(v=>Math.max(0,Math.min(1,v)));
+      const cubic=(u:number,a:number,b:number)=>3*(1-u)*(1-u)*u*a+3*(1-u)*u*u*b+u*u*u;
+      let lo=0,hi=1;for(let i=0;i<24;i++){const mid=(lo+hi)/2;if(cubic(mid,x1,x2)<t)lo=mid;else hi=mid;}t=cubic((lo+hi)/2,y1,y2);
+    }else if(easing==='hold')t=t>=1?1:0;
+    else if(easing==='ease-in')t=t*t;
+    else if(easing==='ease-out')t=1-(1-t)*(1-t);
+    else if(easing==='ease-in-out')t=t<.5?4*t*t*t:1-Math.pow(-2*t+2,3)/2;
     const delta=Math.atan2(Math.sin(to-from),Math.cos(to-from));
     const angle=from+delta*t;
     return {...bone,angle:bone.constraint?Math.max(bone.constraint.min,Math.min(bone.constraint.max,angle)):angle};
