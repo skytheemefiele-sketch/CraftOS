@@ -809,3 +809,10 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Verified: P0-25, P2-04, P2-05, P2-07, P2-15.
 - [CI 51583160556](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51583160556) passed at 715810a919caa09688bee93b04e64145c8a9527a. Browser acceptance covers binding current artwork, weight smoothing/locks and unbinding; unit tests cover fitted bounds, topology validation, normalized locked weights and preservation of strokes.
 - Recount: {"VERIFIED":73,"PARTIAL":22}; 22 open of 95.
+
+## Final three: implementation and acceptance pending (2026-12-24)
+- P4-03: layer transform/opacity rendering in blank scenes corrected; existing layer blend, clip/mask, effect and parallax controls remain subject to full visual/export acceptance.
+- P4-04: connection graph supports layer group parenting, cycle-safe custom bone parenting and joint selection. Added blend, opacity and clip controls to layer nodes in commit 254f1017e9f8976e0707086a665f8acef4c90bdc. Full graph/compositing acceptance remains outstanding.
+- P4-10: document-state history with grouped edits, bounded undo/redo, toolbar and keyboard shortcuts added in b8e7cedf5be5d00027d6b7076941654dd8141383, aaa132270aaaaf377a8739bca4ba5809963d65e2 and 6a6368d4d3bd50f3c140c467e96e0c279acd1f7e. Browser acceptance for layer undo/redo and density added in 4fb903fd24e28e6288e82baec1038b9226d934f5; graph controls acceptance and help selector correction in c964bf70da6e98806162164cb5812d77ed936273.
+- Latest browser CI: https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51616598481 (check conclusion before promotion). Do not infer a pass from a queued or running job. Physical-device acceptance for P0-15 remains owner-waived/provisional.
+- Recount unchanged pending acceptance: 91 verified, 1 provisional owner waiver, 3 partial, 0 not implemented; 95 total.
