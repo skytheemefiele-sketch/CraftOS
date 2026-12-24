@@ -326,41 +326,6 @@ export default function App() {
       for (let y = 0; y < h; y += 28) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
     }
 
-    if (showCharacter) {
-    const scale = Math.min(w, h);
-    const root = { x: rig.root.x * w, y: rig.root.y * h };
-    const target = { x: rig.target.x * w, y: rig.target.y * h };
-    if (onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview&&!customRigBinding) {
-      const ghostFrames = new Set<number>();
-      for(let offset=1;offset<=onionSettings.rig.previous;offset++)ghostFrames.add(Math.max(0,currentFrame-offset));for(let offset=1;offset<=onionSettings.rig.next;offset++)ghostFrames.add(Math.min((animationDocument?.durationFrames??73)-1,currentFrame+offset));
-      for (const ghostFrame of ghostFrames) {
-        if (ghostFrame === currentFrame) continue;
-        const ghostTarget = sampleTarget(ghostFrame);
-        const ghostRoot = sampleRoot(ghostFrame);
-        const ghostRootPx = {x:ghostRoot.x*w,y:ghostRoot.y*h};
-        const ghostAngles = solveTwoBoneIK(ghostRoot, ghostTarget, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1);
-        const gx = ghostTarget.x*w, gy = ghostTarget.y*h;
-        const ge = {x:ghostRootPx.x+Math.cos(ghostAngles.shoulder)*rig.bones[0].length*scale,y:ghostRootPx.y+Math.sin(ghostAngles.shoulder)*rig.bones[0].length*scale};
-        const alpha = onionSettings.rig.opacity / Math.max(1,Math.abs(ghostFrame-currentFrame));
-        const opacity = onionSettings.rig.tint; ctx.globalAlpha=alpha;
-        ctx.strokeStyle=opacity; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(ghostRootPx.x,ghostRootPx.y); ctx.lineTo(ge.x,ge.y); ctx.lineTo(gx,gy); ctx.stroke(); ctx.globalAlpha=1;
-      }
-    }
-    const elbow = {
-      x: root.x + Math.cos(angles.shoulder) * rig.bones[0].length * scale,
-      y: root.y + Math.sin(angles.shoulder) * rig.bones[0].length * scale
-    };
-    const end = {
-      x: elbow.x + Math.cos(angles.elbow) * rig.bones[1].length * scale,
-      y: elbow.y + Math.sin(angles.elbow) * rig.bones[1].length * scale
-    };
-
-    ctx.setLineDash([5, 7]);
-    ctx.strokeStyle = 'rgba(0,229,255,.25)';
-    ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(target.x, target.y); ctx.stroke();
-    ctx.setLineDash([]);
-
-    // Custom skeletons are evaluated parent-first so posing a parent carries its child joints.
     const createCustomPoseResolver = (customBones:CraftRig['bones']) => {
 
     const customPose = new Map<string,{start:Vec2;end:Vec2;angle:number}>();
@@ -406,6 +371,41 @@ export default function App() {
         ctx.restore();
       }
     }
+    if (showCharacter) {
+    const scale = Math.min(w, h);
+    const root = { x: rig.root.x * w, y: rig.root.y * h };
+    const target = { x: rig.target.x * w, y: rig.target.y * h };
+    if (onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview&&!customRigBinding) {
+      const ghostFrames = new Set<number>();
+      for(let offset=1;offset<=onionSettings.rig.previous;offset++)ghostFrames.add(Math.max(0,currentFrame-offset));for(let offset=1;offset<=onionSettings.rig.next;offset++)ghostFrames.add(Math.min((animationDocument?.durationFrames??73)-1,currentFrame+offset));
+      for (const ghostFrame of ghostFrames) {
+        if (ghostFrame === currentFrame) continue;
+        const ghostTarget = sampleTarget(ghostFrame);
+        const ghostRoot = sampleRoot(ghostFrame);
+        const ghostRootPx = {x:ghostRoot.x*w,y:ghostRoot.y*h};
+        const ghostAngles = solveTwoBoneIK(ghostRoot, ghostTarget, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1);
+        const gx = ghostTarget.x*w, gy = ghostTarget.y*h;
+        const ge = {x:ghostRootPx.x+Math.cos(ghostAngles.shoulder)*rig.bones[0].length*scale,y:ghostRootPx.y+Math.sin(ghostAngles.shoulder)*rig.bones[0].length*scale};
+        const alpha = onionSettings.rig.opacity / Math.max(1,Math.abs(ghostFrame-currentFrame));
+        const opacity = onionSettings.rig.tint; ctx.globalAlpha=alpha;
+        ctx.strokeStyle=opacity; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(ghostRootPx.x,ghostRootPx.y); ctx.lineTo(ge.x,ge.y); ctx.lineTo(gx,gy); ctx.stroke(); ctx.globalAlpha=1;
+      }
+    }
+    const elbow = {
+      x: root.x + Math.cos(angles.shoulder) * rig.bones[0].length * scale,
+      y: root.y + Math.sin(angles.shoulder) * rig.bones[0].length * scale
+    };
+    const end = {
+      x: elbow.x + Math.cos(angles.elbow) * rig.bones[1].length * scale,
+      y: elbow.y + Math.sin(angles.elbow) * rig.bones[1].length * scale
+    };
+
+    ctx.setLineDash([5, 7]);
+    ctx.strokeStyle = 'rgba(0,229,255,.25)';
+    ctx.beginPath(); ctx.moveTo(root.x, root.y); ctx.lineTo(target.x, target.y); ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Custom skeletons are evaluated parent-first so posing a parent carries its child joints.
     const meshForLayerFrame=(layerId:string|undefined,frame:number):ArtworkMesh|undefined=>{
       const layer=animationDocument?.layers.find(item=>item.id===layerId);
       const exposure=layer?exposureAtFrame(layer,frame):null;
