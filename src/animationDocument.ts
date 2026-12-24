@@ -428,6 +428,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
     const celId = `cel-${scene.id}-${layer.id}`;
     return {
       id: layer.id,
+      clipRect:layer.clipRect?{...layer.clipRect}:undefined,
       name: layer.name,
       visible: layer.visible,
       locked: layer.locked ?? false,
