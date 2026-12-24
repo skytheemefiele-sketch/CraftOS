@@ -18,3 +18,16 @@ export function zoomAtPoint(rect:ViewportRect,clientX:number,clientY:number,curr
   const x=clientX-rect.left-rect.width/2,y=clientY-rect.top-rect.height/2;
   return {x:x-(x-pan.x)*ratio,y:y-(y-pan.y)*ratio};
 }
+
+/** Pointer Events may report zero pressure on unsupported hardware or at lift-off. */
+export function pointerPressure(pointerType:string, pressure:number, gamma=1, eraser=false):number {
+  if(pointerType==='mouse'||!pointerType)return eraser?1:0.5;
+  const p=Number.isFinite(pressure)&&pressure>0?Math.min(1,pressure):0.5;
+  return eraser?p:Math.pow(p,Math.max(0.01,gamma));
+}
+
+export function pointerHitRadius(pointerType:string, kind:'joint'|'shaft'|'handle'):number {
+  const radii={touch:{joint:36,shaft:24,handle:22},pen:{joint:22,shaft:16,handle:14},mouse:{joint:16,shaft:12,handle:10}};
+  const type=pointerType==='touch'?'touch':pointerType==='pen'?'pen':'mouse';
+  return radii[type][kind];
+}
