@@ -1618,6 +1618,7 @@ export default function App() {
       timer=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},(bounds.end-bounds.start+1)/source.fps*1000);
       await finished;
       if(overflow)throw new Error('WebM export exceeded the 128 MB memory limit. Shorten the work area.');
+      if(!chunks.length)throw new Error('The browser produced no WebM data. Try a longer work area or MP4 export.');
       const url=URL.createObjectURL(new Blob(chunks,{type:mimeType})),link=document.createElement('a');
       link.href=url;link.download=(sceneName||'craft-motion').replace(/[^a-z0-9-_]+/gi,'-')+'.webm';link.click();
       window.setTimeout(()=>URL.revokeObjectURL(url),1500);
