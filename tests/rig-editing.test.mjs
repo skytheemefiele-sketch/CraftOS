@@ -84,3 +84,16 @@ test('independent facial and finger chains retain hierarchy under branch edits',
  near(face[6].end.x,.9);near(face[6].end.y,.3);
  assert.deepEqual(face[2],moved[2]);
 });
+
+const {restoreRigBindBones}=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+test('bind pose restores geometry, hierarchy and pivot without overwriting appearance',()=>{
+ const original={id:'a',name:'A',parentId:null,length:.3,angle:.2,start:{x:.1,y:.2},end:{x:.4,y:.2},pivot:{x:.01,y:.02}};
+ const changed={...original,name:'Renamed',length:.6,angle:1,start:{x:.4,y:.5},end:{x:.9,y:.8},parentId:'b',locked:true};
+ const restored=restoreRigBindBones([changed], [original], {a:.2})[0];
+ assert.deepEqual(restored.start,original.start);assert.deepEqual(restored.end,original.end);assert.deepEqual(restored.pivot,original.pivot);
+ assert.equal(restored.length,.3);assert.equal(restored.angle,.2);assert.equal(restored.parentId,null);
+ assert.equal(restored.name,'Renamed');assert.equal(restored.locked,true);
+ assert.notEqual(restored.start,original.start);
+ assert.equal(restoreRigBindBones([changed],undefined,{a:.4})[0].angle,.4);
+ assert.equal(restoreRigBindBones([changed],[],{})[0],changed);
+});
