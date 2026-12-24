@@ -86,3 +86,12 @@ button{font:inherit;color:inherit;cursor:pointer}
 .toolbar-right{min-width:0;flex:1 1 420px;justify-content:flex-end;flex-wrap:wrap;gap:6px}
 .toolbar-right .mini-range-label input{width:70px}
 @media(max-width:850px){.toolbar-right{justify-content:flex-start}.studio-toolbar{min-height:51px}}
+
+/* Compact density affects chrome only; canvas coordinates and touch targets stay intact. */
+.compact-workspace .inspector-section { padding: 8px; }
+.compact-workspace .selection-actions { gap: 4px; }
+.compact-workspace .layer-card { padding: 5px 8px; }
+.compact-workspace .studio-toolbar { gap: 4px; }
+@media (pointer: coarse) {
+  .compact-workspace .small-action { min-height: 44px; }
+}
