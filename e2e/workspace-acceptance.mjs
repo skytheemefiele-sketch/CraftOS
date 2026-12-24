@@ -316,6 +316,12 @@ try {
   const branchName=await page.getByLabel('Custom bone name',{exact:true}).inputValue();
   const branchRow=page.locator('.bone-row').filter({has:page.getByRole('button',{name:branchName,exact:true})});
   await branchRow.getByText('CHILD',{exact:true}).waitFor();
+  const parentSelect=page.getByLabel('Custom bone parent',{exact:true});
+  assert.notEqual(await parentSelect.inputValue(),'','child inspector exposes parent');
+  await page.getByRole('button',{name:'Enable limits',exact:true}).click();
+  const minLimit=page.locator('.custom-bone-editor input[type=number]').first();
+  assert.equal(await minLimit.inputValue(),'-90');
+  await page.getByRole('button',{name:'Disable limits',exact:true}).click();
   const parentJoint=page.getByLabel('Custom bone parent joint',{exact:true});
   await parentJoint.selectOption('start');assert.equal(await parentJoint.inputValue(),'start');
   await parentJoint.selectOption('end');assert.equal(await parentJoint.inputValue(),'end');
@@ -660,6 +666,26 @@ try {
   await drag(.35,.35,.43,.35);
   const snapped=Number(await page.getByLabel('Selection left',{exact:true}).inputValue());
   assert.ok(Math.abs(snapped*20-Math.round(snapped*20))<.1,'selection movement snaps to grid');
+  // Interactive handles operate on the same selected vector geometry.
+  await page.getByRole('button',{name:'Select tool',exact:true}).click();
+  const boundsValue=async field=>Number(await page.getByLabel('Selection '+field,{exact:true}).inputValue());
+  const handlePoint=async mode=>{
+    const [left,top,width,height]=await Promise.all(['left','top','width','height'].map(boundsValue));
+    if(mode==='scale')return [vb.x+(left+width)*vb.width+5,vb.y+(top+height)*vb.height+5];
+    if(mode==='rotate')return [vb.x+(left+width/2)*vb.width,vb.y+top*vb.height-25];
+    if(mode==='skew')return [vb.x+(left+width)*vb.width+5,vb.y+top*vb.height-5];
+    return [vb.x+(left+width/2)*vb.width,vb.y+(top+height/2)*vb.height];
+  };
+  const handleDrag=async(mode,dx,dy)=>{const [x,y]=await handlePoint(mode);await page.mouse.move(x,y);await page.mouse.down();await page.mouse.move(x+dx,y+dy,{steps:8});await page.mouse.up();};
+  const widthBefore=await boundsValue('width');
+  await handleDrag('scale',20,15);
+  assert.ok(await boundsValue('width')>widthBefore,'scale handle changes vector bounds');
+  const leftBefore=await boundsValue('left');
+  await handleDrag('move',15,0);
+  assert.ok(await boundsValue('left')>leftBefore,'move handle translates selection');
+  await handleDrag('rotate',25,10);
+  await handleDrag('skew',20,0);
+  console.log('P1-08: interactive move, scale, rotate and skew handles');
   await page.getByRole('button',{name:'Skew',exact:true}).click();
   await page.getByRole('button',{name:'↶ 15°',exact:true}).click();
   await page.getByRole('button',{name:'Rectangle tool',exact:true}).click();
