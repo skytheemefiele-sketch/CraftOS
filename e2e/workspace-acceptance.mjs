@@ -850,6 +850,39 @@ try {
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   console.log('Viewport rotation, scene markers and contextual inspector');
 
+
+  // Timeline curves, range operations, audio scrubbing and playback diagnostics.
+  await page.goto(base+'/motion/timeline-closure?preset=blank');
+  await page.locator('canvas.rig-canvas').waitFor();
+  const timeline=page.locator('.timeline');
+  await timeline.getByLabel('Next frame',{exact:true}).click();
+  await timeline.getByRole('button',{name:'Add pose key',exact:true}).click();
+  await page.getByLabel('Outgoing channel easing',{exact:true}).selectOption('custom');
+  await page.getByLabel('Handle 1 X',{exact:true}).fill('0.4');
+  await page.getByLabel('Handle 1 Y',{exact:true}).fill('0.8');
+  assert.equal(await page.getByLabel('Handle 1 Y',{exact:true}).inputValue(),'0.8');
+  await page.getByText('Pose key range tools',{exact:true}).click();
+  await page.getByLabel('Range start',{exact:true}).fill('1');
+  await page.getByLabel('Range end',{exact:true}).fill('1');
+  await page.getByRole('button',{name:'Range copy',exact:true}).click();
+  await page.getByLabel('Range destination',{exact:true}).fill('5');
+  await page.getByRole('button',{name:'Range paste',exact:true}).click();
+  assert.equal(await timeline.locator('[title="Pose key 5"]').count(),1);
+  await page.getByRole('button',{name:'Add audio',exact:true}).click({trial:true});
+  const rate=8000, samples=rate*2, wav=Buffer.alloc(44+samples*2);
+  wav.write('RIFF',0);wav.writeUInt32LE(36+samples*2,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(rate,24);wav.writeUInt32LE(rate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);
+  for(let i=0;i<samples;i++)wav.writeInt16LE(Math.round(8000*Math.sin(i*2*Math.PI*440/rate)),44+i*2);
+  await page.locator('input[type=file][accept="audio/*"]').setInputFiles({name:'tone.wav',mimeType:'audio/wav',buffer:wav});
+  await page.getByLabel('Audio waveform and sync markers').waitFor();
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Audio waveform and sync markers"] svg')?.querySelectorAll('line').length>0);
+  await page.getByLabel('Audio offset frames',{exact:true}).fill('2');
+  await page.getByRole('button',{name:'+ Sync marker',exact:true}).click();
+  await page.getByLabel('Audio waveform and sync markers').click();
+  await timeline.getByLabel('Play',{exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector('[aria-label="Playback performance diagnostics"]')?.textContent?.includes('Hz'));
+  await timeline.getByLabel('Pause',{exact:true}).click();
+  await page.getByRole('button',{name:'Remove audio',exact:true}).click();
+  console.log('P3-08/09/10/13 and P4-05: curves, range, audio and playback diagnostics');
   // Legacy scene-only projects must migrate without losing their scene.
   await page.goto(base+'/motion/migration-acceptance?preset=blank');
   await page.locator('canvas.rig-canvas').waitFor();
