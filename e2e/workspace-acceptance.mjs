@@ -842,6 +842,7 @@ try {
   await page.getByText('1 SELECTED',{exact:true}).waitFor();
   const welded=await backupWeld();assert.equal(welded.length,1);
   assert.ok(welded[0].points.length>=3);
+  await page.getByRole('tab',{name:'Tool',exact:true}).click();
   await page.getByRole('button',{name:'Trim end 10%',exact:true}).click();
   const trimmed=await backupWeld();
   assert.ok(trimmed[0].points.at(-1).x<welded[0].points.at(-1).x,'trim shortens selected stroke');
