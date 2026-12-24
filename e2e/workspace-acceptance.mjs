@@ -519,7 +519,8 @@ try {
 
   // Export acceptance: work area is inclusive and independent of scene duration.
   const tlExport=page.locator('.timeline');
-  await tlExport.getByLabel('Next frame',{exact:true}).click();
+  await tlExport.getByLabel('Previous frame',{exact:true}).click();
+  await tlExport.getByLabel('Previous frame',{exact:true}).click();
   await tlExport.getByRole('button',{name:'Set work start',exact:true}).click();
   await tlExport.getByLabel('Next frame',{exact:true}).click();
   await tlExport.getByRole('button',{name:'Set work end',exact:true}).click();
