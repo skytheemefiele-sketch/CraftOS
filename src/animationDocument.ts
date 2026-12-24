@@ -27,7 +27,7 @@ export type Bone2 = {
 };
 export type VertexInfluence = { boneId: string; weight: number };
 export type MeshVertex = { position: Vec2; influences: VertexInfluence[]; pinned?: boolean; lockedInfluences?: string[]; corrective?: { boneId:string; offset:Vec2; angle:number } };
-export type ArtworkMesh = { id: string; layerId: string; vertices: MeshVertex[]; triangles: [number, number, number][] };
+export type ArtworkMesh = { id: string; layerId: string; binding?: 'rigid'|'mesh'; rigidBoneId?: string; bindBones?: Bone2[]; vertices: MeshVertex[]; triangles: [number, number, number][] };
 export type CelExposure = { id: string; frame: number; sourceCelId: string; hold: number };
 export type DrawingCel = {
   id: string;
@@ -684,6 +684,7 @@ export function createBoundArtworkMesh(layer:AnimationLayer,frame:number,meshId:
 
 /** Deform an artwork point using nearby mesh vertices and their normalized bone weights. */
 export function deformPointWithArtworkMesh(point:Vec2,mesh:ArtworkMesh,bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):Vec2 {
+  bones=mesh.bindBones??bones;
   if(!mesh.vertices.length)return {...point};
   // Interpolate vertex displacement inside a triangle, not absolute vertex
   // positions: the bind pose must leave every artwork point unchanged.
@@ -887,13 +888,14 @@ export function meshTopologyErrors(positions:Vec2[], triangles:[number,number,nu
   return errors;
 }
 /** Rectangular mesh fitted to the actual artwork extent, with configurable resolution. */
-export function artworkBoundsMesh(layer:AnimationLayer,frame:number,resolution=3):{positions:Vec2[];triangles:[number,number,number][]} {
+export function artworkBoundsMesh(layer:AnimationLayer,frame:number,resolution=3,imageAspect=1,documentAspect=1):{positions:Vec2[];triangles:[number,number,number][]} {
   const exposure=exposureAtFrame(layer,frame),cel=layer.cels.find(c=>c.id===exposure?.sourceCelId);
   const points=cel?.strokes.flatMap(s=>s.points)??[];
   if(layer.imageDataUrl){
     const t=layer.imageTransform??{x:0,y:0,scale:1,rotation:0};
-    const co=Math.cos(t.rotation),si=Math.sin(t.rotation);
-    for(const x of [-.5,.5])for(const y of [-.5,.5])points.push({x:.5+t.x+(x*co-y*si)*t.scale,y:.5+t.y+(x*si+y*co)*t.scale});
+    const co=Math.cos(t.rotation*Math.PI/180),si=Math.sin(t.rotation*Math.PI/180);
+    const fit=Math.min(documentAspect/imageAspect,1)*t.scale,iw=fit*imageAspect/documentAspect,ih=fit;
+    for(const x of [-iw/2,iw/2])for(const y of [-ih/2,ih/2])points.push({x:t.x+x*co-y*si/documentAspect,y:t.y+x*si*documentAspect+y*co});
   }
   if(!points.length)throw new Error('Draw artwork or import an image before binding');
   const n=Math.max(2,Math.min(16,Math.round(resolution)||3));
@@ -924,4 +926,26 @@ export function removeArtworkMesh(layer:AnimationLayer,frame:number,meshId:strin
   if(layer.locked)throw new Error('Cannot edit a locked layer');
   const exposure=exposureAtFrame(layer,frame);
   return {...layer,cels:layer.cels.map(c=>c.id===exposure?.sourceCelId?{...c,meshes:c.meshes.filter(m=>m.id!==meshId)}:c)};
+}
+
+/** Bind an entire layer rigidly to one bone, or deform it with weighted vertices. */
+export function bindLayerArtwork(layer:AnimationLayer,frame:number,meshId:string,bones:Bone2[],positions:Vec2[],triangles:[number,number,number][],rigidBoneId?:string):AnimationLayer {
+  if(rigidBoneId&&!bones.some(b=>b.id===rigidBoneId))throw new Error('Missing rigid binding bone');
+  const next=createBoundArtworkMesh(layer,frame,meshId,positions,triangles,bones);
+  const exposure=exposureAtFrame(next,frame);
+  return {...next,cels:next.cels.map(c=>c.id!==exposure?.sourceCelId?c:{...c,meshes:c.meshes.map(m=>m.id!==meshId?m:{...m,binding:rigidBoneId?'rigid':'mesh',rigidBoneId,vertices:m.vertices.map(v=>rigidBoneId?{...v,influences:[{boneId:rigidBoneId,weight:1}]}:v)})})};
+}
+/** Capture a reference pose for this mesh only, without changing other bindings. */
+export function captureMeshBindPose(mesh:ArtworkMesh,bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):ArtworkMesh {
+  const bindBones=bones.map(b=>{const pose=poses.get(b.id);return {...b,bindStart:{...(pose?.start??b.bindStart)},bindEnd:{...(pose?.end??b.bindEnd)},pivot:{...b.pivot}};});
+  return {...mesh,bindBones};
+}
+/** Map an image triangle in source document coordinates to a posed triangle. */
+export function triangleAffine(src:[Vec2,Vec2,Vec2],dst:[Vec2,Vec2,Vec2]):Matrix2D|null {
+  const [p,q,r]=src,[u,v,w]=dst;
+  const x=q.x-p.x,y=q.y-p.y,z=r.x-p.x,t=r.y-p.y,det=x*t-y*z;
+  if(Math.abs(det)<1e-12)return null;
+  const a=((v.x-u.x)*t-(w.x-u.x)*y)/det,c=((w.x-u.x)*x-(v.x-u.x)*z)/det;
+  const b=((v.y-u.y)*t-(w.y-u.y)*y)/det,d=((w.y-u.y)*x-(v.y-u.y)*z)/det;
+  return {a,b,c,d,tx:u.x-a*p.x-c*p.y,ty:u.y-b*p.x-d*p.y};
 }
