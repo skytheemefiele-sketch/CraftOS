@@ -434,7 +434,7 @@ try {
   await page.waitForTimeout(150);
   await page.mouse.up();
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
-  await page.getByRole('button',{name:'Bind 3×3 mesh',exact:true}).click();
+  await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor();
   const boneSelect=page.getByLabel('Weight paint bone',{exact:true});
   assert.ok(await boneSelect.locator('option').count()>1);
@@ -450,7 +450,12 @@ try {
   assert.equal(await page.getByLabel('Maximum bone influences',{exact:true}).inputValue(),'2');
   await page.getByRole('button',{name:'Refine mesh',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Refine mesh',exact:true}).isEnabled(),true);
-  console.log('P2-06: automatic binding followed by editable weight painting');
+  await page.getByRole('button',{name:'Smooth weights',exact:true}).click();
+  await page.getByRole('button',{name:'Lock influence',exact:true}).click();
+  await page.getByRole('button',{name:'Unlock influence',exact:true}).click();
+  await page.getByRole('button',{name:'Unbind mesh',exact:true}).click();
+  assert.equal(await page.getByRole('button',{name:'Unbind mesh',exact:true}).isDisabled(),true);
+  console.log('P2: fitted binding, weight smoothing, locks and unbinding');
   // Pose keys and artwork exposures have independent controls.
   await page.getByRole('tab',{name:'Frame',exact:true}).click();
   await page.getByRole('button',{name:'Blank cel',exact:true}).click();
