@@ -9,7 +9,7 @@ import { taperStroke, distanceToSegment, hitTestStroke, insertPointOnStroke, isP
 import { screenToDocument, zoomAtPoint } from './viewport';
 import { playbackFrame, timelineFrameAt } from './playback';
 import { deleteProject, listScenes, loadAnimationDocument, loadScene, saveProject, saveRecoverySnapshot, listRecoverySnapshots, type RecoverySnapshot } from './storage';
-import { readLibrary, writeLibrary, instantiateLibraryRig, mirrorRigBranch, removeRigBone, duplicateRigBranch, moveRigJoint, translateRigBranches, transformRigBranches, type LibraryEntry } from './studioLibrary';
+import { restoreRigBindBones, readLibrary, writeLibrary, instantiateLibraryRig, mirrorRigBranch, removeRigBone, duplicateRigBranch, moveRigJoint, translateRigBranches, transformRigBranches, type LibraryEntry } from './studioLibrary';
 import { traceScanContours } from './vectorize';
 import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from './skinning';
 import { archiveCloudProject, createCloudProject, createGpuRenderJob, getCloudProject, getGpuRenderJob, listCloudProjects, updateCloudProject, type CloudProject, type GpuRenderJob } from './api';
@@ -1117,12 +1117,7 @@ export default function App() {
   };
   const resetActiveBindPose=()=>{
     const mesh=activeWeightMesh,angles=mesh?.bindAngles;if(!angles)return;
-    const saved=new Map((mesh?.bindRigBones??[]).map(b=>[b.id,b]));
-    setRig(r=>({...r,bones:r.bones.map(b=>{
-      const reference=saved.get(b.id);
-      if(reference)return {...b,angle:reference.angle,length:reference.length,start:reference.start?{...reference.start}:undefined,end:reference.end?{...reference.end}:undefined,pivot:reference.pivot?{...reference.pivot}:undefined,parentId:reference.parentId,parentJoint:reference.parentJoint};
-      return angles[b.id]===undefined?b:{...b,angle:angles[b.id]};
-    })}));
+    setRig(r=>({...r,bones:restoreRigBindBones(r.bones,mesh?.bindRigBones,angles)}));
   };
   const refineActiveMesh=()=>{
     const base=animationDocument;if(!base)return;
