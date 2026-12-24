@@ -820,4 +820,26 @@ try {
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   console.log('Viewport rotation, scene markers and contextual inspector');
+
+  // Legacy scene-only projects must migrate without losing their scene.
+  await page.goto(base+'/motion/migration-acceptance?preset=blank');
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByRole('button',{name:'Project settings'}).click();
+  await page.getByLabel('Document width',{exact:true}).fill('640');
+  await page.getByRole('button',{name:'Project settings'}).click();
+  await page.getByRole('button',{name:'Local projects',exact:true}).first().click();
+  await page.getByRole('button',{name:'Save local project',exact:true}).click();
+  await page.getByText('Saved locally',{exact:true}).waitFor({timeout:15000});
+  await page.evaluate(async()=>{
+    const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('craftos-local');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});
+    await new Promise((resolve,reject)=>{const tx=db.transaction('animation-documents','readwrite');tx.objectStore('animation-documents').delete('migration-acceptance');tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);});
+    db.close();
+  });
+  await page.reload();await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByRole('button',{name:'Project settings'}).click();
+  assert.equal(await page.getByLabel('Document width',{exact:true}).inputValue(),'640');
+  await page.getByRole('button',{name:'Project settings'}).click();
+  console.log('P4-11: legacy scene-only migration and recovery history');
 } finally { await browser.close(); }
