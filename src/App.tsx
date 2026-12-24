@@ -52,6 +52,10 @@ export default function App() {
   useEffect(()=>{setPropertyTab('Tool');},[activeTool]);
   const [showGrid, setShowGrid] = useState(true);
   const [onionSkin, setOnionSkin] = useState(true);
+  const [onionSettings,setOnionSettings]=useState({
+    drawing:{enabled:true,previous:1,next:1,opacity:0.32,tint:'#ff5ca8'},
+    rig:{enabled:true,previous:1,next:1,opacity:0.32,tint:'#00e5ff'}
+  });
   const [onionRange, setOnionRange] = useState(1);
   const [onionOpacity, setOnionOpacity] = useState(0.32);
   const [backgroundImage, setBackgroundImage] = useState<string | undefined>(undefined);
@@ -77,7 +81,7 @@ export default function App() {
   const [waveform,setWaveform]=useState<number[]>([]);
   const [audioDuration,setAudioDuration]=useState(0);
   const audioStartedRef=useRef(false);
-  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...createSceneChunk(...args),audioOffsetFrames,audioMarkers,cameraKeys,backgroundColor,backgroundTransparent});
+  const makeScene=(...args:Parameters<typeof createSceneChunk>):SceneChunk=>({...createSceneChunk(...args),audioOffsetFrames,audioMarkers,cameraKeys,backgroundColor,backgroundTransparent,onionSettings});
 
   const [glowEnabled, setGlowEnabled] = useState(false);
   const [effectMode, setEffectMode] = useState<NonNullable<SceneChunk['effectMode']>>('none');
@@ -321,9 +325,9 @@ export default function App() {
     const scale = Math.min(w, h);
     const root = { x: rig.root.x * w, y: rig.root.y * h };
     const target = { x: rig.target.x * w, y: rig.target.y * h };
-    if (onionSkin&&!exporting&&!cameraPreview) {
+    if (onionSkin&&onionSettings.rig.enabled&&!exporting&&!cameraPreview) {
       const ghostFrames = new Set<number>();
-      for(let offset=1;offset<=onionRange;offset++){ghostFrames.add(Math.max(0,currentFrame-offset));ghostFrames.add(Math.min((animationDocument?.durationFrames??73)-1,currentFrame+offset));}
+      for(let offset=1;offset<=onionSettings.rig.previous;offset++)ghostFrames.add(Math.max(0,currentFrame-offset));for(let offset=1;offset<=onionSettings.rig.next;offset++)ghostFrames.add(Math.min((animationDocument?.durationFrames??73)-1,currentFrame+offset));
       for (const ghostFrame of ghostFrames) {
         if (ghostFrame === currentFrame) continue;
         const ghostTarget = sampleTarget(ghostFrame);
@@ -332,9 +336,9 @@ export default function App() {
         const ghostAngles = solveTwoBoneIK(ghostRoot, ghostTarget, rig.bones[0].length, rig.bones[1].length, rig.bend ?? 1);
         const gx = ghostTarget.x*w, gy = ghostTarget.y*h;
         const ge = {x:ghostRootPx.x+Math.cos(ghostAngles.shoulder)*rig.bones[0].length*scale,y:ghostRootPx.y+Math.sin(ghostAngles.shoulder)*rig.bones[0].length*scale};
-        const alpha = Math.max(0.05,onionOpacity / Math.max(1,Math.abs(ghostFrame-currentFrame)));
-        const opacity = ghostFrame < currentFrame ? `rgba(255,92,168,${alpha})` : `rgba(0,229,255,${alpha})`;
-        ctx.strokeStyle=opacity; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(ghostRootPx.x,ghostRootPx.y); ctx.lineTo(ge.x,ge.y); ctx.lineTo(gx,gy); ctx.stroke();
+        const alpha = onionSettings.rig.opacity / Math.max(1,Math.abs(ghostFrame-currentFrame));
+        const opacity = onionSettings.rig.tint; ctx.globalAlpha=alpha;
+        ctx.strokeStyle=opacity; ctx.lineWidth=8; ctx.beginPath(); ctx.moveTo(ghostRootPx.x,ghostRootPx.y); ctx.lineTo(ge.x,ge.y); ctx.lineTo(gx,gy); ctx.stroke(); ctx.globalAlpha=1;
       }
     }
     const elbow = {
@@ -439,10 +443,10 @@ export default function App() {
       ctx.restore();
     };
     // Onion-skin artwork from adjacent exposures without mutating the active frame.
-    if(animationDocument&&onionSkin&&!exporting&&!cameraPreview){
+    if(animationDocument&&onionSkin&&onionSettings.drawing.enabled&&!exporting&&!cameraPreview){
       const seen=new Set<string>();
-      for(let offset=1;offset<=onionRange;offset++){
-        for(const ghostFrame of [currentFrame-offset,currentFrame+offset]){
+      for(let offset=1;offset<=Math.max(onionSettings.drawing.previous,onionSettings.drawing.next);offset++){
+        for(const ghostFrame of [ ...(offset<=onionSettings.drawing.previous?[currentFrame-offset]:[]), ...(offset<=onionSettings.drawing.next?[currentFrame+offset]:[]) ]){
           if(ghostFrame<0||ghostFrame>=animationDocument.durationFrames)continue;
           for(const layer of animationDocument.layers){
             if(!layer.visible)continue;
@@ -454,8 +458,8 @@ export default function App() {
             const identity=layer.id+':'+cel.id;
             if(seen.has(identity))continue;
             seen.add(identity);
-            ctx.save();ctx.globalAlpha=clamp(onionOpacity,0,1)*0.55;
-            for(const stroke of cel.strokes)paintStroke(stroke.points,stroke.color,stroke.width,stroke.fillColor,meshForLayerFrame(layer.id,ghostFrame),stroke.opacity,stroke.tip,stroke.texture);
+            ctx.save();ctx.globalAlpha=clamp(onionSettings.drawing.opacity,0,1)/offset;
+            for(const stroke of cel.strokes)paintStroke(stroke.points,onionSettings.drawing.tint,stroke.width,stroke.fillColor?onionSettings.drawing.tint:undefined,meshForLayerFrame(layer.id,ghostFrame),stroke.opacity,stroke.tip,stroke.texture);
             ctx.restore();
           }
         }
@@ -664,7 +668,7 @@ export default function App() {
         }
       }
     }
-  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, selectedBoneIds, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, backgroundColor, backgroundTransparent, pngExport, transparentPng, selectedStrokeIndices]);
+  }, [angles, rig, showGrid, zoom, strokes, layers, activeLayerId, activeStroke, activeTool, meshPoints, onionSkin, currentFrame, keyframes, backgroundImage, scanCleanup, glowEnabled, onionRange, onionOpacity, onionSettings, effectMode, boneDraftStart, boneDraftEnd, selectedBoneId, selectedBoneIds, customRigBinding, viewportPan, showCharacter, animationDocument, selectedNode, cameraKeys, cameraPreview, exporting, imageLayerVersion, documentWidth, documentHeight, backgroundColor, backgroundTransparent, pngExport, transparentPng, selectedStrokeIndices]);
 
   useEffect(() => {
     if (!backgroundImage) { imageRef.current = null; draw(); return; }
@@ -752,6 +756,10 @@ export default function App() {
         setGlowEnabled(scene.glowEnabled ?? false);
         setEffectMode(scene.effectMode ?? (scene.glowEnabled ? 'glow' : 'none'));
         setMeshPoints(scene.meshPoints?.length===9?scene.meshPoints:defaultMeshPoints());
+        setOnionSettings(scene.onionSettings??{
+          drawing:{enabled:true,previous:scene.onionRange??1,next:scene.onionRange??1,opacity:scene.onionOpacity??0.32,tint:'#ff5ca8'},
+          rig:{enabled:true,previous:scene.onionRange??1,next:scene.onionRange??1,opacity:scene.onionOpacity??0.32,tint:'#00e5ff'}
+        });
         setOnionRange(scene.onionRange ?? 1);
         setOnionOpacity(scene.onionOpacity ?? 0.32);
         setAudioDataUrl(scene.audioDataUrl);
@@ -774,6 +782,7 @@ export default function App() {
         setGlowEnabled(false);
         setEffectMode('none');
         setMeshPoints(defaultMeshPoints());
+        setOnionSettings({drawing:{enabled:true,previous:1,next:1,opacity:0.32,tint:'#ff5ca8'},rig:{enabled:true,previous:1,next:1,opacity:0.32,tint:'#00e5ff'}});
         setOnionRange(1);
         setOnionOpacity(0.32);
         setAudioDataUrl(undefined);
@@ -807,7 +816,7 @@ export default function App() {
       }
     }, 800);
     return () => window.clearTimeout(timer);
-  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, backgroundColor, backgroundTransparent, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys]);
+  }, [rig, strokes, keyframes, backgroundImage, scanCleanup, audioDataUrl, audioName, glowEnabled, onionRange, onionOpacity, sceneId, sceneName, layers, effectMode, meshPoints, hydrated, cloudProjectId, showCharacter, currentFrame, documentWidth, documentHeight, backgroundColor, backgroundTransparent, animationDocument, audioOffsetFrames, audioMarkers, cameraKeys, onionSettings]);
 
   const canvasPoint = (event: PointerEvent<HTMLCanvasElement>): Vec2 | null => { const canvas=canvasRef.current;if(!canvas)return null;return screenToDocument(event.clientX,event.clientY,canvas.getBoundingClientRect(),zoom,viewportPan); };
 
@@ -1836,6 +1845,12 @@ export default function App() {
               <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button><button className="small-action" onClick={()=>{setZoom(100);setViewportPan({x:0,y:0});}}>Fit stage</button>
               <button className="small-action" onClick={()=>setShowGrid(v=>!v)}>{showGrid?'Hide grid':'Show grid'}</button>
               <button className="small-action" onClick={()=>setOnionSkin(v=>!v)}>{onionSkin?'Onion on':'Onion off'}</button>
+              <details><summary>Onion settings</summary>{(['drawing','rig'] as const).map(kind=><fieldset key={kind}><legend>{kind==='drawing'?'Drawing':'Rig'} onion</legend>
+                <label><input type="checkbox" aria-label={kind+' onion enabled'} checked={onionSettings[kind].enabled} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],enabled:e.target.checked}}))}/> Enabled</label>
+                {(['previous','next'] as const).map(side=><label key={side}>{side} <input aria-label={kind+' onion '+side} type="number" min="0" max="8" value={onionSettings[kind][side]} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],[side]:clamp(Math.round(Number(e.target.value)||0),0,8)}}))}/></label>)}
+                <label>Opacity <input aria-label={kind+' onion opacity'} type="range" min="0" max="1" step="0.01" value={onionSettings[kind].opacity} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],opacity:Number(e.target.value)}}))}/></label>
+                <label>Tint <input aria-label={kind+' onion tint'} type="color" value={onionSettings[kind].tint} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],tint:e.target.value}}))}/></label>
+              </fieldset>)}</details>
               <button className="small-action" onClick={()=>scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>
               <button className="small-action" onClick={()=>audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>
               <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/>
