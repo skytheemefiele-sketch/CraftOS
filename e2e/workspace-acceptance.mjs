@@ -479,6 +479,24 @@ try {
   await page.getByLabel('Binding mode',{exact:true}).selectOption('mesh');
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   await page.getByRole('button',{name:'Unbind mesh',exact:true}).click();
+  // Bind two independently selected layers in one operation, then verify persisted meshes.
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  const firstLayer=page.locator('.layer-stack .layer-card').first();
+  const firstName=await firstLayer.getByLabel('Layer name',{exact:true}).inputValue();
+  await page.getByRole('button',{name:'＋ Add',exact:true}).click();
+  const secondLayer=page.locator('.layer-stack .layer-card').last();
+  const secondName=await secondLayer.getByLabel('Layer name',{exact:true}).inputValue();
+  assert.notEqual(firstName,secondName);
+  await page.getByLabel(firstName+' select for binding',{exact:true}).check();
+  await page.getByLabel(secondName+' select for binding',{exact:true}).check();
+  await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
+  await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  await page.getByRole('button',{name:'Show connection graph',exact:true}).click();
+  const graph=page.getByLabel('Layer and rig connection graph',{exact:true});
+  assert.ok(await graph.getByText('1 bound meshes',{exact:true}).count()>=2,'both layers have bound meshes');
+  await page.getByRole('button',{name:'Hide connection graph',exact:true}).click();
+  console.log('P2-01: multi-layer binding produces independent bound meshes');
   console.log('P2: fitted binding, weight smoothing, locks and unbinding');
   // Pose keys and artwork exposures have independent controls.
   await page.getByRole('tab',{name:'Frame',exact:true}).click();
