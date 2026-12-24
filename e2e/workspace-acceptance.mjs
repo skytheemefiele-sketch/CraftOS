@@ -462,6 +462,20 @@ try {
   await page.getByRole('button',{name:'Paste pose key',exact:true}).click();
   assert.equal(await page.getByLabel('Frame pose interpolation',{exact:true}).inputValue(),'hold');
   console.log('P3-04: independent cel and pose-key controls');
+  // Custom rig ghosts must affect the actual canvas independently of drawing ghosts.
+  await page.getByText('Onion settings',{exact:true}).click();
+  await page.getByLabel('drawing onion enabled',{exact:true}).uncheck();
+  await page.getByLabel('rig onion enabled',{exact:true}).check();
+  await page.getByLabel('rig onion previous',{exact:true}).fill('1');
+  await page.getByLabel('rig onion next',{exact:true}).fill('1');
+  await page.getByLabel('rig onion opacity',{exact:true}).fill('1');
+  const ghostCanvas=page.locator('canvas.rig-canvas');
+  const withGhost=await ghostCanvas.evaluate(el=>el.toDataURL());
+  await page.getByLabel('rig onion enabled',{exact:true}).uncheck();
+  await page.waitForFunction(({baseline})=>document.querySelector('canvas.rig-canvas')?.toDataURL()!==baseline,{baseline:withGhost});
+  await page.getByText('Onion settings',{exact:true}).click();
+  console.log('P3-11: custom rig onion changes rendered canvas independently');
+
   // PNG output and sequence use the actual browser download path.
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   await page.getByLabel('Transparent PNG',{exact:true}).check();
