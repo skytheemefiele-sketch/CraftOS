@@ -360,6 +360,28 @@ try {
   await page.mouse.move(rootBox.x+rootBox.width*.26,rootBox.y+rootBox.height*.73,{steps:8});
   await page.mouse.up();
   assert.ok(Number(await pivotX.inputValue())>beforeTranslate+.01,'translate moves branch pivot');
+  // Exercise affine rig transforms on the same independent root.
+  const boneLength=page.getByLabel('Custom bone length',{exact:true});
+  const boneRotation=page.getByLabel('Custom bone rotation',{exact:true});
+  const dragRig=async(x1,y1,x2,y2)=>{
+    await page.mouse.move(rootBox.x+rootBox.width*x1,rootBox.y+rootBox.height*y1);
+    await page.mouse.down();
+    await page.mouse.move(rootBox.x+rootBox.width*x2,rootBox.y+rootBox.height*y2,{steps:10});
+    await page.mouse.up();
+  };
+  await page.getByRole('button',{name:'Rotate bones',exact:true}).click();
+  const rotationBefore=Number(await boneRotation.inputValue());
+  await dragRig(.26,.72,.25,.77);
+  assert.ok(Math.abs(Number(await boneRotation.inputValue())-rotationBefore)>.05,'rotate changes bone angle');
+  await page.getByRole('button',{name:'Scale bones',exact:true}).click();
+  // Select the shaft after rotation using the displayed pivot and length.
+  const px=Number(await pivotX.inputValue());
+  const py=Number(await page.getByLabel('Bone pivot y',{exact:true}).inputValue());
+  const angle=Number(await boneRotation.inputValue());
+  const len=Number(await boneLength.inputValue());
+  const sx=px+Math.cos(angle)*len*.5,sy=py+Math.sin(angle)*len*.5;
+  await dragRig(sx,sy,px+(sx-px)*1.3,py+(sy-py)*1.3);
+  assert.ok(Number(await boneLength.inputValue())>len+.005,'scale changes bone length');
   await page.getByRole('button',{name:'Select bones',exact:true}).click();
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
   console.log('P1-22: create and remove an independent root');
