@@ -934,7 +934,7 @@ export function bindLayerArtwork(layer:AnimationLayer,frame:number,meshId:string
   if(rigidBoneId&&!bones.some(b=>b.id===rigidBoneId))throw new Error('Missing rigid binding bone');
   const next=createBoundArtworkMesh(layer,frame,meshId,positions,triangles,bones);
   const exposure=exposureAtFrame(next,frame);
-  return {...next,cels:next.cels.map(c=>c.id!==exposure?.sourceCelId?c:{...c,meshes:c.meshes.map(m=>m.id!==meshId?m:{...m,binding:rigidBoneId?'rigid':'mesh',rigidBoneId,vertices:m.vertices.map(v=>rigidBoneId?{...v,influences:[{boneId:rigidBoneId,weight:1}]}:v)})})};
+  return {...next,cels:next.cels.map(c=>c.id!==exposure?.sourceCelId?c:{...c,meshes:c.meshes.filter(m=>m.id===meshId||m!==c.meshes[c.meshes.length-2]).map(m=>m.id!==meshId?m:{...m,binding:rigidBoneId?'rigid':'mesh',rigidBoneId,vertices:m.vertices.map(v=>rigidBoneId?{...v,influences:[{boneId:rigidBoneId,weight:1}]}:v)})})};
 }
 /** Capture a reference pose for this mesh only, without changing other bindings. */
 export function captureMeshBindPose(mesh:ArtworkMesh,bones:Bone2[],poses:Map<string,{start:Vec2;end:Vec2}>):ArtworkMesh {
