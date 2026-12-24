@@ -1075,8 +1075,8 @@ try {
   await page.mouse.move(rasterBounds.x+rasterBounds.width*.3,rasterBounds.y+rasterBounds.height*.4);await page.mouse.down();
   await page.mouse.move(rasterBounds.x+rasterBounds.width*.6,rasterBounds.y+rasterBounds.height*.6,{steps:10});await page.mouse.up();
   await page.waitForTimeout(1200);
-  const rasterData=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('craftos-local');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});const docs=await new Promise((resolve,reject)=>{const q=db.transaction('animation-documents').objectStore('animation-documents').getAll();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});db.close();return docs.some(d=>d.layers?.some(l=>l.type==='raster'&&l.id.startsWith('raster-')&&l.imageDataUrl));});
-  assert.ok(rasterData,'raster paint layer persists separately');
+  const paintLayerPersisted=await page.evaluate(async()=>{const db=await new Promise((resolve,reject)=>{const q=indexedDB.open('craftos-local');q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});const docs=await new Promise((resolve,reject)=>{const q=db.transaction('animation-documents').objectStore('animation-documents').getAll();q.onsuccess=()=>resolve(q.result);q.onerror=()=>reject(q.error);});db.close();return docs.some(d=>d.layers?.some(l=>l.type==='raster'&&l.id.startsWith('raster-')&&l.imageDataUrl));});
+  assert.ok(paintLayerPersisted,'raster paint layer persists separately');
   console.log('P1-14: separate raster paint layer persists');
   await page.getByRole('button',{name:'Studio help'}).count();
   // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
