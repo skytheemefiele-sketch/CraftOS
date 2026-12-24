@@ -185,10 +185,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P0-25 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Mesh is active: mesh resolution, add/subdivide, vertex/edge/face mode, selected vertex weights, brush radius/strength and weight operations.
-- Status: **PARTIAL**
-- Implementation evidence: Mesh and weight tools expose bind, refine, bone selection and add/subtract weight controls. Full vertex/edge/face modes and brush radius not established.
-- Additional implementation evidence: Weight Paint now has an adjustable screen-space brush radius and applies distance falloff to all vertices in range; vertex/edge/face selection modes and acceptance remain open.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Mesh resolution and vertex/edge/face selection, subdivision, weight inspection, brush radius, strength and add/subtract controls are available in the mesh inspector.
+- Regression/acceptance evidence: [CI 51583160556](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51583160556) passed at 715810a919caa09688bee93b04e64145c8a9527a. Mesh unit tests and browser binding/weight/unbind workflow passed.
 
 ### P0-26 — P0 — Fix the product's basic workspace model before adding more features
 - Requirement: When Timeline is active: selected layer/cel/key properties, exposure duration, interpolation and frame operations.
@@ -405,15 +404,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-04 — P2 — Artwork binding and deformation
 - Requirement: Generate mesh from artwork bounds/contours, not a fixed 3×3 grid only.
-- Status: **PARTIAL**
-- Implementation evidence: bindActiveLayerMesh currently constructs a fixed 3×3 mesh with six triangles; artwork-contour generation is not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: artworkBoundsMesh generates a configurable triangulated grid fitted to current artwork or image bounds, including unsaved drawings.
+- Regression/acceptance evidence: [CI 51583160556](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51583160556) passed at 715810a919caa09688bee93b04e64145c8a9527a. Mesh unit tests and browser binding/weight/unbind workflow passed.
 
 ### P2-05 — P2 — Artwork binding and deformation
 - Requirement: Vertex, edge and triangle editing; subdivision; topology validation.
-- Status: **PARTIAL**
-- Implementation evidence: refineActiveMesh invokes refineArtworkMesh and the UI exposes Refine mesh; full edge/face editing and topology validation acceptance remain outstanding.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Mesh element selection and movement support vertices, edges and faces; refinement interpolates weights and topology validation rejects invalid, duplicate and degenerate faces.
+- Regression/acceptance evidence: [CI 51583160556](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51583160556) passed at 715810a919caa09688bee93b04e64145c8a9527a. Mesh unit tests and browser binding/weight/unbind workflow passed.
 
 ### P2-06 — P2 — Artwork binding and deformation
 - Requirement: Automatic weights as a starting point, not a final opaque result.
@@ -423,9 +422,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-07 — P2 — Artwork binding and deformation
 - Requirement: Weight painting: add, subtract, smooth, normalize, mirror, lock and inspect.
-- Status: **PARTIAL**
-- Implementation evidence: Weight painting supports add/subtract and normalization via paintArtworkMeshVertex and paintVertexInfluence; mirrorVertexInfluences exists. Smooth, lock and complete interactive workflow not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Weight paint supports add/subtract, adjacent-vertex smoothing, normalization, named left/right mirroring, per-influence locks and inspection.
+- Regression/acceptance evidence: [CI 51583160556](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51583160556) passed at 715810a919caa09688bee93b04e64145c8a9527a. Mesh unit tests and browser binding/weight/unbind workflow passed.
 
 ### P2-08 — P2 — Artwork binding and deformation
 - Requirement: Show selected vertex's influence list and per-bone percentages.
@@ -471,9 +470,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-15 — P2 — Artwork binding and deformation
 - Requirement: Unbind without losing original art; validate references and topology before save/export.
-- Status: **PARTIAL**
-- Implementation evidence: Custom rig unbind toggle and document validation helpers exist; preservation of original artwork and topology validation at save/export need verification.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Unbind removes only the mesh, preserving original strokes. Document validation checks references and topology before save and backup export.
+- Regression/acceptance evidence: [CI 51583160556](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51583160556) passed at 715810a919caa09688bee93b04e64145c8a9527a. Mesh unit tests and browser binding/weight/unbind workflow passed.
 
 ### P3-01 — P3 — Real animation timeline and exposure sheet
 - Requirement: Replace the fixed single rig track with a multi-layer timeline/dopesheet.
@@ -796,3 +795,8 @@ No criterion is marked complete by this file's creation. Record each status tran
 - Verified: P3-08, P3-09, P3-10, P3-13, P4-05.
 - [CI 51580717451](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51580717451) passed at 2b56e323d27fe6f7c91e3723038838a8cbc6c034. Browser acceptance covers custom curve controls, range copy/paste, generated WAV waveform, audio offset, sync marker, scrubbing and live playback diagnostics. Unit tests cover cubic interpolation.
 - Recount: {"VERIFIED":68,"PARTIAL":27}; 27 open of 95.
+
+## Mesh editing and binding closure batch
+- Verified: P0-25, P2-04, P2-05, P2-07, P2-15.
+- [CI 51583160556](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51583160556) passed at 715810a919caa09688bee93b04e64145c8a9527a. Browser acceptance covers binding current artwork, weight smoothing/locks and unbinding; unit tests cover fitted bounds, topology validation, normalized locked weights and preservation of strokes.
+- Recount: {"VERIFIED":73,"PARTIAL":22}; 22 open of 95.
