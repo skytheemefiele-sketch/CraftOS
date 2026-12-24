@@ -1101,6 +1101,22 @@ try {
   await page.getByRole('button',{name:'Previous frame',exact:true}).click();
   assert.equal(await page.getByLabel('Effect strength',{exact:true}).inputValue(),'1');
   console.log('P1-15 / P3-07: layer mask, transform and studio key controls');
+  // Document history must include layer operations, not just strokes.
+  await page.goto(base+'/motion/history-acceptance?preset=blank');
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  await page.getByRole('button',{name:'Paint layer',exact:true}).click();
+  const undo=page.getByRole('button',{name:'Undo',exact:true}),redo=page.getByRole('button',{name:'Redo',exact:true});
+  await undo.waitFor();
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Undo')?.disabled);
+  await undo.click();
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
+  await redo.click();
+  await page.getByRole('button',{name:'Studio help'}).click();
+  await page.getByLabel('Workspace density',{exact:true}).selectOption('compact');
+  assert.equal(await page.locator('main.app-shell').evaluate(el=>el.classList.contains('compact-workspace')),true);
+  await page.getByLabel('Workspace density',{exact:true}).selectOption('comfortable');
+  console.log('P4-10: layer history, redo and workspace density');
   // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
   const touch=await browser.newPage({viewport:{width:1024,height:900},hasTouch:true});
   await touch.goto(base+'/motion/touch-acceptance?preset=blank');
