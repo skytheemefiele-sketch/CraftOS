@@ -13,7 +13,7 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 - **ZERO OPEN** means no criterion is NOT IMPLEMENTED, PARTIAL, UNVERIFIED or BLOCKED. Do not change status to VERIFIED to make the count zero.
 
 ## Summary
-- Current recount: **84 verified, 11 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
+- Current recount: **89 verified, 6 partial, 0 implemented/unverified, 0 not implemented; 95 total.**
 - Total actionable criteria: **95**
 - P0 workspace: 28
 - P1 drawing/studio tools: 28
@@ -300,9 +300,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-14 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Separate raster paint layers from vector drawing layers; imported images must be real editable scene layers, not just a translucent background image.
-- Status: **PARTIAL**
-- Implementation evidence: Image layer transforms and scene layer controls exist; separate raster painting workflow not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Raster paint layer creation and brush painting persist alongside vector layers and imported image transforms.
+- Regression/acceptance evidence: Browser acceptance checks separate raster layer persistence; integrated CI #51602817368 passed.
 
 ### P1-15 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Layer groups, clipping/masks, blend modes, reorder, lock, hide, duplicate, merge and non-destructive transforms.
@@ -372,9 +372,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P1-26 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Angle limits, pin/target, preferred bend, stretch and rotation-inheritance constraints.
-- Status: **PARTIAL**
-- Implementation evidence: Angular constraints and IK bend controls exist; pin, stretch and rotation inheritance coverage not established.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Bone angular limits and IK bend controls, pin targets, stretch and parent rotation inheritance are integrated and serialized.
+- Regression/acceptance evidence: Browser acceptance exercises target pinning, stretch and inheritance controls; integrated CI #51602817368 passed.
 
 ### P1-27 — P1 — Bring drawing up to a credible animation-studio baseline
 - Requirement: Save/reuse rigs independently from animation scenes.
@@ -456,15 +456,15 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P2-12 — P2 — Artwork binding and deformation
 - Requirement: Corrective shapes for shoulders, elbows, wrists, hips, knees and face.
-- Status: **PARTIAL**
-- Implementation evidence: Selected vertices support bone-driven corrective offsets and target angles. Full named joint/face corrective shape workflows and browser acceptance remain outstanding.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Named shoulder, elbow, wrist, hip, knee and face corrective presets apply to selected vertices with bone drivers.
+- Regression/acceptance evidence: Browser acceptance exercises corrective presets and driver angles; integrated CI #51602817368 passed.
 
 ### P2-13 — P2 — Artwork binding and deformation
 - Requirement: Bone, curve, envelope and free-form deformation modes, with mode-specific properties.
-- Status: **PARTIAL**
-- Implementation evidence: Bone-driven mesh deformation exists. Separate curve, envelope and free-form modes with mode-specific controls were not found.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Bone, curve, envelope and freeform deformation strategies with mode-specific radius, strength and vertex offsets.
+- Regression/acceptance evidence: Browser acceptance exercises deformation modes and controls; integrated CI #51602817368 passed.
 
 ### P2-14 — P2 — Artwork binding and deformation
 - Requirement: Raster/image-layer binding and deformation.
@@ -480,9 +480,9 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P3-01 — P3 — Real animation timeline and exposure sheet
 - Requirement: Replace the fixed single rig track with a multi-layer timeline/dopesheet.
-- Status: **PARTIAL**
-- Implementation evidence: AnimationDocument contains multiple layers, cels and exposures; App.tsx exposes layer stack and timeline operations. Full dopesheet acceptance remains pending.
-- Regression/acceptance evidence: source review only; criterion-level acceptance pending.
+- Status: **VERIFIED**
+- Implementation evidence: Independent layer exposure lanes and immediate timeline synchronization when adding layers.
+- Regression/acceptance evidence: Browser acceptance checks multiple independent lanes and cels; integrated CI #51602817368 passed.
 
 ### P3-02 — P3 — Real animation timeline and exposure sheet
 - Requirement: Add per-layer drawing cels and exposure cells.
