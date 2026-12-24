@@ -503,6 +503,50 @@ try {
   for(const frame of frames){const p=await pixelInfo(frame.data);assert.equal(p.alpha,0);assert.equal(p.width,info.width);assert.equal(p.height,info.height);}
   console.log('P4-06: opaque/transparent PNG and three-frame ZIP decoded and checked');
 
+  // Export acceptance: work area is inclusive and independent of scene duration.
+  const tlExport=page.locator('.timeline');
+  await tlExport.getByLabel('Next frame',{exact:true}).click();
+  await tlExport.getByRole('button',{name:'Set work start',exact:true}).click();
+  await tlExport.getByLabel('Next frame',{exact:true}).click();
+  await tlExport.getByRole('button',{name:'Set work end',exact:true}).click();
+  await page.getByLabel('Export range',{exact:true}).selectOption('work');
+  const workZip=page.waitForEvent('download');
+  await page.getByRole('button',{name:'PNG sequence ZIP',exact:true}).click();
+  const workBytes=await readFile(await (await workZip).path());
+  let workOffset=0;const workNames=[];
+  while(workBytes.readUInt32LE(workOffset)===0x04034b50){
+    const size=workBytes.readUInt32LE(workOffset+18),nl=workBytes.readUInt16LE(workOffset+26),ex=workBytes.readUInt16LE(workOffset+28);
+    workNames.push(workBytes.subarray(workOffset+30,workOffset+30+nl).toString());
+    workOffset+=30+nl+ex+size;
+  }
+  assert.equal(workNames.length,2,'work area must include both endpoints');
+  const gifDownload=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Animated GIF',exact:true}).click();
+  const gif=await readFile(await (await gifDownload).path());
+  assert.equal(gif.subarray(0,6).toString(),'GIF89a');
+  assert.equal(gif.readUInt16LE(6),info.width);assert.equal(gif.readUInt16LE(8),info.height);
+  assert.equal(gif[gif.length-1],0x3b);
+  const webpDownload=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Animated WebP',exact:true}).click();
+  const webp=await readFile(await (await webpDownload).path());
+  assert.equal(webp.subarray(0,4).toString(),'RIFF');assert.equal(webp.subarray(8,12).toString(),'WEBP');
+  assert.ok(webp.includes(Buffer.from('ANIM'))&&webp.includes(Buffer.from('ANMF')));
+  for(const [bytes,mime] of [[gif,'image/gif'],[webp,'image/webp']]){
+    const decoded=await page.evaluate(async({data,mime})=>{
+      const image=await createImageBitmap(await (await fetch('data:'+mime+';base64,'+data)).blob());
+      return [image.width,image.height];
+    },{data:bytes.toString('base64'),mime});
+    assert.deepEqual(decoded,[info.width,info.height]);
+  }
+  await page.getByLabel('Include audio in video').uncheck();
+  const webmDownload=page.waitForEvent('download');
+  await page.getByRole('button',{name:'Export video',exact:true}).click();
+  const webm=await readFile(await (await webmDownload).path());
+  assert.equal(webm.subarray(0,4).toString('hex'),'1a45dfa3');
+  await page.getByRole('button',{name:'Export MP4',exact:true}).waitFor();
+  console.log('P4-07/08/09: animated image decode, WebM container, work area inclusive export');
+
+
   // Camera export must transform the actual artwork, not just the preview UI.
   await page.goto(base+'/motion/camera-fidelity?preset=blank');
   const cameraStage=page.locator('canvas.rig-canvas');await cameraStage.waitFor();
