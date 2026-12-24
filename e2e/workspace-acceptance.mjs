@@ -433,6 +433,11 @@ try {
   await page.mouse.move(bindBounds.x+bindBounds.width*.5,bindBounds.y+bindBounds.height*.4,{steps:8});
   await page.waitForTimeout(150);
   await page.mouse.up();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await page.mouse.move(bindBounds.x+bindBounds.width*.35,bindBounds.y+bindBounds.height*.45);
+  await page.mouse.down();
+  await page.mouse.move(bindBounds.x+bindBounds.width*.65,bindBounds.y+bindBounds.height*.65,{steps:12});
+  await page.mouse.up();
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor();
