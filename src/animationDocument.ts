@@ -601,7 +601,7 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
   assertValidAnimationDocument(document);
   const safeFrame=Math.max(0,Math.min(document.durationFrames-1,Math.floor(frame)));
   const layers:SceneLayer[]=document.layers.filter(layer=>layer.type!=='group').map(layer=>({
-    id:layer.id,name:layer.name,visible:layer.visible,locked:layer.locked,opacity:layer.opacity,blendMode:layer.blendMode,parallax:layer.parallax,imageDataUrl:layer.imageDataUrl,imageTransform:layer.imageTransform
+    id:layer.id,name:layer.name,visible:layer.visible,locked:layer.locked,opacity:layer.opacity,blendMode:layer.blendMode,parallax:layer.parallax,clipRect:layer.clipRect?{...layer.clipRect}:undefined,imageDataUrl:layer.imageDataUrl,imageTransform:layer.imageTransform
   }));
   const drawings=document.layers.flatMap(layer=>{
     const exposure=exposureAtFrame(layer,safeFrame);
