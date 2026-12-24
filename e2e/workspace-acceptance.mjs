@@ -490,6 +490,7 @@ try {
   await page.getByLabel(firstName+' select for binding',{exact:true}).check();
   await page.getByLabel(secondName+' select for binding',{exact:true}).check();
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
+  await page.getByRole('tab',{name:'Tool',exact:true}).click();
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'Show connection graph',exact:true}).click();
