@@ -19,7 +19,7 @@ export type Bone2 = {
   /** Local rotation relative to the parent bone. */
   angle: number;
   poseOffset?: Vec2;
-  poseScale?: number;
+  stretch?: number;
   /** Optional local pivot offset from bindStart. */
   pivot: Vec2;
   visible: boolean;
@@ -458,7 +458,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
   const bones: Bone2[] = customBones.map(bone => ({
     id: bone.id, name: bone.name, parentId: bone.parentId, parentJoint:bone.parentJoint, inheritRotation:bone.inheritRotation,stretch:bone.stretch,pinTarget:bone.pinTarget?{...bone.pinTarget}:undefined,
     bindStart: { ...bone.start! }, bindEnd: { ...bone.end! },
-    angle: bone.angle, poseOffset:bone.poseOffset?{...bone.poseOffset}:undefined, poseScale:bone.stretch, pivot: { ...(bone.pivot ?? { x: 0, y: 0 }) },
+    angle: bone.angle, poseOffset:bone.poseOffset?{...bone.poseOffset}:undefined, stretch:bone.stretch, pivot: { ...(bone.pivot ?? { x: 0, y: 0 }) },
     visible: bone.visible!==false, locked: !!bone.locked, color:bone.color, strength:bone.strength, length: bone.length, constraint:bone.constraint?{...bone.constraint}:undefined
   }));
   const poseKeyframes: PoseKeyframe[] = scene.keyframes.map(key => ({
