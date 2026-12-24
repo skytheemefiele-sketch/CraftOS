@@ -345,6 +345,7 @@ try {
   // Drag the root base and verify its bind pivot changes, then translate the branch.
   await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
   await page.getByRole('button',{name:'Select bones',exact:true}).click();
+  await page.getByRole('button',{name:independentName,exact:true}).first().click();
   const pivotX=page.getByLabel('Bone pivot x',{exact:true});
   await pivotX.waitFor();
   const initialPivot=Number(await pivotX.inputValue());
