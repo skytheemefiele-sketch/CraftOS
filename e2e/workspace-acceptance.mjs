@@ -479,6 +479,16 @@ try {
   assert.equal(await page.getByLabel('Maximum bone influences',{exact:true}).inputValue(),'2');
   await page.getByRole('button',{name:'Refine mesh',exact:true}).waitFor();
   assert.equal(await page.getByRole('button',{name:'Refine mesh',exact:true}).isEnabled(),true);
+  const deformation=page.getByLabel('Deformation mode',{exact:true});
+  await deformation.selectOption('curve');
+  await page.getByLabel('Deformation radius',{exact:true}).fill('0.3');
+  await deformation.selectOption('envelope');
+  assert.equal(await page.getByLabel('Deformation radius',{exact:true}).inputValue(),'0.3');
+  await deformation.selectOption('freeform');
+  await page.getByLabel('Freeform x',{exact:true}).fill('0.05');
+  assert.equal(await page.getByLabel('Freeform x',{exact:true}).inputValue(),'0.05');
+  await deformation.selectOption('bone');
+  console.log('P2-13: deformation modes and mode-specific controls');
   await page.getByLabel('Joint falloff',{exact:true}).selectOption('smooth');
   assert.equal(await page.getByLabel('Joint falloff',{exact:true}).inputValue(),'smooth');
   await page.getByLabel('Corrective shape',{exact:true}).selectOption('Elbow');
