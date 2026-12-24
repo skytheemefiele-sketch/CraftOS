@@ -553,6 +553,8 @@ try {
     },{data:bytes.toString('base64'),mime});
     assert.deepEqual(decoded,[info.width,info.height]);
   }
+  // Give the real-time recorder a full second to emit frames.
+  await page.locator('.timeline-foot').getByRole('spinbutton').nth(1).fill('2');
   await page.getByLabel('Include audio in video').uncheck();
   const webmDownload=page.waitForEvent('download');
   await page.getByRole('button',{name:'Export video',exact:true}).click();
