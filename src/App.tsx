@@ -308,6 +308,12 @@ export default function App() {
     };
 
     // Render each layer in stack order, keeping raster and vector content together.
+    const meshForLayerFrame=(layerId:string|undefined,frame:number):ArtworkMesh|undefined=>{
+      const layer=animationDocument?.layers.find(item=>item.id===layerId);
+      const exposure=layer?exposureAtFrame(layer,frame):null;
+      const cel=layer&&exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):null;
+      return cel?.meshes[cel.meshes.length-1];
+    };
     const drawRasterLayer=(layer:SceneLayer)=>{
       if(!layer.visible||!layer.imageDataUrl)return;
       const image=imageLayerCache.current.get(layer.imageDataUrl);if(!image)return;
@@ -426,12 +432,6 @@ export default function App() {
     ctx.setLineDash([]);
 
     // Custom skeletons are evaluated parent-first so posing a parent carries its child joints.
-    const meshForLayerFrame=(layerId:string|undefined,frame:number):ArtworkMesh|undefined=>{
-      const layer=animationDocument?.layers.find(item=>item.id===layerId);
-      const exposure=layer?exposureAtFrame(layer,frame):null;
-      const cel=layer&&exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):null;
-      return cel?.meshes[cel.meshes.length-1];
-    };
     const paintStroke = (points: Array<Vec2 & {pressure?:number;handleIn?:Vec2;handleOut?:Vec2}>, color: string, width: number, fillColor?: string, weightedMesh?:ArtworkMesh, strokeOpacity=1,tip:'round'|'square'='round',texture=0) => {
       if (points.length < 2) return;
       ctx.save();ctx.globalAlpha*=clamp(strokeOpacity,0,1);
