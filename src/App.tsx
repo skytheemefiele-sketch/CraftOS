@@ -733,6 +733,7 @@ export default function App() {
         ctx.restore();
       };
       layers.forEach(stackLayer=>{
+        ctx.save();applyLayerClip(stackLayer);
         drawRasterLayer(stackLayer);
         strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
         const layer=stackLayer;
