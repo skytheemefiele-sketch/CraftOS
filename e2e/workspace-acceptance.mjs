@@ -976,6 +976,7 @@ try {
     return c.toDataURL('image/png').split(',')[1];
   });
   await page.locator('input[type=file][accept="image/png,image/jpeg,image/webp,image/svg+xml"]').setInputFiles({name:'raster-test.png',mimeType:'image/png',buffer:Buffer.from(rasterData,'base64')});
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'raster-test.png',exact:true}).first().waitFor();
   await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
