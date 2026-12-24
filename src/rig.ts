@@ -14,6 +14,9 @@ export type Bone = {
   strength?: number;
   /** Relative joint angle limits in radians for IK. */
   constraint?: { min: number; max: number };
+  inheritRotation?: boolean;
+  stretch?: number;
+  pinTarget?: Vec2;
   /** Explicit normalized endpoints for user-authored bones. */
   start?: Vec2;
   end?: Vec2;
