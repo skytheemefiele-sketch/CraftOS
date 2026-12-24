@@ -736,6 +736,15 @@ try {
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   await page.getByRole('button',{name:'Select tool',exact:true}).click();
   await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
+  await page.getByText('Onion settings',{exact:true}).click();
+  await page.getByLabel('drawing onion previous',{exact:true}).fill('3');
+  await page.getByLabel('rig onion next',{exact:true}).fill('2');
+  await page.getByLabel('rig onion enabled',{exact:true}).uncheck();
+  assert.equal(await page.getByLabel('drawing onion previous',{exact:true}).inputValue(),'3');
+  assert.equal(await page.getByLabel('drawing onion next',{exact:true}).inputValue(),'1');
+  assert.equal(await page.getByLabel('rig onion next',{exact:true}).inputValue(),'2');
+  assert.equal(await page.getByLabel('drawing onion enabled',{exact:true}).isChecked(),true);
+  console.log('P3-11: independent drawing and rig onion controls');
   console.log('P3-06/P3-03/P0-26/P0-18: timeline zoom, scroll, stepping, frame operations and contextual inspector');
 
 } finally { await browser.close(); }
