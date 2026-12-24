@@ -1947,8 +1947,9 @@ export default function App() {
   };
   const [graphChannel,setGraphChannel]=useState('root-x');
   const graphKey=keyframes.find(key=>key.frame===currentFrame);
-  const graphValue=(frame:number)=>graphChannel==='root-x'?sampleRoot(frame).x:graphChannel==='root-y'?sampleRoot(frame).y:graphChannel==='target-x'?sampleTarget(frame).x:graphChannel==='target-y'?sampleTarget(frame).y:sampleBoneAngle(frame,graphChannel);
-  const graphEasingChannel=graphChannel.startsWith('root-')?'root':graphChannel.startsWith('target-')?'target':graphChannel;
+  const graphBonePart=graphChannel.startsWith('bone-transform:')?graphChannel.split(':'):null;
+  const graphValue=(frame:number)=>graphBonePart?(()=>{const t=sampleBoneTransform(frame,graphBonePart[1]);return graphBonePart[2]==='x'?t.poseOffset.x:graphBonePart[2]==='y'?t.poseOffset.y:t.stretch;})():graphChannel==='root-x'?sampleRoot(frame).x:graphChannel==='root-y'?sampleRoot(frame).y:graphChannel==='target-x'?sampleTarget(frame).x:graphChannel==='target-y'?sampleTarget(frame).y:sampleBoneAngle(frame,graphChannel);
+  const graphEasingChannel=graphBonePart?graphBonePart[1]:graphChannel.startsWith('root-')?'root':graphChannel.startsWith('target-')?'target':graphChannel;
   const graphDuration=animationDocument?.durationFrames??72;
   const graphSamples=Array.from({length:101},(_,i)=>({x:i*3,y:graphValue(i*(graphDuration-1)/100)}));
   const graphMin=Math.min(...graphSamples.map(p=>p.y)),graphMax=Math.max(...graphSamples.map(p=>p.y));
@@ -1963,6 +1964,11 @@ export default function App() {
         const axis=graphChannel.endsWith('-x')?'x':'y';
         return {...key,[channel]:{...(key[channel]??rig[channel]),[axis]:bounded}};
       }
+      if(graphBonePart){
+        const id=graphBonePart[1],axis=graphBonePart[2],bone=rig.bones.find(b=>b.id===id);
+        if(axis==='scale')return {...key,boneScales:{...key.boneScales,[id]:clamp(bounded,0.01,10)}};
+        return {...key,boneOffsets:{...key.boneOffsets,[id]:{...(key.boneOffsets?.[id]??bone?.poseOffset??{x:0,y:0}),[axis]:bounded}}};
+      }
       const bone=rig.bones.find(item=>item.id===graphChannel);const angle=clamp(bounded,bone?.constraint?.min??-Math.PI,bone?.constraint?.max??Math.PI);return {...key,boneAngles:{...key.boneAngles,[graphChannel]:angle}};
     }));
     setRig(current=>{
@@ -1971,6 +1977,7 @@ export default function App() {
         const axis=graphChannel.endsWith('-x')?'x':'y';
         return {...current,[channel]:{...current[channel],[axis]:bounded}};
       }
+      if(graphBonePart){const id=graphBonePart[1],axis=graphBonePart[2];return {...current,bones:current.bones.map(bone=>bone.id!==id?bone:axis==='scale'?{...bone,stretch:clamp(bounded,0.01,10)}:{...bone,poseOffset:{...(bone.poseOffset??{x:0,y:0}),[axis]:bounded}})};}
       return {...current,bones:current.bones.map(bone=>bone.id===graphChannel?{...bone,angle:clamp(bounded,bone.constraint?.min??-Math.PI,bone.constraint?.max??Math.PI)}:bone)};
     });
   };
@@ -2273,12 +2280,12 @@ export default function App() {
               <div className="selection-actions"><strong>Pose curve</strong>
                 <select aria-label="Curve channel" value={graphChannel} onChange={event=>setGraphChannel(event.target.value)}>
                   <option value="root-x">Root X</option><option value="root-y">Root Y</option><option value="target-x">IK target X</option><option value="target-y">IK target Y</option>
-                  {rig.bones.map(bone=><option key={bone.id} value={bone.id}>{bone.name}</option>)}
+                  {rig.bones.map(bone=><optgroup key={bone.id} label={bone.name}><option value={bone.id}>Rotation</option>{(['x','y','scale'] as const).map(axis=><option key={axis} value={'bone-transform:'+bone.id+':'+axis}>{axis==='scale'?'Scale':'Position '+axis.toUpperCase()}</option>)}</optgroup>)}
                 </select>
                 <select aria-label="Outgoing channel easing" disabled={!graphKey} value={graphKey?.channelEasing?.[graphEasingChannel]??graphKey?.easing??'linear'} onChange={event=>setGraphEasing(event.target.value as MotionKeyframe['easing'])}>
                   <option value="hold">Hold / stepped</option><option value="linear">Linear</option><option value="ease-in">Ease in</option><option value="ease-out">Ease out</option><option value="ease-in-out">Ease in/out</option><option value="custom">Custom Bezier</option>
                 </select>
-                <label>Key value {graphChannel.startsWith('root-')||graphChannel.startsWith('target-')?'(0–1)':'(radians)'} <input aria-label="Selected pose channel key value" type="number" step="0.01" key={graphChannel+':'+currentFrame+':'+(graphKey?graphValue(currentFrame):'none')} defaultValue={graphKey?Number(graphValue(currentFrame).toFixed(4)):''} disabled={!graphKey} onBlur={event=>setGraphValue(Number(event.target.value))} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></label>
+                <label>Key value {graphChannel.startsWith('root-')||graphChannel.startsWith('target-')?'(0–1)':graphBonePart?'(local transform)':'(radians)'} <input aria-label="Selected pose channel key value" type="number" step="0.01" key={graphChannel+':'+currentFrame+':'+(graphKey?graphValue(currentFrame):'none')} defaultValue={graphKey?Number(graphValue(currentFrame).toFixed(4)):''} disabled={!graphKey} onBlur={event=>setGraphValue(Number(event.target.value))} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></label>
                 <label>Move pose key to <input aria-label="Move pose key to frame" type="number" min="0" max={graphDuration-1} key={currentFrame} defaultValue={currentFrame} disabled={!graphKey} onBlur={event=>{retimePoseKey(Number(event.target.value));event.target.value=String(currentFrame);}} onKeyDown={event=>{if(event.key==='Enter')event.currentTarget.blur();}}/></label>
               </div>
               {graphKey?.channelEasing?.[graphEasingChannel]==='custom'&&<div className="selection-actions" aria-label="Bezier handles">{['Handle 1 X','Handle 1 Y','Handle 2 X','Handle 2 Y'].map((label,index)=><label key={label}>{label}<input aria-label={label} type="range" min="0" max="1" step="0.01" value={graphCurve[index]} onChange={e=>setGraphCurve(index,Number(e.target.value))}/></label>)}</div>}
