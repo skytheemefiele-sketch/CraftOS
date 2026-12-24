@@ -744,6 +744,7 @@ try {
   assert.equal(await page.getByLabel('drawing onion next',{exact:true}).inputValue(),'1');
   assert.equal(await page.getByLabel('rig onion next',{exact:true}).inputValue(),'2');
   assert.equal(await page.getByLabel('drawing onion enabled',{exact:true}).isChecked(),true);
+  await page.getByText('Onion settings',{exact:true}).click();
   console.log('P3-11: independent drawing and rig onion controls');
   console.log('P3-06/P3-03/P0-26/P0-18: timeline zoom, scroll, stepping, frame operations and contextual inspector');
 
