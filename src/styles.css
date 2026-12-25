@@ -273,3 +273,10 @@ button{font:inherit;color:inherit;cursor:pointer}
 .app-shell .canvas-hint{display:block;position:absolute;left:12px;bottom:12px;max-width:calc(100% - 120px);padding:4px 7px;background:#202228dd;border-radius:4px;color:#c3c8d2;font-size:11px;line-height:1.4;pointer-events:none}
 .app-shell .canvas-hint .hint-key{color:#a6d4ff;border-color:#49627a}
 @media (pointer:coarse) and (max-height:600px){.app-shell .canvas-hint{display:none}}
+
+@media(pointer:coarse){
+ .app-shell .left-rail{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;padding:4px 2px}
+ .app-shell .workspace,.app-shell.layout-no-inspector .workspace{grid-template-columns:52px minmax(0,1fr)}
+ .app-shell .rail-button{width:44px;height:44px;min-height:44px;flex-shrink:0}
+ .app-shell.layout-no-tools .workspace,.app-shell.layout-focus .workspace{grid-template-columns:minmax(0,1fr)}
+}
