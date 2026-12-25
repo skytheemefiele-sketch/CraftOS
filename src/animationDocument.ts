@@ -39,6 +39,7 @@ export type DrawingCel = {
   meshes: ArtworkMesh[];
 };
 export type AnimationLayer = {
+  layerEffect?: SceneLayer['layerEffect'];
   layerTransform?: SceneLayer['layerTransform'];
   maskShape?: SceneLayer['maskShape'];
   clipRect?: {x:number;y:number;width:number;height:number};
@@ -441,6 +442,7 @@ export function sceneToAnimationDocument(scene: SceneChunk, activeFrame = 0): An
       imageDataUrl: layer.imageDataUrl,
       imageTransform: layer.imageTransform ? {...layer.imageTransform} : undefined,
       parallax: layer.parallax,
+      layerEffect: layer.layerEffect,
       parentId: null,
       cels: [{
         id: celId,
@@ -606,7 +608,7 @@ export function animationDocumentFrameToScene(document:AnimationDocument,templat
   assertValidAnimationDocument(document);
   const safeFrame=Math.max(0,Math.min(document.durationFrames-1,Math.floor(frame)));
   const layers:SceneLayer[]=document.layers.filter(layer=>layer.type!=='group').map(layer=>({
-    id:layer.id,name:layer.name,visible:layer.visible,locked:layer.locked,opacity:layer.opacity,blendMode:layer.blendMode,parallax:layer.parallax,layerTransform:layer.layerTransform,maskShape:layer.maskShape,clipRect:layer.clipRect?{...layer.clipRect}:undefined,imageDataUrl:layer.imageDataUrl,imageTransform:layer.imageTransform
+    id:layer.id,name:layer.name,visible:layer.visible,locked:layer.locked,opacity:layer.opacity,blendMode:layer.blendMode,parallax:layer.parallax,layerEffect:layer.layerEffect,layerTransform:layer.layerTransform,maskShape:layer.maskShape,clipRect:layer.clipRect?{...layer.clipRect}:undefined,imageDataUrl:layer.imageDataUrl,imageTransform:layer.imageTransform
   }));
   const drawings=document.layers.flatMap(layer=>{
     const exposure=exposureAtFrame(layer,safeFrame);
@@ -663,7 +665,7 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
     // A blank frame must remain blank when saving or seeking. Only create a
     // cel when the user has actually drawn on this previously empty frame.
     if(!exposure && !frameDrawings.length){
-      return {...next,name:baseLayer.name,visible:baseLayer.visible,locked:baseLayer.locked,opacity:baseLayer.opacity,blendMode:baseLayer.blendMode,parallax:baseLayer.parallax,clipRect:baseLayer.clipRect,layerTransform:baseLayer.layerTransform,maskShape:baseLayer.maskShape,imageDataUrl:baseLayer.imageDataUrl,imageTransform:baseLayer.imageTransform,type:baseLayer.imageDataUrl?'raster':previous.type};
+      return {...next,name:baseLayer.name,visible:baseLayer.visible,locked:baseLayer.locked,opacity:baseLayer.opacity,blendMode:baseLayer.blendMode,parallax:baseLayer.parallax,layerEffect:baseLayer.layerEffect,clipRect:baseLayer.clipRect,layerTransform:baseLayer.layerTransform,maskShape:baseLayer.maskShape,imageDataUrl:baseLayer.imageDataUrl,imageTransform:baseLayer.imageTransform,type:baseLayer.imageDataUrl?'raster':previous.type};
     }
     if(!exposure){
       const celId=cryptoSafeId();
@@ -677,7 +679,7 @@ export function mergeSceneIntoAnimationDocument(scene:SceneChunk,existing:Animat
       points:stroke.points.map(point=>({...point})),color:stroke.color,width:stroke.width,
       tool:'brush' as const,fillColor:stroke.fillColor,opacity:stroke.opacity,tip:stroke.tip,texture:stroke.texture
     }));
-    return {...next,name:baseLayer.name,visible:baseLayer.visible,locked:baseLayer.locked,opacity:baseLayer.opacity,blendMode:baseLayer.blendMode,parallax:baseLayer.parallax,clipRect:baseLayer.clipRect,layerTransform:baseLayer.layerTransform,maskShape:baseLayer.maskShape,imageDataUrl:baseLayer.imageDataUrl,imageTransform:baseLayer.imageTransform,parentId:previous.parentId,type:baseLayer.imageDataUrl?'raster':previous.type,cels:next.cels.map(cel=>cel.id===celId?{...cel,strokes}:cel)};
+    return {...next,name:baseLayer.name,visible:baseLayer.visible,locked:baseLayer.locked,opacity:baseLayer.opacity,blendMode:baseLayer.blendMode,parallax:baseLayer.parallax,layerEffect:baseLayer.layerEffect,clipRect:baseLayer.clipRect,layerTransform:baseLayer.layerTransform,maskShape:baseLayer.maskShape,imageDataUrl:baseLayer.imageDataUrl,imageTransform:baseLayer.imageTransform,parentId:previous.parentId,type:baseLayer.imageDataUrl?'raster':previous.type,cels:next.cels.map(cel=>cel.id===celId?{...cel,strokes}:cel)};
   });
   const preservedGroups=source.layers.filter(layer=>layer.type==='group'&&!base.layers.some(item=>item.id===layer.id));
   const bones=base.bones;
