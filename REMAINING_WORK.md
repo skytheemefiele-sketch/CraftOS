@@ -1,4 +1,9 @@
 # Remaining work
+
+## Current release queue — 25 December 2026
+
+Use [RELEASE_READINESS.md](RELEASE_READINESS.md) for the consolidated platform acceptance and external blockers. The studio ledger has zero partial or unimplemented criteria; P0-15 is provisionally accepted pending physical-device testing. Do not interpret older M6–M15 partial notes below as a current studio backlog. Remaining work: reconcile platform requirements, complete integrated acceptance, validate external providers before enabling them, and complete final handoff. No merge or production deployment is authorized by this note.
+
 Use ACCEPTANCE_CHECKLIST.md and issue #1 as the gate. This is a working queue, not a claim of completion.
 
 ## Implementation queue (source audit, 23 December 2026)
