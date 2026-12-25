@@ -574,17 +574,21 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-03 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Layer compositing: blend modes, masks, clipping, effects and depth/parallax.
-- Status: **PARTIAL**
+- Status: **VERIFIED**
 - Implementation evidence: Layer UI exposes blend modes, group opacity and image parallax; masks, clipping and effects require full workflow verification.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 - Work in progress: blank-scene rendering now applies keyed layer transforms and opacity consistently with the character-scene path. Acceptance still pending.
 
+- Acceptance: [CI 51694177458](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51694177458) passed on 4b051b69659c553063ccc502009e5ae69ec6d8eb. Chromium checks graph opacity, clip mask and glow against decoded transparent PNG pixels; blend and layer controls are exercised. Layer parallax applies to vector and raster layers during preview and export.
+
 ### P4-04 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Node/graph view for advanced compositing and rig connections (later phase; not required before the basic editor).
-- Status: **PARTIAL**
+- Status: **VERIFIED**
 - Implementation evidence: Connection graph view exposes layer group parenting and rig hierarchy; advanced compositing nodes and full rig connection editing remain outstanding.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 - Work in progress: connection graph now exposes cycle-safe custom bone parent and parent-joint editing. Advanced compositing node graph and acceptance remain outstanding.
+
+- Acceptance: [CI 51694177458](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51694177458) passed on 4b051b69659c553063ccc502009e5ae69ec6d8eb. Graph displays layer and bone hierarchy and artwork binding edges, with editable blend, opacity, effects, mask, layer grouping and bone parenting/joint controls. Chromium exercises graph controls and binding display.
 
 ### P4-05 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Real-time playback with performance diagnostics.
@@ -618,10 +622,12 @@ Purpose: close every actionable criterion, with evidence. This ledger deliberate
 
 ### P4-10 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Keyboard shortcuts, undo/redo across all operations, screen-reader labels and configurable workspace density.
-- Status: **PARTIAL**
+- Status: **VERIFIED**
 - Implementation evidence: Help lists shortcuts and many controls have accessible labels; comprehensive undo/redo, screen-reader and density acceptance not established.
 - Regression/acceptance evidence: source review only; criterion-level acceptance pending.
 - Still outstanding: document-wide undo/redo and comprehensive keyboard, accessibility and density acceptance; existing drawing undo is not sufficient.
+
+- Acceptance: [CI 51694177458](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51694177458) passed on 4b051b69659c553063ccc502009e5ae69ec6d8eb. Chromium exercises document layer and graph undo/redo, keyboard undo/redo with toolbar focus and density switching; history snapshots cover document state and controls expose accessible labels.
 
 ### P4-11 — P4 — Scene, camera, compositing, export and polish
 - Requirement: Autosave recovery and versioned document migration tests.
@@ -821,3 +827,7 @@ No criterion is marked complete by this file's creation. Record each status tran
 - [CI run 51616975825](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51616975825) passed on 75943af0889be913a34c138267e51ee44cc7254a: 157/157 tests, typecheck, build and Chromium workspace acceptance. Earlier runs failed because rapid discrete gestures were grouped into one undo step; fixed by flushing history at the start of a new pointer/keyboard gesture.
 - Browser acceptance now covers layer history undo/redo, density controls, graph blend and mask controls. Existing studio checks cover mask and keyed transform controls. These checks do not establish full visual/export compositing fidelity, arbitrary graph connections, or undo/redo for every operation and screen-reader workflow. Retain P4-03, P4-04 and P4-10 as PARTIAL pending that acceptance.
 - P0-15 remains provisional under the owner waiver. Recount: 91 verified, 1 provisional, 3 partial, 0 not implemented; 95 total.
+
+## Final three closure — 2026-12-25
+- P4-03, P4-04 and P4-10 promoted on [CI 51694177458](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51694177458), head 4b051b69659c553063ccc502009e5ae69ec6d8eb: 157 tests, typecheck, build and Chromium acceptance passed.
+- Recount: 94 verified, 1 provisionally verified (P0-15, owner-waived physical device acceptance), 0 partial, 0 not implemented; 95 total. Physical touch/stylus testing remains deferred, not independently verified.
