@@ -1118,6 +1118,7 @@ try {
   await page.getByLabel('Workspace density',{exact:true}).selectOption('comfortable');
   await page.getByRole('region',{name:'Studio help'}).getByRole('button',{name:'Close'}).click();
   await page.getByRole('button',{name:'Show connection graph',exact:true}).click();
+  assert.equal(await page.getByRole('img',{name:'Layer and bone parent connections; editable controls follow'}).count(),1,'connection topology is visible');
   await page.getByLabel('Graph blend of Drawing 1',{exact:true}).selectOption('multiply');
   await page.getByLabel('Graph mask of Drawing 1',{exact:true}).check();
   assert.equal(await page.getByLabel('Drawing 1 blend mode',{exact:true}).inputValue(),'multiply');
@@ -1157,7 +1158,6 @@ try {
       return alpha;
     },bytes.toString('base64'));
   };
-  assert.equal(await page.getByRole('img',{name:'Layer and bone parent connections; editable controls follow'}).count(),1,'connection topology is visible');
   const unmaskedAlpha=await graphExport();
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByLabel('Graph opacity of Drawing 1',{exact:true}).fill('1');
@@ -1169,7 +1169,7 @@ try {
   await page.getByLabel('Graph mask of Drawing 1',{exact:true}).check();
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   const maskedAlpha=await graphExport();
-  assert.ok(maskedAlpha<unmaskedAlpha,'graph clip mask changes exported pixels');
+  assert.ok(maskedAlpha<fullOpacityAlpha,'graph clip mask changes exported pixels');
   console.log('P4-03 / P4-04: graph compositing controls, history and exported mask pixels');
   console.log('P4-10: layer history, redo and workspace density');
   // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
