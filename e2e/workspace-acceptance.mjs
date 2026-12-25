@@ -1138,6 +1138,7 @@ try {
   assert.equal(await page.getByLabel('Drawing 1 opacity',{exact:true}).inputValue(),'0.5');
   // Exported pixels must respond to graph mask edits, not just inspector values.
   await page.getByLabel('Graph mask of Drawing 1',{exact:true}).uncheck();
+  await page.getByLabel('Layer and rig connection graph',{exact:true}).getByRole('button',{name:'Drawing 1',exact:true}).click();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
   const graphCanvas=page.locator('canvas.rig-canvas');
   await graphCanvas.scrollIntoViewIfNeeded();
@@ -1167,6 +1168,7 @@ try {
   await page.getByLabel('Graph opacity of Drawing 1',{exact:true}).fill('1');
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   const fullOpacityAlpha=await graphExport();
+  console.log('Graph export alpha:',{unmaskedAlpha,fullOpacityAlpha});
   assert.ok(fullOpacityAlpha>unmaskedAlpha,'graph opacity changes exported alpha');
   assert.ok(unmaskedAlpha>0,'unmasked drawing exports visible pixels');
   await page.getByRole('tab',{name:'Object',exact:true}).click();
