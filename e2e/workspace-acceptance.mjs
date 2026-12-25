@@ -1118,7 +1118,7 @@ try {
   await page.getByLabel('Workspace density',{exact:true}).selectOption('comfortable');
   await page.getByRole('region',{name:'Studio help'}).getByRole('button',{name:'Close'}).click();
   await page.getByRole('button',{name:'Show connection graph',exact:true}).click();
-  assert.equal(await page.getByRole('img',{name:'Layer and bone parent connections; editable controls follow'}).count(),1,'connection topology is visible');
+  assert.equal(await page.getByRole('img',{name:'Layer, bone and artwork binding connections; editable controls follow'}).count(),1,'connection topology is visible');
   await page.getByLabel('Graph blend of Drawing 1',{exact:true}).selectOption('multiply');
   await page.getByLabel('Graph mask of Drawing 1',{exact:true}).check();
   assert.equal(await page.getByLabel('Drawing 1 blend mode',{exact:true}).inputValue(),'multiply');
