@@ -52,6 +52,25 @@ export default function App() {
   const [compactWorkspace,setCompactWorkspace]=useState(()=>{try{return localStorage.getItem('craftos-workspace-density')==='compact';}catch{return false;}});
   const changeWorkspaceDensity=(compact:boolean)=>{setCompactWorkspace(compact);try{localStorage.setItem('craftos-workspace-density',compact?'compact':'comfortable');}catch{/* storage unavailable */}};
   const [mobileInspector,setMobileInspector]=useState(false);
+  // Browsers only permit orientation locking in fullscreen on supported devices.
+  const [fullscreen,setFullscreen]=useState(false);
+  useEffect(()=>{
+    const sync=()=>setFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange',sync);
+    return ()=>document.removeEventListener('fullscreenchange',sync);
+  },[]);
+  const enterLandscape=async()=>{
+    try {
+      if(!document.fullscreenElement && document.documentElement.requestFullscreen)
+        await document.documentElement.requestFullscreen();
+      const orientation=screen.orientation as ScreenOrientation & {lock?:(value:string)=>Promise<void>};
+      if(orientation?.lock) await orientation.lock('landscape');
+    } catch { /* Unsupported or denied: rotate the device manually. */ }
+  };
+  useEffect(()=>{
+    if(!fullscreen) return;
+    return ()=>{try{screen.orientation?.unlock?.();}catch{/* unsupported */}};
+  },[fullscreen]);
   type WorkspaceLayout = { inspector: boolean; timeline: boolean; tools: boolean; focus: boolean; inspectorWidth: number; timelineHeight: number };
   const defaultLayout: WorkspaceLayout = {inspector:true,timeline:true,tools:true,focus:false,inspectorWidth:300,timelineHeight:220};
   const [layout,setLayout]=useState<WorkspaceLayout>(()=>{try {const raw=JSON.parse(localStorage.getItem('craftos-motion-layout')||'{}');return {...defaultLayout,...raw,inspectorWidth:Math.max(220,Math.min(480,Number(raw.inspectorWidth)||300)),timelineHeight:Math.max(120,Math.min(480,Number(raw.timelineHeight)||220))};}catch{return defaultLayout;}});
@@ -2210,11 +2229,18 @@ export default function App() {
 
   return (
     <main className={"app-shell"+(compactWorkspace?" compact-workspace":"")+(layout.focus?" layout-focus":"")+(layout.inspector?"":" layout-no-inspector")+(layout.timeline?"":" layout-no-timeline")+(layout.tools?"":" layout-no-tools")} style={{"--inspector-width":layout.inspectorWidth+"px","--timeline-height":layout.timelineHeight+"px"} as CSSProperties}>
+      <div className="rotate-studio" role="region" aria-label="Landscape workspace">
+        <div className="rotate-studio-card"><div className="rotate-symbol" aria-hidden="true">↻</div>
+          <h2>Rotate to landscape</h2><p>Craft Motion uses a horizontal workspace for drawing, tools and the timeline. Turn your device sideways to continue.</p>
+          <button className="small-action" onClick={()=>void enterLandscape()}>Enter fullscreen &amp; lock landscape</button>
+          <a href="/create">Back to Create</a>
+        </div>
+      </div>
       <audio ref={audioRef} src={audioDataUrl} preload="auto" />
       <header className="topbar">
         <div className="brand"><div className="brand-mark">C</div><div><strong>CRAFT<span>OS</span></strong><small>CREATIVE OPERATING SYSTEM</small></div></div>
         <div className="project-name"><span className="live-dot" /> Craft Motion <span className="muted">/</span> <input className="scene-name-input" aria-label="Scene name" maxLength={80} value={sceneName} onChange={event=>setSceneName(event.target.value)} /> <span className="chevron">⌄</span></div>
-        <div className="top-actions"><div className="layout-control"><button className="small-action" aria-expanded={layoutMenu} onClick={()=>setLayoutMenu(v=>!v)}>Workspace</button>{layoutMenu&&<div className="layout-menu"><strong>Workspace layout</strong><button onClick={()=>setLayout(v=>({...v,focus:!v.focus}))}>{layout.focus?'Exit focus mode':'Focus on canvas'}</button>{(['tools','inspector','timeline'] as const).map(key=><label key={key}><input type="checkbox" checked={layout[key]} onChange={e=>setLayout(v=>({...v,focus:false,[key]:e.target.checked}))}/>{key==='tools'?'Tool rail':key==='inspector'?'Inspector':'Timeline'}</label>)}<label>Inspector width<input type="range" min="220" max="480" value={layout.inspectorWidth} onChange={e=>setLayout(v=>({...v,inspectorWidth:Number(e.target.value)}))}/></label><label>Timeline height<input type="range" min="120" max="480" value={layout.timelineHeight} onChange={e=>setLayout(v=>({...v,timelineHeight:Number(e.target.value)}))}/></label><button onClick={()=>setLayout(defaultLayout)}>Reset layout</button><button onClick={()=>setLayoutMenu(false)}>Done</button></div>}</div>{(layout.focus||!layout.tools||!layout.inspector||!layout.timeline)&&<button className="small-action" onClick={()=>setLayout(v=>({...v,focus:false,tools:true,inspector:true,timeline:true}))}>Restore panels</button>}<button className="mobile-inspector-toggle small-action" aria-controls="studio-inspector" aria-expanded={mobileInspector} onClick={()=>{setLayout(v=>({...v,focus:false,inspector:true}));setMobileInspector(value=>!value);}}>Inspector</button><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
+        <div className="top-actions"><button className="small-action landscape-action" onClick={()=>void enterLandscape()}>Fullscreen</button><div className="layout-control"><button className="small-action" aria-expanded={layoutMenu} onClick={()=>setLayoutMenu(v=>!v)}>Workspace</button>{layoutMenu&&<div className="layout-menu"><strong>Workspace layout</strong><button onClick={()=>setLayout(v=>({...v,focus:!v.focus}))}>{layout.focus?'Exit focus mode':'Focus on canvas'}</button>{(['tools','inspector','timeline'] as const).map(key=><label key={key}><input type="checkbox" checked={layout[key]} onChange={e=>setLayout(v=>({...v,focus:false,[key]:e.target.checked}))}/>{key==='tools'?'Tool rail':key==='inspector'?'Inspector':'Timeline'}</label>)}<label>Inspector width<input type="range" min="220" max="480" value={layout.inspectorWidth} onChange={e=>setLayout(v=>({...v,inspectorWidth:Number(e.target.value)}))}/></label><label>Timeline height<input type="range" min="120" max="480" value={layout.timelineHeight} onChange={e=>setLayout(v=>({...v,timelineHeight:Number(e.target.value)}))}/></label><button onClick={()=>setLayout(defaultLayout)}>Reset layout</button><button onClick={()=>setLayoutMenu(false)}>Done</button></div>}</div>{(layout.focus||!layout.tools||!layout.inspector||!layout.timeline)&&<button className="small-action" onClick={()=>setLayout(v=>({...v,focus:false,tools:true,inspector:true,timeline:true}))}>Restore panels</button>}<button className="mobile-inspector-toggle small-action" aria-controls="studio-inspector" aria-expanded={mobileInspector} onClick={()=>{setLayout(v=>({...v,focus:false,inspector:true}));setMobileInspector(value=>!value);}}>Inspector</button><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
       </header>
 
       {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><label>Workspace density <select aria-label="Workspace density" value={compactWorkspace?"compact":"comfortable"} onChange={e=>changeWorkspaceDensity(e.target.value==="compact")}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Object Select moves artwork; Rig Select selects bones; Nodes edit vector points; Pose manipulates the selected rig. Setup creates bones. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · K play/pause · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
