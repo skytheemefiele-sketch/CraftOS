@@ -726,6 +726,10 @@ try {
   await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
   await drag(.25,.25,.75,.75);
   await page.getByText('1 SELECTED',{exact:true}).waitFor();
+  console.log('SELECTION_IMMEDIATE',JSON.stringify(await page.evaluate(()=>({
+    selected:document.querySelector('.selection-tools')?.outerHTML.slice(0,4500),
+    tabs:document.querySelector('[aria-label="Properties context"]')?.outerHTML
+  }))));
   await page.getByLabel('Selection left',{exact:true}).waitFor();
   await page.getByLabel('Selection left',{exact:true}).fill('0.3');
   await page.getByLabel('Selection left',{exact:true}).press('Tab');
