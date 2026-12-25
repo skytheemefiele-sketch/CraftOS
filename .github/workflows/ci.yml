@@ -33,6 +33,22 @@ jobs:
             sleep 1
           done
           node e2e/workspace-acceptance.mjs
+      - name: Studio layout visual acceptance
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-visual-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/create > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/studio-layout-visual.mjs
+      - name: Upload studio layout screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: studio-layout-screenshots
+          path: artifacts/studio-layout
       - name: Hub browser smoke acceptance
         run: |
           npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-hub-vite.log 2>&1 &
