@@ -286,3 +286,107 @@ button{font:inherit;color:inherit;cursor:pointer}
  .app-shell .inspector.mobile-open{display:flex;position:fixed;z-index:25;top:46px;bottom:0;right:0;width:min(var(--inspector-width,300px),75vw);max-height:none;overflow:auto}
  .app-shell .mobile-inspector-toggle,.app-shell .mobile-inspector-close{display:inline-flex;align-items:center;justify-content:center}
 }
+
+/* Harmony-inspired studio chrome: docked panels, narrow tool strip, compact
+   view toolbar and a large uninterrupted camera workspace. */
+.app-shell{--studio-bg:#242629;--studio-panel:#303236;--studio-line:#414348;--studio-accent:#80b8ec;--craft-accent:#80b8ec;--craft-muted:#aeb2ba;--craft-line:#414348;--craft-surface:#303236;--craft-raised:#383b40;background:#242629}
+.app-shell .topbar{background:#25272a;border-color:#424449;height:40px;min-height:40px;flex-basis:40px;padding:0 10px;gap:14px}
+.app-shell .brand-mark{width:25px;height:25px;border-radius:4px}
+.app-shell .brand strong{font-size:13px;letter-spacing:.06em}
+.app-shell .project-name{font-size:12px;color:#d4d6da}
+.app-shell .scene-name-input{font-size:12px;max-width:160px}
+.app-shell .top-actions{gap:6px}
+.app-shell .workspace{grid-template-columns:52px minmax(0,1fr) var(--inspector-width,300px)}
+.app-shell .left-rail{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px;padding:5px 3px;overflow-y:auto;overflow-x:hidden;background:#303236;border-right:1px solid #45474c}
+.app-shell .rail-button{width:42px;height:36px;min-height:36px;flex-shrink:0;border-radius:3px;color:#c4c7cd;background:transparent;border:1px solid transparent}
+.app-shell .rail-button.active{background:#40536a;border-color:#668caf;color:#d2e8ff}
+.app-shell .rail-button:hover{background:#42464c}
+.app-shell .rail-spacer{display:none}
+.app-shell.layout-no-inspector .workspace,.app-shell.layout-focus .workspace{grid-template-columns:52px minmax(0,1fr)}
+.app-shell.layout-no-tools .workspace{grid-template-columns:minmax(0,1fr) var(--inspector-width,300px)}
+.app-shell.layout-no-tools.layout-no-inspector .workspace,.app-shell.layout-focus .workspace{grid-template-columns:minmax(0,1fr)}
+.app-shell .studio-toolbar{position:relative;z-index:10;overflow:visible;flex:0 0 40px;height:40px;min-height:40px;gap:10px;padding:3px 8px;background:#303236}
+.app-shell .toolbar-right{flex:1 1 auto;min-width:0;justify-content:flex-start;gap:5px}
+.app-shell .phase{min-height:28px;font-size:11px;padding:4px 8px;border-radius:3px}
+.app-shell .small-action,.app-shell .studio-menu>summary{min-height:27px;padding:4px 8px;border-radius:3px;font:12px system-ui,sans-serif;color:#d3d6dc;background:#383b40;border:1px solid #494c52;white-space:nowrap}
+.app-shell .studio-menu{position:relative;flex-shrink:0}
+.app-shell .studio-menu>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px}
+.app-shell .studio-menu>summary::-webkit-details-marker{display:none}
+.app-shell .studio-menu>summary::after{content:'▾';font-size:10px;color:#aeb4bd}
+.app-shell .studio-menu[open]>summary{background:#40536a;border-color:#668caf}
+.app-shell .studio-menu-content{position:absolute;top:calc(100% + 4px);left:0;z-index:35;display:flex;flex-direction:column;align-items:stretch;gap:8px;width:240px;max-height:calc(100dvh - 100px);overflow:auto;padding:10px;background:#303236;border:1px solid #53565d;box-shadow:0 8px 22px #0007;border-radius:4px}
+.app-shell .studio-menu-content .draw-setting{display:flex;justify-content:space-between;align-items:center;gap:8px;white-space:normal}
+.app-shell .studio-menu-content input[type=range]{width:100px}
+.app-shell .studio-menu-content .small-action{justify-content:flex-start}
+.app-shell .studio-toolbar .mini-range-label{display:none}
+.app-shell .studio-toolbar .fps-pill{font-size:10px;white-space:nowrap}
+.app-shell .canvas-wrap{background:#292b2f;padding:5px 8px;min-height:0}
+.app-shell .canvas-label{color:#aeb2ba;font:10px system-ui,sans-serif;letter-spacing:.03em}
+.app-shell .rig-canvas{border-radius:0;border-color:#50535a}
+.app-shell .inspector,.app-shell .timeline{background:#303236;border-color:#45474c}
+.app-shell .panel-heading{background:#35373b;border-color:#45474c}
+.app-shell .panel-heading h2{font-size:14px;font-weight:600}
+.app-shell .inspector-section{padding:10px;border-color:#45474c}
+.app-shell .timeline{padding:6px 8px}
+.app-shell .statusbar{background:#292b2f;border-color:#45474c}
+.app-shell .phase.active,.app-shell .panel-heading{color:#a9d2fa}
+.app-shell .canvas-hint{bottom:8px;left:12px}
+.app-shell .zoom-control{bottom:8px;right:12px}
+@media(max-width:1050px){
+ .app-shell .studio-toolbar{gap:5px}
+ .app-shell .toolbar-right{gap:4px}
+ .app-shell .studio-toolbar .small-action,.app-shell .studio-menu>summary{padding:4px 6px}
+}
+@media(max-width:850px),(pointer:coarse){
+ .app-shell .workspace,.app-shell.layout-no-inspector .workspace{grid-template-columns:52px minmax(0,1fr)}
+ .app-shell .layout-no-tools .workspace,.app-shell.layout-focus .workspace{grid-template-columns:minmax(0,1fr)}
+ .app-shell .inspector{display:none}
+ .app-shell .inspector.mobile-open{display:flex;position:fixed;z-index:25;top:40px;bottom:0;right:0;width:min(var(--inspector-width,300px),75vw);overflow:auto}
+ .app-shell .mobile-inspector-toggle,.app-shell .mobile-inspector-close,.app-shell .landscape-action{display:inline-flex;align-items:center;justify-content:center}
+ .app-shell .rail-button{width:44px;height:44px;min-height:44px}
+ .app-shell .studio-toolbar{overflow-x:auto;overflow-y:hidden}
+ .app-shell .studio-menu-content{position:fixed;top:82px;left:auto;right:8px}
+ .app-shell .topbar{gap:5px}
+ .app-shell .brand strong,.app-shell .save-state,.app-shell .project-name .muted,.app-shell .project-name .live-dot{display:none}
+}
+@media (orientation:portrait){
+ .app-shell .rotate-studio{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:#25272a;padding:24px}
+ .app-shell .rotate-studio-card{max-width:360px;text-align:center;display:grid;justify-items:center;gap:14px}
+ .app-shell .rotate-studio-card h2,.app-shell .rotate-studio-card p{margin:0}
+ .app-shell .rotate-studio-card p{color:#b8bec9;line-height:1.5}
+ .app-shell .rotate-symbol{font-size:52px;color:#a6d4ff}
+ .app-shell .rotate-studio-card a{color:#a6d4ff}
+ .app-shell .workspace,.app-shell .topbar,.app-shell .statusbar,.app-shell .studio-help{visibility:hidden}
+}
+
+.app-shell .studio-toolbar .toolbar-right{min-width:0;flex:1 1 auto}
+.app-shell .studio-toolbar .phase-tabs{flex:0 0 auto}
+.app-shell .studio-toolbar .toolbar-right>*{flex-shrink:0}
+@media(max-width:1200px),(pointer:coarse){
+ .app-shell .studio-toolbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+ .app-shell .studio-menu-content{position:fixed;top:82px;left:auto;right:8px;max-height:calc(100dvh - 94px)}
+}
+
+
+/* Tool families and compact studio chrome. The rail remains scrollable so
+   every tool is reachable even on short landscape displays. */
+.app-shell .rail-divider{height:1px;min-height:1px;width:30px;background:#53565d;margin:4px 0;flex-shrink:0}
+.app-shell .left-rail{scrollbar-width:thin;overscroll-behavior:contain}
+.app-shell .rail-button{position:relative}
+.app-shell .rail-button:focus-visible,.app-shell .studio-toolbar button:focus-visible,.app-shell .layout-menu button:focus-visible{outline:2px solid #a6d4ff;outline-offset:1px}
+.app-shell .rail-button.active::before{content:'';position:absolute;left:0;top:5px;bottom:5px;width:2px;background:#a6d4ff;border-radius:2px}
+.app-shell .panel-resize{background:transparent}
+.app-shell .panel-resize:hover,.app-shell .panel-resize:active{background:#80b8ec77}
+.app-shell .inspector,.app-shell .timeline{min-height:0}
+.app-shell .studio{min-height:0}
+.app-shell .canvas-wrap{flex:1 1 0;min-height:0}
+.app-shell .timeline{flex-shrink:0}
+.app-shell .layout-focus .canvas-wrap{min-height:0}
+@media (orientation:landscape) and (max-height:600px){
+ .app-shell .topbar{height:34px;min-height:34px;flex-basis:34px}
+ .app-shell .studio-toolbar{height:34px;min-height:34px;flex-basis:34px}
+ .app-shell .canvas-wrap{padding:3px 6px}
+ .app-shell .timeline{height:min(var(--timeline-height,220px),30dvh);flex-basis:min(var(--timeline-height,220px),30dvh)}
+ .app-shell .rail-divider{margin:2px 0}
+ .app-shell .inspector.mobile-open{top:34px}
+}

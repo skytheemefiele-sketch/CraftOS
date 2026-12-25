@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:1000}});
+const menu = async (name, open=true) => {
+  const details=page.locator('.studio-menu').filter({has:page.locator('summary',{hasText:name})});
+  if ((await details.getAttribute('open')!==null)!==open) await details.locator('summary').click();
+};
 const base = process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173';
 try {
   await page.goto(base+'/create');
@@ -94,24 +98,52 @@ try {
   await page.goto(base+'/motion/route-context-acceptance');
   await page.locator('canvas.rig-canvas').waitFor();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Brush tip',{exact:true}).selectOption('square');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Brush texture',{exact:true}).waitFor();
+  await menu('Tool properties',false);
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   await page.getByRole('button',{name:'Stroke eraser tool',exact:true}).click();
+  await menu('Tool properties');
   await page.getByLabel('Eraser preset',{exact:true}).selectOption('fine');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Eraser hardness',{exact:true}).waitFor();
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Eraser opacity',{exact:true}).waitFor();
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Eraser pressure',{exact:true}).waitFor();
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Eraser mode',{exact:true}).selectOption('segment');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Eraser shape',{exact:true}).selectOption('square');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Eraser pressure',{exact:true}).check();
+  await menu('Tool properties',false);
   await page.reload();
   await page.getByRole('button',{name:'Stroke eraser tool',exact:true}).click();
+  await menu('Tool properties');
   assert.equal(await page.getByLabel('Eraser mode',{exact:true}).inputValue(),'segment');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   assert.equal(await page.getByLabel('Eraser shape',{exact:true}).inputValue(),'square');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   assert.equal(await page.getByLabel('Eraser pressure',{exact:true}).isChecked(),true);
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByRole('button',{name:'Reset eraser',exact:true}).click();
+  await menu('Tool properties',false);
   await page.getByRole('button',{name:'Select tool',exact:true}).click();
   await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Document settings',exact:true}).click();
@@ -134,7 +166,9 @@ try {
   await page.getByLabel('Frame pose interpolation',{exact:true}).waitFor();
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  await menu('Tool properties',false);
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
   const stage=page.locator('canvas.rig-canvas');const box=await stage.boundingBox();assert.ok(box);
@@ -190,45 +224,82 @@ try {
   await page.goto(base+'/motion/brush-acceptance');
   await page.locator('canvas.rig-canvas').waitFor();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await menu('Tool properties');
   const spacing=page.getByLabel('Brush spacing',{exact:true});
   await spacing.fill('0.65');
+  await menu('Tool properties');
   await page.getByLabel('Live stabilization lag',{exact:true}).fill('0.45');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Brush sizing space',{exact:true}).selectOption('screen');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Brush tip',{exact:true}).selectOption('square');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByRole('button',{name:'Save project brushes',exact:true}).click();
+  await menu('Tool properties',false);
   await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
+  await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).fill('0.15');
+  await menu('Tool properties',false);
   await page.getByRole('button',{name:'Pencil tool',exact:true}).click();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await menu('Tool properties');
   assert.equal(await spacing.inputValue(),'0.65');
   assert.equal(await page.getByLabel('Live stabilization lag',{exact:true}).inputValue(),'0.45');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   assert.equal(await page.getByLabel('Brush sizing space',{exact:true}).inputValue(),'screen');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByRole('button',{name:'Reset brush',exact:true}).click();
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByRole('button',{name:'Load project brushes',exact:true}).click();
   assert.equal(await spacing.inputValue(),'0.65');
   assert.equal(await page.getByLabel('Brush tip',{exact:true}).inputValue(),'square');
+  await menu('Tool properties',false);
   await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
+  await menu('Tool properties');
   assert.notEqual(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.65');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).fill('0.15');
+  await menu('Tool properties',false);
   await page.reload();
   await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
+  await menu('Tool properties');
   assert.equal(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.15');
+  await menu('Tool properties',false);
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await menu('Tool properties');
   assert.equal(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.65');
+  await menu('Tool properties',false);
   // Portable preset round trip through the real download and file input.
   const downloadPromise=page.waitForEvent('download');
+  await menu('Tool properties');
   await page.getByRole('button',{name:'Export brush preset',exact:true}).click();
+  await menu('Tool properties',false);
   const presetDownload=await downloadPromise;
   const presetPath=await presetDownload.path();
   assert.ok(presetPath);
+  await menu('Tool properties');
   await page.getByRole('button',{name:'Reset brush',exact:true}).click();
+  await menu('Tool properties',false);
   const chooserPromise=page.waitForEvent('filechooser');
+  await menu('Tool properties');
   await page.getByRole('button',{name:'Import brush preset',exact:true}).click();
+  await menu('Tool properties',false);
   const chooser=await chooserPromise;
   await chooser.setFiles(presetPath);
   await page.waitForFunction(()=>document.querySelector('[aria-label="Brush spacing"]')?.value==='0.65');
+  await menu('Tool properties');
   assert.equal(await page.getByLabel('Brush tip',{exact:true}).inputValue(),'square');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   assert.equal(await page.getByLabel('Live stabilization lag',{exact:true}).inputValue(),'0.45');
+  await menu('Tool properties',false);
   console.log('P1-11: exported and reimported brush preset');
   console.log('P0-28/P1-03/P1-11/P1-12/P1-13: independent settings, preset restore, lag and sizing');
   // Per-layer cel exposure editing through the actual timeline controls.
@@ -575,6 +646,7 @@ try {
 
   // PNG output and sequence use the actual browser download path.
   await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await menu('Export',true);
   await page.getByLabel('Transparent PNG',{exact:true}).check();
   const pngPromise=page.waitForEvent('download');
   await page.getByRole('button',{name:'PNG',exact:true}).click();
@@ -614,6 +686,7 @@ try {
   for(const frame of frames){const p=await pixelInfo(frame.data);assert.equal(p.alpha,0);assert.equal(p.width,info.width);assert.equal(p.height,info.height);}
   console.log('P4-06: opaque/transparent PNG and three-frame ZIP decoded and checked');
 
+  await menu('Export',false);
   // Export acceptance: work area is inclusive and independent of scene duration.
   const tlExport=page.locator('.timeline');
   await tlExport.getByLabel('Previous frame',{exact:true}).click();
@@ -621,6 +694,7 @@ try {
   await tlExport.getByRole('button',{name:'Set work start',exact:true}).click();
   await tlExport.getByLabel('Next frame',{exact:true}).click();
   await tlExport.getByRole('button',{name:'Set work end',exact:true}).click();
+  await menu('Export');
   await page.getByLabel('Export range',{exact:true}).selectOption('work');
   const workZip=page.waitForEvent('download');
   await page.getByRole('button',{name:'PNG sequence ZIP',exact:true}).click();
@@ -652,6 +726,7 @@ try {
   }
   // Give the real-time recorder a full second to emit frames.
   await page.locator('.timeline-foot').getByRole('spinbutton').nth(1).fill('2');
+  await menu('Export',true);
   await page.getByLabel('Include audio in video').uncheck();
   const webmDownload=page.waitForEvent('download');
   await page.getByRole('button',{name:'Export video',exact:true}).click();
@@ -663,6 +738,7 @@ try {
     page.locator('.cloud-error').filter({hasText:'MP4 export unavailable'}).waitFor({timeout:30000}).then(()=>({unsupported:true})).catch(()=>({timeout:true}))
   ]);
   await page.getByRole('button',{name:'Export MP4',exact:true}).click();
+  await menu('Export',false);
   const mp4=await mp4Result;
   if(mp4.download){
     const bytes=await readFile(await mp4.download.path());
@@ -683,7 +759,9 @@ try {
   await page.mouse.move(cb.x+cb.width*.4,cb.y+cb.height*.4);
   await page.mouse.down();await page.mouse.move(cb.x+cb.width*.6,cb.y+cb.height*.6,{steps:8});await page.mouse.up();
   await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await menu('Export');
   await page.getByLabel('Transparent PNG',{exact:true}).check();
+  await menu('Export',false);
   const downloadFrame=async()=>{
     const promise=page.waitForEvent('download');await page.getByRole('button',{name:'PNG',exact:true}).click();
     return (await readFile(await (await promise).path())).toString('base64');
@@ -769,7 +847,9 @@ try {
   assert.match(sampled,/^#[0-9a-f]{6}$/i);
   const vectorBackup=page.waitForEvent('download');
   await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await menu('Backup');
   await page.getByRole('button',{name:'Backup project',exact:true}).click();
+  await menu('Backup',false);
   const vectorDoc=JSON.parse(await readFile(await (await vectorBackup).path(),'utf8'));
 
   assert.ok(vectorDoc.scene.drawings.some(d=>d.fillColor===sampled),'fill colour persisted on artwork: '+JSON.stringify({sampled,drawings:vectorDoc.scene.drawings.map(d=>({fill:d.fillColor,n:d.points.length,first:d.points[0],last:d.points.at(-1)}))}));
@@ -806,7 +886,9 @@ try {
   await page.mouse.up();
   const shapeBackup=page.waitForEvent('download');
   await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await menu('Backup');
   await page.getByRole('button',{name:'Backup project',exact:true}).click();
+  await menu('Backup',false);
   const shapeDoc=JSON.parse(await readFile(await (await shapeBackup).path(),'utf8'));
   const shapes=shapeDoc.scene.drawings;assert.equal(shapes.length,3);
   assert.equal(shapes[0].points.length,3);
@@ -818,7 +900,9 @@ try {
   await page.goto(base+'/motion/ink-acceptance?preset=blank');
   const inkStage=page.locator('canvas.rig-canvas');await inkStage.waitFor();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  await menu('Tool properties',false);
   await inkStage.scrollIntoViewIfNeeded();
   const ib=await inkStage.boundingBox();assert.ok(ib);
   const iv=(x,y)=>[ib.x+ib.width*x,ib.y+ib.height*y];
@@ -828,19 +912,29 @@ try {
   await inkDrag(.2,.65,.8,.65);
   const beforeInk=page.waitForEvent('download');
   await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await menu('Backup');
   await page.getByRole('button',{name:'Backup project',exact:true}).click();
+  await menu('Backup',false);
   const beforeDoc=JSON.parse(await readFile(await (await beforeInk).path(),'utf8'));
   assert.equal(beforeDoc.scene.drawings.length,2);
   await page.getByRole('button',{name:'Stroke eraser tool',exact:true}).click();
+  await menu('Tool properties');
   await page.getByLabel('Eraser mode',{exact:true}).selectOption('segment');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Eraser preset',{exact:true}).selectOption('wide');
+  await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByLabel('Eraser pressure',{exact:true}).check();
+  await menu('Tool properties',false);
   await inkStage.scrollIntoViewIfNeeded();
   const eb=await inkStage.boundingBox();assert.ok(eb);
   await page.mouse.click(eb.x+eb.width*.5,eb.y+eb.height*.3);
   const afterInk=page.waitForEvent('download');
   await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await menu('Backup');
   await page.getByRole('button',{name:'Backup project',exact:true}).click();
+  await menu('Backup',false);
   const afterDoc=JSON.parse(await readFile(await (await afterInk).path(),'utf8'));
   assert.ok(afterDoc.scene.drawings.length>=3,'segment eraser splits the brush stroke');
   console.log('P0-20/P0-21/P1-01/P1-02/P1-04: brush and pencil drawing, segment eraser and persisted artwork');
@@ -869,7 +963,7 @@ try {
   const wb=await weldStage.boundingBox();assert.ok(wb);
   const wp=(x,y)=>[wb.x+wb.width*x,wb.y+wb.height*y];
   const wd=async(x1,y1,x2,y2)=>{await page.mouse.move(...wp(x1,y1));await page.mouse.down();await page.mouse.move(...wp(x2,y2),{steps:12});await page.mouse.up();};
-  const backupWeld=async()=>{await page.getByRole('tab',{name:'Document',exact:true}).click();const d=page.waitForEvent('download');await page.getByRole('button',{name:'Backup project',exact:true}).click();return JSON.parse(await readFile(await (await d).path(),'utf8')).scene.drawings;};
+  const backupWeld=async()=>{await page.getByRole('tab',{name:'Document',exact:true}).click();const d=page.waitForEvent('download');await menu('Backup');await page.getByRole('button',{name:'Backup project',exact:true}).click();await menu('Backup',false);return JSON.parse(await readFile(await (await d).path(),'utf8')).scene.drawings;};
   await wd(.2,.5,.49,.5);await wd(.51,.5,.8,.5);
   await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
   await wd(.12,.35,.88,.65);
@@ -946,7 +1040,9 @@ try {
   await page.getByLabel('Frame pose interpolation',{exact:true}).waitFor();
   await page.getByText('FRAME PROPERTIES',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  await menu('Tool properties',false);
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   await page.getByRole('button',{name:'Select tool',exact:true}).click();
   await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
@@ -973,7 +1069,9 @@ try {
   await page.getByRole('button',{name:'Beat A · 0',exact:true}).waitFor();
   await page.getByLabel('Remove marker Beat A',{exact:true}).click();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
+  await menu('Tool properties',false);
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
@@ -999,7 +1097,9 @@ try {
   await page.getByLabel('Range destination',{exact:true}).fill('5');
   await page.getByRole('button',{name:'Range paste',exact:true}).click();
   assert.equal(await timeline.locator('[title="Pose key 5"]').count(),1);
+  await menu('Import');
   await page.getByRole('button',{name:'Add audio',exact:true}).click({trial:true});
+  await menu('Import',false);
   const rate=8000, samples=rate*2, wav=Buffer.alloc(44+samples*2);
   wav.write('RIFF',0);wav.writeUInt32LE(36+samples*2,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(rate,24);wav.writeUInt32LE(rate*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(samples*2,40);
   for(let i=0;i<samples;i++)wav.writeInt16LE(Math.round(8000*Math.sin(i*2*Math.PI*440/rate)),44+i*2);
@@ -1038,7 +1138,9 @@ try {
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor({timeout:5000}).catch(async error=>{console.log('Raster binding diagnostic:',(await page.locator('body').innerText()).slice(-9000));throw error;});
   await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await menu('Export');
   await page.getByLabel('Transparent PNG',{exact:true}).check();
+  await menu('Export',false);
   const rasterBefore=await artworkBounds(await downloadFrame());
   await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
@@ -1150,7 +1252,9 @@ try {
   await page.mouse.move(gb.x+gb.width*.3,gb.y+gb.height*.45,{steps:12});
   await page.mouse.up();
   await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await menu('Export');
   await page.getByLabel('Transparent PNG',{exact:true}).check();
+  await menu('Export',false);
   const graphExport=async()=>{
     const dl=page.waitForEvent('download');
     await page.getByRole('button',{name:'PNG',exact:true}).click();
