@@ -1157,6 +1157,7 @@ try {
       return alpha;
     },bytes.toString('base64'));
   };
+  assert.equal(await page.getByRole('img',{name:'Layer and bone parent connections; editable controls follow'}).count(),1,'connection topology is visible');
   const unmaskedAlpha=await graphExport();
   assert.ok(unmaskedAlpha>0,'unmasked drawing exports visible pixels');
   await page.getByRole('tab',{name:'Object',exact:true}).click();
