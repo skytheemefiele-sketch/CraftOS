@@ -1112,6 +1112,10 @@ try {
   await undo.click();
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
   await redo.click();
+  await page.keyboard.press('Control+z');
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
+  await page.keyboard.press('Control+Shift+z');
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
   await page.getByRole('button',{name:'Help',exact:true}).click();
   await page.getByLabel('Workspace density',{exact:true}).selectOption('compact');
   assert.equal(await page.locator('main.app-shell').evaluate(el=>el.classList.contains('compact-workspace')),true);
