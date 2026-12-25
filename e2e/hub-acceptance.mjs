@@ -27,6 +27,22 @@ try {
   await page.getByRole('heading', { name: 'Asset library' }).waitFor();
   await page.goto(base + '/learn');
   await page.getByRole('heading', { name: 'Learn the craft' }).waitFor();
+  // Deterministic public lesson fixture; does not claim live progress persistence.
+  await page.route('**/api/lessons', route => route.fulfill({
+    json: { lessons: [{
+      id: 'practice-fixture', title: 'Practice fixture', cohort: 'Starter',
+      summary: 'Browser acceptance fixture', sort_order: 1,
+      content: { duration_minutes: 15, objectives: ['Plan a shot'],
+        steps: [{ title: 'Sketch', detail: 'Draw a pose.' }],
+        exercise: 'Make a practice shot.', checklist: ['Review the pose'] }
+    }] }
+  }));
+  await page.reload();
+  await page.locator('.lesson-card summary').filter({ hasText: 'Practice fixture' }).click();
+  await page.getByText('Plan a shot', { exact: true }).waitFor();
+  await page.getByText('Make a practice shot.', { exact: true }).waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Mark lesson complete' }).isDisabled());
+  await page.unroute('**/api/lessons');
   await page.goto(base + '/wallet');
   await page.getByRole('heading', { name: 'Your wallet' }).waitFor();
   await page.goto(base + '/admin');
