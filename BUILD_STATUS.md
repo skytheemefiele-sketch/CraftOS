@@ -1,5 +1,10 @@
 # CraftOS — Live Build Status
 
+## Current release checkpoint — 25 December 2026
+
+The studio ledger records 94 verified and one provisionally accepted physical-device criterion (P0-15); zero partial or unimplemented. CI [51694542181](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51694542181) passed on code head 67cf1431c10c0f3639b7d109508620e8bb52f4c2. The wider platform is not yet cleared for public launch. See [RELEASE_READINESS.md](RELEASE_READINESS.md) for current evidence and blockers. The dated implementation notes below are historical and may describe superseded limitations.
+
+
 Updated: 2026-12-23
 
 ## Repository and infrastructure
