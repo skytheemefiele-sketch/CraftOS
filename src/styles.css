@@ -172,7 +172,7 @@ button{font:inherit;color:inherit;cursor:pointer}
   .app-shell .topbar { min-height:44px; height:auto; padding:4px max(8px,env(safe-area-inset-left)) 4px max(8px,env(safe-area-inset-right)); gap:6px; }
   .app-shell .brand small,.app-shell .canvas-hint { display:none; }
   .app-shell .top-actions { gap:5px; flex-wrap:wrap; }
-  .app-shell .workspace { display:grid; grid-template-columns:52px minmax(0,1fr); min-height:0; }
+  .app-shell .workspace,.app-shell.layout-no-inspector .workspace { display:grid; grid-template-columns:52px minmax(0,1fr); min-height:0; }
   .app-shell .left-rail { position:relative; top:auto; display:flex; flex-direction:column; align-items:center; overflow-x:hidden; overflow-y:auto; max-height:calc(100dvh - 50px); padding:4px 2px; gap:3px; border-right:1px solid var(--craft-line); border-bottom:0; }
   .app-shell .rail-button { width:46px; min-height:44px; height:44px; flex-shrink:0; }
   .app-shell .rail-spacer { display:none; }
