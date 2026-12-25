@@ -257,3 +257,15 @@ button{font:inherit;color:inherit;cursor:pointer}
  .app-shell .rotate-symbol{font-size:52px;color:#a6d4ff}
  .app-shell .rotate-studio-card a{color:#a6d4ff}
 }
+
+/* Keep overflowing controls in the scrollable direction, never before the
+   scroll origin. The stage and timeline remain fixed in the viewport. */
+.app-shell .studio-toolbar{justify-content:flex-start;align-items:center;scrollbar-width:thin}
+.app-shell .studio-toolbar .toolbar-right{flex:0 0 auto;justify-content:flex-start;min-width:max-content}
+.app-shell .studio-toolbar .phase-tabs{flex:0 0 auto}
+.app-shell .timeline-head{display:flex;flex-direction:row;align-items:center;justify-content:flex-start;flex-wrap:nowrap;min-width:max-content}
+.app-shell .timeline-head>div:first-child{flex:0 0 auto}
+.app-shell .timeline-actions{flex:0 0 auto;flex-wrap:nowrap;justify-content:flex-start}
+.app-shell .timeline-scroll{min-width:0}
+.app-shell .timeline-foot{flex-wrap:nowrap;justify-content:flex-start;min-width:max-content}
+.app-shell .inspector-footer{flex-shrink:0}
