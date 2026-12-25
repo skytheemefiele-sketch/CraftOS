@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 const browser = await chromium.launch({ headless: true });
 const base = process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173';
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block' });
   const routes = [
     ['Home', '/', 'Your creative space'],
     ['Create', '/create', 'Start creating'],
