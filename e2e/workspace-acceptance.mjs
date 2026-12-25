@@ -646,9 +646,7 @@ try {
 
   // PNG output and sequence use the actual browser download path.
   await page.getByRole('tab',{name:'Document',exact:true}).click();
-  await menu('Export');
   await page.getByLabel('Transparent PNG',{exact:true}).check();
-  await menu('Export',false);
   const pngPromise=page.waitForEvent('download');
   await page.getByRole('button',{name:'PNG',exact:true}).click();
   const png=await pngPromise;
@@ -663,20 +661,14 @@ try {
   },bytes.toString('base64'));
   const info=await pixelInfo(pngBytes);
   assert.equal(info.alpha,0,'transparent PNG must have transparent background');
-  await menu('Export');
   await page.getByLabel('Transparent PNG',{exact:true}).uncheck();
-  await menu('Export',false);
   const opaquePromise=page.waitForEvent('download');
   await page.getByRole('button',{name:'PNG',exact:true}).click();
   const opaque=await opaquePromise;
   assert.equal((await pixelInfo(await readFile(await opaque.path()))).alpha,255,'opaque PNG background');
   await page.locator('.timeline-foot').getByRole('spinbutton').first().fill('3');
-  await menu('Export');
   await page.getByLabel('Export range',{exact:true}).selectOption('scene');
-  await menu('Export',false);
-  await menu('Export');
   await page.getByLabel('Transparent PNG',{exact:true}).check();
-  await menu('Export',false);
   const zipPromise=page.waitForEvent('download');
   await page.getByRole('button',{name:'PNG sequence ZIP',exact:true}).click();
   const zip=await zipPromise, bytes=await readFile(await zip.path());
@@ -693,6 +685,7 @@ try {
   for(const frame of frames){const p=await pixelInfo(frame.data);assert.equal(p.alpha,0);assert.equal(p.width,info.width);assert.equal(p.height,info.height);}
   console.log('P4-06: opaque/transparent PNG and three-frame ZIP decoded and checked');
 
+  await menu('Export',false);
   // Export acceptance: work area is inclusive and independent of scene duration.
   const tlExport=page.locator('.timeline');
   await tlExport.getByLabel('Previous frame',{exact:true}).click();
@@ -702,7 +695,6 @@ try {
   await tlExport.getByRole('button',{name:'Set work end',exact:true}).click();
   await menu('Export');
   await page.getByLabel('Export range',{exact:true}).selectOption('work');
-  await menu('Export',false);
   const workZip=page.waitForEvent('download');
   await page.getByRole('button',{name:'PNG sequence ZIP',exact:true}).click();
   const workBytes=await readFile(await (await workZip).path());
