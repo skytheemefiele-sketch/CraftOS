@@ -164,3 +164,31 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media(min-width:851px) and (max-width:1100px){.app-shell .workspace{grid-template-columns:64px minmax(0,1fr) var(--inspector-width,260px)}}
 @media(max-width:850px){.app-shell .workspace,.app-shell.layout-no-inspector .workspace{grid-template-columns:56px minmax(0,1fr)}.app-shell .inspector.mobile-open{position:fixed}.app-shell .inspector-resize{display:none}.app-shell .layout-menu{right:auto;left:0}.app-shell.layout-no-tools .workspace,.app-shell.layout-focus .workspace{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:520px){.app-shell .workspace{display:flex}.app-shell .timeline{height:var(--timeline-height,220px)}.app-shell .timeline-resize{display:none}.app-shell .top-actions{flex-wrap:wrap}}
+
+/* Landscape touch devices: keep the stage central and controls at the edges.
+   Orientation changes rearrange the same controls; no tools are removed. */
+@media (orientation:landscape) and (max-height:600px) and (pointer:coarse) {
+  .app-shell { min-height:100dvh; }
+  .app-shell .topbar { min-height:44px; height:auto; padding:4px max(8px,env(safe-area-inset-left)) 4px max(8px,env(safe-area-inset-right)); gap:6px; }
+  .app-shell .brand small,.app-shell .canvas-hint { display:none; }
+  .app-shell .top-actions { gap:5px; flex-wrap:wrap; }
+  .app-shell .workspace { display:grid; grid-template-columns:52px minmax(0,1fr); min-height:0; }
+  .app-shell .left-rail { position:relative; top:auto; display:flex; flex-direction:column; align-items:center; overflow-x:hidden; overflow-y:auto; max-height:calc(100dvh - 50px); padding:4px 2px; gap:3px; border-right:1px solid var(--craft-line); border-bottom:0; }
+  .app-shell .rail-button { width:46px; min-height:44px; height:44px; flex-shrink:0; }
+  .app-shell .rail-spacer { display:none; }
+  .app-shell .studio { min-width:0; }
+  .app-shell .studio-toolbar { min-height:42px; height:auto; padding:4px 8px; overflow-x:auto; flex-wrap:nowrap; }
+  .app-shell .phase-tabs,.app-shell .toolbar-right { flex-shrink:0; }
+  .app-shell .canvas-wrap,.app-shell.layout-focus .canvas-wrap { min-height:180px; padding:6px 10px; }
+  .app-shell .rig-canvas { min-height:160px; max-height:none; }
+  .app-shell .canvas-label { margin-bottom:4px; }
+  .app-shell .zoom-control { right:14px; bottom:12px; }
+  .app-shell .timeline { height:min(var(--timeline-height,220px), 30dvh); min-height:90px; padding:8px; }
+  .app-shell .timeline-actions { flex-wrap:wrap; justify-content:flex-start; }
+  .app-shell .inspector { display:none; }
+  .app-shell .mobile-inspector-toggle,.app-shell .mobile-inspector-close { display:inline-flex; align-items:center; justify-content:center; min-height:40px; }
+  .app-shell .inspector.mobile-open { display:flex; position:fixed; z-index:25; top:0; bottom:0; right:0; width:min(var(--inspector-width,300px),75vw); max-height:100dvh; overflow-y:auto; background:#151d29; padding-bottom:env(safe-area-inset-bottom,0px); }
+  .app-shell .inspector-resize,.app-shell .timeline-resize { display:none; }
+  .app-shell.layout-no-tools .workspace,.app-shell.layout-focus .workspace { grid-template-columns:minmax(0,1fr); }
+  .app-shell.layout-no-tools .left-rail,.app-shell.layout-focus .left-rail,.app-shell.layout-no-inspector .inspector,.app-shell.layout-focus .inspector,.app-shell.layout-no-timeline .timeline,.app-shell.layout-focus .timeline { display:none; }
+}
