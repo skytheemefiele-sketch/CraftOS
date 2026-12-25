@@ -358,3 +358,11 @@ button{font:inherit;color:inherit;cursor:pointer}
  .app-shell .rotate-studio-card a{color:#a6d4ff}
  .app-shell .workspace,.app-shell .topbar,.app-shell .statusbar,.app-shell .studio-help{visibility:hidden}
 }
+
+.app-shell .studio-toolbar .toolbar-right{min-width:0;flex:1 1 auto}
+.app-shell .studio-toolbar .phase-tabs{flex:0 0 auto}
+.app-shell .studio-toolbar .toolbar-right>*{flex-shrink:0}
+@media(max-width:1200px),(pointer:coarse){
+ .app-shell .studio-toolbar{overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+ .app-shell .studio-menu-content{position:fixed;top:82px;left:auto;right:8px;max-height:calc(100dvh - 94px)}
+}
