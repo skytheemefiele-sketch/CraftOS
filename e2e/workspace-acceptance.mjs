@@ -1174,7 +1174,13 @@ try {
   await page.getByRole('tab',{name:'Document',exact:true}).click();
   const maskedAlpha=await graphExport();
   assert.ok(maskedAlpha<fullOpacityAlpha,'graph clip mask changes exported pixels');
-  console.log('P4-03 / P4-04: graph compositing controls, history and exported mask pixels');
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  await page.getByLabel('Graph effect of Drawing 1',{exact:true}).selectOption('glow');
+  assert.equal(await page.getByLabel('Drawing 1 effect',{exact:true}).inputValue(),'glow');
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  const glowAlpha=await graphExport();
+  assert.ok(glowAlpha>maskedAlpha,'per-layer glow affects exported pixels');
+  console.log('P4-03 / P4-04: graph compositing controls, history and exported mask/effect pixels');
   console.log('P4-10: layer history, redo and workspace density');
   // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
   const touch=await browser.newPage({viewport:{width:1024,height:900},hasTouch:true});
