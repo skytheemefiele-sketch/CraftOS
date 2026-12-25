@@ -646,6 +646,7 @@ try {
 
   // PNG output and sequence use the actual browser download path.
   await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await menu('Export',true);
   await page.getByLabel('Transparent PNG',{exact:true}).check();
   const pngPromise=page.waitForEvent('download');
   await page.getByRole('button',{name:'PNG',exact:true}).click();
