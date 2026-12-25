@@ -731,6 +731,7 @@ try {
   await page.getByLabel('Selection left',{exact:true}).press('Tab');
   assert.ok(Math.abs(Number(await page.getByLabel('Selection left',{exact:true}).inputValue())-.3)<.005);
   await page.getByLabel('Snap movement to 5% grid').check();
+  await page.getByRole('button',{name:'Select tool',exact:true}).click();
   await drag(.35,.35,.43,.35);
   const snapped=Number(await page.getByLabel('Selection left',{exact:true}).inputValue());
   assert.ok(Math.abs(snapped*20-Math.round(snapped*20))<.1,'selection movement snaps to grid');
