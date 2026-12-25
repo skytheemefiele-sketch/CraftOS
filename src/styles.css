@@ -141,3 +141,26 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media(max-width:850px){.app-shell .workspace{grid-template-columns:56px minmax(0,1fr)}.app-shell .left-rail{padding:8px 3px}.app-shell .rail-button{width:48px}.app-shell .inspector.mobile-open{top:0;bottom:0;max-height:100dvh;padding-bottom:env(safe-area-inset-bottom,0px);background:#151d29}.app-shell .inspector.mobile-open .panel-heading{background:#151d29}.app-shell .mobile-inspector-toggle{min-height:40px}}
 @media(max-width:520px){.app-shell .topbar{padding:8px 10px}.app-shell .workspace{display:flex;flex-direction:column}.app-shell .left-rail{position:static;order:0;max-height:none;overflow-x:auto;overflow-y:hidden;flex-direction:row;justify-content:flex-start;gap:5px;border-right:0;border-bottom:1px solid var(--craft-line);padding:6px 8px;scrollbar-width:thin}.app-shell .rail-spacer{display:none}.app-shell .rail-button{width:52px;min-height:52px}.app-shell .studio{min-width:0}.app-shell .studio-toolbar{padding:8px;gap:6px}.app-shell .phase{font-size:12px;padding:7px 9px}.app-shell .canvas-wrap{min-height:320px;padding:12px}.app-shell .canvas-hint{display:none}.app-shell .zoom-control{right:18px;bottom:20px}.app-shell .timeline{padding:10px}.app-shell .timeline-actions{justify-content:flex-start}.app-shell .inspector.mobile-open{width:min(360px,100vw)}}
 @media(prefers-reduced-motion:reduce){.app-shell *{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+/* User-controlled workspace geometry */
+.app-shell .workspace{grid-template-columns:76px minmax(0,1fr) var(--inspector-width,300px)}
+.app-shell .studio,.app-shell .inspector,.app-shell .timeline{min-height:0}
+.app-shell .inspector,.app-shell .timeline{position:relative}
+.app-shell .timeline{height:var(--timeline-height,220px);min-height:120px;overflow:auto;flex-shrink:0}
+.app-shell .panel-resize{position:absolute;z-index:4;touch-action:none;background:transparent}
+.app-shell .panel-resize:hover{background:#4be1ef55}
+.app-shell .inspector-resize{left:0;top:0;bottom:0;width:7px;cursor:ew-resize}
+.app-shell .timeline-resize{top:0;left:0;right:0;height:7px;cursor:ns-resize}
+.app-shell .layout-control{position:relative;z-index:30}
+.app-shell .layout-menu{position:absolute;top:calc(100% + 8px);right:0;width:240px;max-width:85vw;display:grid;gap:10px;padding:16px;background:#1c2735;border:1px solid #405267;border-radius:14px;box-shadow:0 12px 32px #0008;color:#eaf1fa}
+.app-shell .layout-menu label{display:flex;align-items:center;gap:8px;font-size:13px;flex-wrap:wrap}
+.app-shell .layout-menu input[type=range]{width:100%}
+.app-shell .layout-menu button{border:1px solid #405267;background:#263546;color:#eaf1fa;border-radius:8px;padding:9px;text-align:left;min-height:36px}
+.app-shell.layout-no-inspector .workspace,.app-shell.layout-focus .workspace{grid-template-columns:76px minmax(0,1fr)}
+.app-shell.layout-no-inspector .inspector,.app-shell.layout-focus .inspector,.app-shell.layout-no-timeline .timeline,.app-shell.layout-focus .timeline,.app-shell.layout-no-tools .left-rail,.app-shell.layout-focus .left-rail{display:none}
+.app-shell.layout-no-tools .workspace{grid-template-columns:minmax(0,1fr) var(--inspector-width,300px)}
+.app-shell.layout-no-tools.layout-no-inspector .workspace,.app-shell.layout-focus .workspace{grid-template-columns:minmax(0,1fr)}
+.app-shell.layout-focus .canvas-wrap{flex:1;min-height:60vh}
+@media(min-width:851px) and (max-width:1100px){.app-shell .workspace{grid-template-columns:64px minmax(0,1fr) var(--inspector-width,260px)}}
+@media(max-width:850px){.app-shell .workspace,.app-shell.layout-no-inspector .workspace{grid-template-columns:56px minmax(0,1fr)}.app-shell .inspector.mobile-open{position:fixed}.app-shell .inspector-resize{display:none}.app-shell .layout-menu{right:auto;left:0}.app-shell.layout-no-tools .workspace,.app-shell.layout-focus .workspace{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:520px){.app-shell .workspace{display:flex}.app-shell .timeline{height:var(--timeline-height,220px)}.app-shell .timeline-resize{display:none}.app-shell .top-actions{flex-wrap:wrap}}
