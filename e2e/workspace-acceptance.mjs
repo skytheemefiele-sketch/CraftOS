@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:1000}});
+page.on('console',msg=>{if(msg.text().startsWith('VECTOR_'))console.log(msg.text());});
 const base = process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173';
 try {
   await page.goto(base+'/create');
