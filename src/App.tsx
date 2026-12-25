@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent, type CSSProperties } from 'react';
 import { Activity, Camera, Music2, CircleHelp, Download, Eraser, FolderOpen, Grid3X3, Hand, Lock, Move, Pencil, Play, RotateCcw, Save, Sparkles, Unlock, Minus, Square, Circle, PaintBucket, Settings2, Scissors } from 'lucide-react';
 import { identityLayerTransform, sampleMesh, sampleLayer, sampleEffect, putStudioKey } from './studioChannels';
 import { applyMotionEasing, createRigPreset, createSceneChunk, defaultMeshPoints, normalizeRig, solveTwoBoneIK, starterRig, createBlankRig, type CraftRig, type MotionKeyframe, type SceneChunk, type SceneLayer, type StudioKey, type Vec2 } from './rig';
@@ -52,6 +52,19 @@ export default function App() {
   const [compactWorkspace,setCompactWorkspace]=useState(()=>{try{return localStorage.getItem('craftos-workspace-density')==='compact';}catch{return false;}});
   const changeWorkspaceDensity=(compact:boolean)=>{setCompactWorkspace(compact);try{localStorage.setItem('craftos-workspace-density',compact?'compact':'comfortable');}catch{/* storage unavailable */}};
   const [mobileInspector,setMobileInspector]=useState(false);
+  type WorkspaceLayout = { inspector: boolean; timeline: boolean; tools: boolean; focus: boolean; inspectorWidth: number; timelineHeight: number };
+  const defaultLayout: WorkspaceLayout = {inspector:true,timeline:true,tools:true,focus:false,inspectorWidth:300,timelineHeight:220};
+  const [layout,setLayout]=useState<WorkspaceLayout>(()=>{try {const raw=JSON.parse(localStorage.getItem('craftos-motion-layout')||'{}');return {...defaultLayout,...raw,inspectorWidth:Math.max(220,Math.min(480,Number(raw.inspectorWidth)||300)),timelineHeight:Math.max(120,Math.min(480,Number(raw.timelineHeight)||220))};}catch{return defaultLayout;}});
+  const [layoutMenu,setLayoutMenu]=useState(false);
+  useEffect(()=>{try{localStorage.setItem('craftos-motion-layout',JSON.stringify(layout));}catch{/* storage unavailable */}},[layout]);
+  const resizePanel=(event:PointerEvent<HTMLDivElement>,panel:'inspector'|'timeline')=>{
+    event.preventDefault(); const el=event.currentTarget;el.setPointerCapture(event.pointerId);
+    const x=event.clientX,y=event.clientY,w=layout.inspectorWidth,h=layout.timelineHeight;
+    const move=(e:globalThis.PointerEvent)=>setLayout(old=>({...old,...(panel==='inspector'?{inspectorWidth:Math.max(220,Math.min(480,w+x-e.clientX))}:{timelineHeight:Math.max(120,Math.min(480,h+y-e.clientY))})}));
+    const end=()=>{el.removeEventListener('pointermove',move);el.removeEventListener('pointerup',end);el.removeEventListener('pointercancel',end);};
+    el.addEventListener('pointermove',move);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',end);
+  };
+
   const [showProjectSettings, setShowProjectSettings] = useState(false);
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
@@ -2196,12 +2209,12 @@ export default function App() {
   };
 
   return (
-    <main className={"app-shell"+(compactWorkspace?" compact-workspace":"")}>
+    <main className={"app-shell"+(compactWorkspace?" compact-workspace":"")+(layout.focus?" layout-focus":"")+(layout.inspector?"":" layout-no-inspector")+(layout.timeline?"":" layout-no-timeline")+(layout.tools?"":" layout-no-tools")} style={{"--inspector-width":layout.inspectorWidth+"px","--timeline-height":layout.timelineHeight+"px"} as CSSProperties}>
       <audio ref={audioRef} src={audioDataUrl} preload="auto" />
       <header className="topbar">
         <div className="brand"><div className="brand-mark">C</div><div><strong>CRAFT<span>OS</span></strong><small>CREATIVE OPERATING SYSTEM</small></div></div>
         <div className="project-name"><span className="live-dot" /> Craft Motion <span className="muted">/</span> <input className="scene-name-input" aria-label="Scene name" maxLength={80} value={sceneName} onChange={event=>setSceneName(event.target.value)} /> <span className="chevron">⌄</span></div>
-        <div className="top-actions"><button className="mobile-inspector-toggle small-action" aria-controls="studio-inspector" aria-expanded={mobileInspector} onClick={()=>setMobileInspector(value=>!value)}>Inspector</button><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
+        <div className="top-actions"><div className="layout-control"><button className="small-action" aria-expanded={layoutMenu} onClick={()=>setLayoutMenu(v=>!v)}>Workspace</button>{layoutMenu&&<div className="layout-menu"><strong>Workspace layout</strong><button onClick={()=>setLayout(v=>({...v,focus:!v.focus}))}>{layout.focus?'Exit focus mode':'Focus on canvas'}</button>{(['tools','inspector','timeline'] as const).map(key=><label key={key}><input type="checkbox" checked={layout[key]} onChange={e=>setLayout(v=>({...v,focus:false,[key]:e.target.checked}))}/>{key==='tools'?'Tool rail':key==='inspector'?'Inspector':'Timeline'}</label>)}<label>Inspector width<input type="range" min="220" max="480" value={layout.inspectorWidth} onChange={e=>setLayout(v=>({...v,inspectorWidth:Number(e.target.value)}))}/></label><label>Timeline height<input type="range" min="120" max="480" value={layout.timelineHeight} onChange={e=>setLayout(v=>({...v,timelineHeight:Number(e.target.value)}))}/></label><button onClick={()=>setLayout(defaultLayout)}>Reset layout</button><button onClick={()=>setLayoutMenu(false)}>Done</button></div>}</div><button className="mobile-inspector-toggle small-action" aria-controls="studio-inspector" aria-expanded={mobileInspector} onClick={()=>setMobileInspector(value=>!value)}>Inspector</button><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
       </header>
 
       {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><label>Workspace density <select aria-label="Workspace density" value={compactWorkspace?"compact":"comfortable"} onChange={e=>changeWorkspaceDensity(e.target.value==="compact")}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Object Select moves artwork; Rig Select selects bones; Nodes edit vector points; Pose manipulates the selected rig. Setup creates bones. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · K play/pause · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
@@ -2342,7 +2355,7 @@ export default function App() {
             <div className="zoom-control"><button onClick={()=>setZoom(v=>clamp(v-10,25,400))}>−</button><span>{zoom}%</span><button onClick={()=>setZoom(v=>clamp(v+10,25,400))}>+</button></div>
           </div>
 
-          <div className="timeline">
+          <div className="timeline"><div className="panel-resize timeline-resize" role="separator" aria-label="Resize timeline" aria-orientation="horizontal" onPointerDown={e=>resizePanel(e,"timeline")}/>
             <div className="timeline-head">
               <div><strong>{sceneName}</strong><span>{audioName ? ` · ♪ ${audioName}` : ' · Exposure sheet'} · {animationDocument?.fps??24} fps · {animationDocument?.durationFrames??72} frames</span></div>
               <div className="timeline-actions"><output aria-label="Playback performance diagnostics" title="Animation callback rate and slow callbacks in the last sample">{playing?`${playbackStats.fps} Hz · ${playbackStats.late} slow`:'Playback idle'}</output>
@@ -2393,7 +2406,7 @@ export default function App() {
         </section>
 
         <aside id="studio-inspector" className={mobileInspector?"inspector mobile-open":"inspector"}>
-          <div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Properties</h2></div><button className="mobile-inspector-close small-action" onClick={()=>setMobileInspector(false)} aria-label="Close inspector">Close</button><Activity size={18}/></div>
+          <div className="panel-resize inspector-resize" role="separator" aria-label="Resize inspector" aria-orientation="vertical" onPointerDown={e=>resizePanel(e,"inspector")}/><div className="panel-heading"><div><span className="eyebrow">CRAFT MOTION</span><h2>Properties</h2></div><button className="mobile-inspector-close small-action" onClick={()=>setMobileInspector(false)} aria-label="Close inspector">Close</button><Activity size={18}/></div>
           <div className="selection-actions" role="tablist" aria-label="Properties context">{(['Tool','Object','Frame','Document'] as const).map(tab=><button key={tab} role="tab" aria-selected={propertyTab===tab} className={propertyTab===tab?'small-action active':'small-action'} onClick={()=>setPropertyTab(tab)}>{tab}</button>)}</div>
           {propertyTab==='Document'&&<>          <div className="inspector-section"><div className="section-title">STUDIO CHANNELS</div><label>Effect <select aria-label="Artwork effect" value={effectAt.mode} onChange={e=>editStudioEffect({mode:e.target.value as NonNullable<SceneChunk['effectMode']>})}>{(['none','glow','shadow','soft','mono','neon'] as const).map(mode=><option key={mode} value={mode}>{mode}</option>)}</select></label><label>Effect strength <input aria-label="Effect strength" type="range" min="0" max="1" step="0.05" value={effectAt.amount} onChange={e=>editStudioEffect({amount:Number(e.target.value)})}/></label><div className="selection-actions"><button className="small-action" onClick={keyEffectStudio}>Key effect</button><button className="small-action" onClick={keyMeshStudio}>Key mesh handles</button><button className="small-action" onClick={()=>setStudioKeys(keys=>keys.filter(k=>k.frame!==currentFrame))}>Delete studio keys at frame</button></div><small>{studioKeys.length} studio key frames</small></div><div className="inspector-section"><div className="section-title">SCENE CAMERA</div>
             <p className="panel-note">Camera keys frame the scene independently of viewport zoom. Preview to see the camera move.</p>
