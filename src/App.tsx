@@ -1984,13 +1984,13 @@ export default function App() {
   useEffect(()=>{
     const onKey=(event:KeyboardEvent)=>{
       if(event.key==='Escape'){setShowHelp(false);setMobileInspector(false);return;}
-      if(event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT','BUTTON'].includes(event.target.tagName)))return;
+      if(event.target instanceof HTMLElement && (event.target.isContentEditable || ['INPUT','TEXTAREA','SELECT'].includes(event.target.tagName)))return;
       if(event.ctrlKey||event.metaKey){
         if(event.key.toLowerCase()==='z'){event.preventDefault();if(event.shiftKey)redoDrawing();else undoDrawing();}
         else if(event.key.toLowerCase()==='y'){event.preventDefault();redoDrawing();}
         return;
       }
-      if(event.altKey)return;
+      if(event.altKey || (event.target instanceof HTMLElement && event.target.tagName==='BUTTON'))return;
       if(event.key.toLowerCase()==='k'&&!event.repeat){event.preventDefault();togglePlayback();}
       else if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();seekFrame(currentFrame+(event.key==='ArrowLeft'?-1:1));}
       else if(event.key.toLowerCase()==='v')setActiveTool('select');
