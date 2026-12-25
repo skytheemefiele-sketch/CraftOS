@@ -1,4 +1,9 @@
 # CraftOS acceptance checklist
+
+## Current acceptance checkpoint — 25 December 2026
+
+This checkpoint supersedes historical milestone statuses below, not the requirements themselves. See [RELEASE_READINESS.md](RELEASE_READINESS.md) for platform-wide gates. The studio ledger records 94 verified criteria and one provisional physical-device criterion (P0-15), with zero partial or unimplemented criteria. This is not full platform acceptance. CI run [51694542181](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51694542181) passed at code head 67cf1431c10c0f3639b7d109508620e8bb52f4c2, including browser workspace acceptance. M16 is not declared complete: physical device, provider and platform-wide acceptance remain outstanding. Historical M1–M15 notes below describe earlier checkpoints.
+
 Source of truth: issue #1, PR #2, CRAFT_MOTION_ENGINE_SPEC.md, CRAFT_MOTION_RESEARCH_BACKLOG.md, CRAFT_MOTION_BIG_THREE_AUDIT.md and original research documents. This ledger supplements, not replaces, those requirements.
 
 ## Rules
