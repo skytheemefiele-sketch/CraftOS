@@ -1159,6 +1159,11 @@ try {
   };
   assert.equal(await page.getByRole('img',{name:'Layer and bone parent connections; editable controls follow'}).count(),1,'connection topology is visible');
   const unmaskedAlpha=await graphExport();
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  await page.getByLabel('Graph opacity of Drawing 1',{exact:true}).fill('1');
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  const fullOpacityAlpha=await graphExport();
+  assert.ok(fullOpacityAlpha>unmaskedAlpha,'graph opacity changes exported alpha');
   assert.ok(unmaskedAlpha>0,'unmasked drawing exports visible pixels');
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByLabel('Graph mask of Drawing 1',{exact:true}).check();
