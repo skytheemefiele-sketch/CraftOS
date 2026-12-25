@@ -15,6 +15,8 @@
 
 - [CI 51696481340](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51696481340) passed at `faf54ddfcb1fae624a760405ceb2c9572a5f3e80`, including desktop and emulated mobile hub navigation, no horizontal overflow on tested routes, and admin shell rendering. This is not physical-device or authenticated admin acceptance.
 
+- [CI 51696874607](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51696874607) at `13cb640a4b360a191a961b1a57609be141119d6b`: tests, typecheck and build passed; browser runtime installation and browser acceptance still in progress at last check. Production offline shell test added in `75daee8c64e5cc857f4a33bf4ab7890d5bb12ce3`; no result observed yet.
+
 ## A — Documentation
 Current checkpoint added to BUILD_STATUS, ACCEPTANCE_CHECKLIST, REMAINING_WORK and FINAL_HANDOFF. Historical records retained. PLAN and research documents remain requirements, not proof of delivery. Reconcile remaining platform-specific requirements below before final handoff.
 
@@ -26,9 +28,9 @@ Status meanings: recorded pass = evidence at baseline; pending = no sufficient i
 | Studio automated and Chromium workspace | Recorded pass | CI above; 95-criterion ledger |
 | Physical touch/stylus | Provisional | P0-15 owner waiver; test real phone/tablet/stylus later |
 | Hub routes and onboarding | Partial | Desktop and emulated mobile Home/Create/Learn/Earn/Wallet navigation, history, paused Earn and admin shell passed in CI 51696481340; onboarding and authenticated admin acceptance remain |
-| Local projects and recovery | Pending | Create/edit/save/reload/restore; test offline shell and reconnect |
+| Local projects and recovery | Pending | Existing workspace browser acceptance covers save/reload, copy and recovery UI. Production offline shell/reconnect test added at `75daee8`; CI pending. Full offline editing and sync not verified. |
 | Cloud sync and assets | External | Test revisions, Keep Local/Keep Cloud, upload/download, quotas and reopen with configured staging services |
-| Learn | Pending | Six lessons/progress present; confirm Remix Shot clone and practice workflow |
+| Learn | Pending | Public lesson expansion, objectives, practice and signed-out completion test added at `13cb640`; CI pending. Authenticated progress and Remix Shot clone still require acceptance. |
 | Export | Pending | Browser acceptance exists; verify actual MP4/WebM output and fallback on supported devices, audio and memory limits |
 | Wallet/ledger | Pending | Validate bucket ordering, holds, settlement, expiry, refunds, chargeback handling and idempotency with test data |
 | Payments | External | Sandbox provider callbacks, receipts, duplicate events and reconciliation before live payments |
