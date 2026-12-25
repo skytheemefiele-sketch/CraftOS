@@ -43,3 +43,13 @@ jobs:
             sleep 1
           done
           node e2e/hub-acceptance.mjs
+      - name: Production offline shell acceptance
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4174 --strictPort > /tmp/craftos-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4174/create > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/offline-shell-acceptance.mjs
