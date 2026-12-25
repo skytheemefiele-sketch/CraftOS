@@ -13,6 +13,8 @@
 
 - [CI 51696124223](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51696124223) passed at `31a970bb6f603e273997e209fa8dc9bea25fc308`, including workspace and new hub browser smoke acceptance. Hub smoke covers desktop navigation, history, Create/Learn/Wallet route headings and paused Earn, not provider-backed workflows.
 
+- [CI 51696481340](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51696481340) passed at `faf54ddfcb1fae624a760405ceb2c9572a5f3e80`, including desktop and emulated mobile hub navigation, no horizontal overflow on tested routes, and admin shell rendering. This is not physical-device or authenticated admin acceptance.
+
 ## A — Documentation
 Current checkpoint added to BUILD_STATUS, ACCEPTANCE_CHECKLIST, REMAINING_WORK and FINAL_HANDOFF. Historical records retained. PLAN and research documents remain requirements, not proof of delivery. Reconcile remaining platform-specific requirements below before final handoff.
 
@@ -23,7 +25,7 @@ Status meanings: recorded pass = evidence at baseline; pending = no sufficient i
 |---|---|---|
 | Studio automated and Chromium workspace | Recorded pass | CI above; 95-criterion ledger |
 | Physical touch/stylus | Provisional | P0-15 owner waiver; test real phone/tablet/stylus later |
-| Hub routes and onboarding | Partial | Desktop Home/Create/Learn/Earn/Wallet navigation, history and paused Earn passed in CI 51696124223; responsive, onboarding and admin acceptance remain |
+| Hub routes and onboarding | Partial | Desktop and emulated mobile Home/Create/Learn/Earn/Wallet navigation, history, paused Earn and admin shell passed in CI 51696481340; onboarding and authenticated admin acceptance remain |
 | Local projects and recovery | Pending | Create/edit/save/reload/restore; test offline shell and reconnect |
 | Cloud sync and assets | External | Test revisions, Keep Local/Keep Cloud, upload/download, quotas and reopen with configured staging services |
 | Learn | Pending | Six lessons/progress present; confirm Remix Shot clone and practice workflow |
