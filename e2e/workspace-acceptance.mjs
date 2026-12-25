@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:1000}});
-page.on('console',msg=>{if(msg.text().startsWith('VECTOR_'))console.log(msg.text());});
 const base = process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173';
 try {
   await page.goto(base+'/create');
@@ -727,10 +726,6 @@ try {
   await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
   await drag(.25,.25,.75,.75);
   await page.getByText('1 SELECTED',{exact:true}).waitFor();
-  console.log('SELECTION_IMMEDIATE',JSON.stringify(await page.evaluate(()=>({
-    selected:document.querySelector('.selection-tools')?.outerHTML.slice(0,4500),
-    tabs:document.querySelector('[aria-label="Properties context"]')?.outerHTML
-  }))));
   await page.getByLabel('Selection left',{exact:true}).waitFor();
   await page.getByLabel('Selection left',{exact:true}).fill('0.3');
   await page.getByLabel('Selection left',{exact:true}).press('Tab');
@@ -1208,14 +1203,4 @@ try {
   assert.deepEqual(await touch.evaluate(()=>window.__touchEvents),[['pointerdown','touch'],['pointercancel','touch']]);
   await touch.close();
   console.log('P0-15: coarse-pointer targets and cancellation in Chromium emulation');
-} catch (error) {
-  console.log('FAILURE UI', JSON.stringify(await page.evaluate(() => ({
-    selection: document.querySelector('.selection-tools')?.outerHTML.slice(0, 5000),
-    inspector: document.querySelector('#studio-inspector')?.getBoundingClientRect().toJSON(),
-    stage: document.querySelector('canvas.rig-canvas')?.getBoundingClientRect().toJSON(),
-    active: document.querySelector('.rail-button.active')?.outerHTML
-  }))));
-  const shot=await page.screenshot({type:'jpeg',quality:45});
-  console.log('STUDIO_FAILURE:' + shot.toString('base64'));
-  throw error;
 } finally { await browser.close(); }
