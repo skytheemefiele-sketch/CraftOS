@@ -8,7 +8,8 @@
     "build": "node --check server/index.js && tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "typecheck": "tsc -b --pretty",
-    "start": "node server/index.js"
+    "start": "node server/index.js",
+    "test": "node --test"
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",

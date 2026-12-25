@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+const source=await readFile(new URL('../src/frameArchive.ts',import.meta.url),'utf8');
+const compiled=ts.transpileModule(source,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const {crc32,frameArchive}=await import('data:text/javascript;base64,'+Buffer.from(compiled).toString('base64'));
+test('CRC32 matches standard test vector',()=>assert.equal(crc32(new TextEncoder().encode('123456789')),0xcbf43926));
+test('frame archive contains local records and a central directory',async()=>{
+  const zip=await frameArchive([{name:'frame-00000.png',blob:new Blob(['example'])}]);
+  const bytes=new Uint8Array(await zip.arrayBuffer()),v=new DataView(bytes.buffer);
+  assert.equal(v.getUint32(0,true),0x04034b50);
+  assert.equal(v.getUint32(14,true),crc32(new TextEncoder().encode('example')));
+  const end=bytes.length-22;
+  assert.equal(v.getUint32(end,true),0x06054b50);
+  assert.equal(v.getUint16(end+10,true),1);
+  const central=v.getUint32(end+16,true);
+  assert.equal(v.getUint32(central,true),0x02014b50);
+  assert.equal(v.getUint32(central+42,true),0);
+});

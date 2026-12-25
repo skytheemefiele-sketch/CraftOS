@@ -2,7 +2,7 @@ name: CraftOS CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, craftos/build-2026-12-23]
   pull_request:
     branches: [main]
 
@@ -16,5 +16,40 @@ jobs:
           node-version: 20
       - run: npm install
       - run: node --check server/index.js
+      - run: npm test
       - run: npm run typecheck
       - run: npm run build
+      - name: Install browser acceptance runtime
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Workspace browser acceptance
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/create > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/workspace-acceptance.mjs
+      - name: Hub browser smoke acceptance
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-hub-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/hub-acceptance.mjs
+      - name: Production offline shell acceptance
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4174 --strictPort > /tmp/craftos-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4174/create > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/offline-shell-acceptance.mjs

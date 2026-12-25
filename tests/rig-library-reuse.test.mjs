@@ -1,0 +1,20 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';
+import ts from 'typescript';
+const src=await readFile(new URL('../src/studioLibrary.ts',import.meta.url),'utf8');
+const js=ts.transpileModule(src,{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+const lib=await import('data:text/javascript;base64,'+Buffer.from(js).toString('base64'));
+test('P1-27: rig library round trip and independent instantiation',()=>{
+ const data=new Map();
+ globalThis.localStorage={getItem:k=>data.get(k)??null,setItem:(k,v)=>data.set(k,v)};
+ const bones=[{id:'a',name:'Root',parentId:null,start:{x:.1,y:.2},end:{x:.4,y:.2},angle:0,length:.3},{id:'b',name:'Child',parentId:'a',start:{x:.4,y:.2},end:{x:.6,y:.2},angle:0,length:.2}];
+ lib.writeLibrary([{id:'rig',name:'Test rig',kind:'rig',bones}]);
+ const saved=lib.readLibrary()[0];
+ assert.equal(saved.kind,'rig');
+ let n=0;const a=lib.instantiateLibraryRig(saved.bones,()=>String(++n));
+ const b=lib.instantiateLibraryRig(saved.bones,()=>String(++n));
+ assert.equal(a[1].parentId,a[0].id);assert.equal(b[1].parentId,b[0].id);
+ assert.notEqual(a[0].id,b[0].id);assert.notEqual(a[0].id,'a');
+ a[0].start.x=.9;assert.equal(b[0].start.x,.1);assert.equal(lib.readLibrary()[0].bones[0].start.x,.1);
+});
