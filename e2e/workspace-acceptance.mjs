@@ -141,7 +141,9 @@ try {
   await menu('Tool properties');
   assert.equal(await page.getByLabel('Eraser pressure',{exact:true}).isChecked(),true);
   await menu('Tool properties',false);
+  await menu('Tool properties');
   await page.getByRole('button',{name:'Reset eraser',exact:true}).click();
+  await menu('Tool properties',false);
   await page.getByRole('button',{name:'Select tool',exact:true}).click();
   await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Document settings',exact:true}).click();
