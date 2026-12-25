@@ -1202,4 +1202,14 @@ try {
   assert.deepEqual(await touch.evaluate(()=>window.__touchEvents),[['pointerdown','touch'],['pointercancel','touch']]);
   await touch.close();
   console.log('P0-15: coarse-pointer targets and cancellation in Chromium emulation');
+} catch (error) {
+  console.log('FAILURE UI', JSON.stringify(await page.evaluate(() => ({
+    selection: document.querySelector('.selection-tools')?.outerHTML.slice(0, 5000),
+    inspector: document.querySelector('#studio-inspector')?.getBoundingClientRect().toJSON(),
+    stage: document.querySelector('canvas.rig-canvas')?.getBoundingClientRect().toJSON(),
+    active: document.querySelector('.rail-button.active')?.outerHTML
+  }))));
+  const shot=await page.screenshot({type:'jpeg',quality:45});
+  console.log('STUDIO_FAILURE:' + shot.toString('base64'));
+  throw error;
 } finally { await browser.close(); }
