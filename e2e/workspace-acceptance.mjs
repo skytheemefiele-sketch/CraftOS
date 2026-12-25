@@ -1112,6 +1112,7 @@ try {
   await undo.click();
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
   await redo.click();
+  await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Undo')?.disabled);
   await page.keyboard.press('Control+z');
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
   await page.keyboard.press('Control+Shift+z');
