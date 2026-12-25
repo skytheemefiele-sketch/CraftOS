@@ -29,7 +29,18 @@ try {
   await page.getByRole('heading', { name: 'Learn the craft' }).waitFor();
   await page.goto(base + '/wallet');
   await page.getByRole('heading', { name: 'Your wallet' }).waitFor();
-  console.log('Hub route, navigation, history and paused Earn smoke checks passed.');
+  await page.goto(base + '/admin');
+  await page.getByRole('heading', { name: 'Admin control room' }).waitFor();
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  await mobile.goto(base + '/');
+  for (const [name, path, heading] of routes) {
+    await mobile.locator('.hub-nav').getByRole('button', { name, exact: true }).click();
+    await mobile.waitForURL(base + path);
+    await mobile.getByRole('heading', { name: heading, exact: true }).waitFor();
+    assert.ok(await mobile.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'No horizontal overflow on ' + path);
+  }
+  await mobile.close();
+  console.log('Hub desktop/mobile navigation, history, admin shell and paused Earn smoke checks passed.');
 } finally {
   await browser.close();
 }
