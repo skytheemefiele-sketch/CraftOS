@@ -9,6 +9,8 @@
 - [Studio ledger](CRAFTOS_95_CRITERIA_LEDGER.md) remains the criterion-level record. Historical notes in the other documents are not current status.
 - Original blueprint and research attachments were not independently re-opened in this pass; repository PLAN and research documents are the available requirements baseline.
 
+- [CI 51695787280](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51695787280) passed on `6f5408655e542c0a871162d0ad1b5035c3e926cf`: server syntax, tests, typecheck, build and workspace browser acceptance. This is the documentation checkpoint, not full platform acceptance.
+
 ## A — Documentation
 Current checkpoint added to BUILD_STATUS, ACCEPTANCE_CHECKLIST, REMAINING_WORK and FINAL_HANDOFF. Historical records retained. PLAN and research documents remain requirements, not proof of delivery. Reconcile remaining platform-specific requirements below before final handoff.
 
