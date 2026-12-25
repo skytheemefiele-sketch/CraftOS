@@ -33,3 +33,13 @@ jobs:
             sleep 1
           done
           node e2e/workspace-acceptance.mjs
+      - name: Hub browser smoke acceptance
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-hub-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/hub-acceptance.mjs
