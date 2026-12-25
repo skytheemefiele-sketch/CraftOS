@@ -726,6 +726,7 @@ try {
   }
   // Give the real-time recorder a full second to emit frames.
   await page.locator('.timeline-foot').getByRole('spinbutton').nth(1).fill('2');
+  await menu('Export',true);
   await page.getByLabel('Include audio in video').uncheck();
   const webmDownload=page.waitForEvent('download');
   await page.getByRole('button',{name:'Export video',exact:true}).click();
@@ -736,7 +737,6 @@ try {
     page.waitForEvent('download',{timeout:30000}).then(download=>({download})).catch(()=>({timeout:true})),
     page.locator('.cloud-error').filter({hasText:'MP4 export unavailable'}).waitFor({timeout:30000}).then(()=>({unsupported:true})).catch(()=>({timeout:true}))
   ]);
-  await menu('Export',true);
   await page.getByRole('button',{name:'Export MP4',exact:true}).click();
   await menu('Export',false);
   const mp4=await mp4Result;
