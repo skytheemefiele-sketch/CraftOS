@@ -226,7 +226,6 @@ try {
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
   await menu('Tool properties');
   const spacing=page.getByLabel('Brush spacing',{exact:true});
-  await menu('Tool properties',false);
   await spacing.fill('0.65');
   await menu('Tool properties');
   await page.getByLabel('Live stabilization lag',{exact:true}).fill('0.45');
@@ -246,8 +245,8 @@ try {
   await menu('Tool properties',false);
   await page.getByRole('button',{name:'Pencil tool',exact:true}).click();
   await page.getByRole('button',{name:'Brush tool',exact:true}).click();
-  assert.equal(await spacing.inputValue(),'0.65');
   await menu('Tool properties');
+  assert.equal(await spacing.inputValue(),'0.65');
   assert.equal(await page.getByLabel('Live stabilization lag',{exact:true}).inputValue(),'0.45');
   await menu('Tool properties',false);
   await menu('Tool properties');
@@ -258,9 +257,7 @@ try {
   await menu('Tool properties',false);
   await menu('Tool properties');
   await page.getByRole('button',{name:'Load project brushes',exact:true}).click();
-  await menu('Tool properties',false);
   assert.equal(await spacing.inputValue(),'0.65');
-  await menu('Tool properties');
   assert.equal(await page.getByLabel('Brush tip',{exact:true}).inputValue(),'square');
   await menu('Tool properties',false);
   await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
