@@ -1131,7 +1131,40 @@ try {
   assert.equal(await page.getByLabel('Graph blend of Drawing 1',{exact:true}).inputValue(),'multiply');
   await page.getByLabel('Graph opacity of Drawing 1',{exact:true}).fill('0.5');
   assert.equal(await page.getByLabel('Drawing 1 opacity',{exact:true}).inputValue(),'0.5');
-  console.log('P4-03 / P4-04: graph compositing controls and history');
+  // Exported pixels must respond to graph mask edits, not just inspector values.
+  await page.getByLabel('Graph mask of Drawing 1',{exact:true}).uncheck();
+  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  const graphCanvas=page.locator('canvas.rig-canvas');
+  await graphCanvas.scrollIntoViewIfNeeded();
+  const gb=await graphCanvas.boundingBox();assert.ok(gb);
+  await page.mouse.move(gb.x+gb.width*.03,gb.y+gb.height*.45);
+  await page.mouse.down();
+  await page.mouse.move(gb.x+gb.width*.3,gb.y+gb.height*.45,{steps:12});
+  await page.mouse.up();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  await page.getByLabel('Transparent PNG',{exact:true}).check();
+  const graphExport=async()=>{
+    const dl=page.waitForEvent('download');
+    await page.getByRole('button',{name:'PNG',exact:true}).click();
+    const file=await dl;
+    const bytes=await readFile(await file.path());
+    return page.evaluate(async(base64)=>{
+      const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+base64)).blob());
+      const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
+      const ctx=c.getContext('2d');ctx.drawImage(image,0,0);
+      const data=ctx.getImageData(0,0,c.width,c.height).data;
+      let alpha=0;for(let i=3;i<data.length;i+=4)alpha+=data[i];
+      return alpha;
+    },bytes.toString('base64'));
+  };
+  const unmaskedAlpha=await graphExport();
+  assert.ok(unmaskedAlpha>0,'unmasked drawing exports visible pixels');
+  await page.getByRole('tab',{name:'Object',exact:true}).click();
+  await page.getByLabel('Graph mask of Drawing 1',{exact:true}).check();
+  await page.getByRole('tab',{name:'Document',exact:true}).click();
+  const maskedAlpha=await graphExport();
+  assert.ok(maskedAlpha<unmaskedAlpha,'graph clip mask changes exported pixels');
+  console.log('P4-03 / P4-04: graph compositing controls, history and exported mask pixels');
   console.log('P4-10: layer history, redo and workspace density');
   // Coarse-pointer emulation checks hit targets and cancellation, not physical stylus hardware.
   const touch=await browser.newPage({viewport:{width:1024,height:900},hasTouch:true});
