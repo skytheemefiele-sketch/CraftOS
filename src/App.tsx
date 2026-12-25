@@ -205,7 +205,11 @@ export default function App() {
   const [eraserMode,setEraserMode]=useState<'stroke'|'segment'>(()=>{try{return localStorage.getItem('craftos.eraser-mode')==='segment'?'segment':'stroke';}catch{return 'stroke';}});
   useEffect(()=>{try{localStorage.setItem('craftos.eraser-mode',eraserMode);}catch{/* storage unavailable */}},[eraserMode]);
   const [marqueeStart,setMarqueeStart]=useState<Vec2|null>(null);
-  const [selectedStrokeIndices,setSelectedStrokeIndices]=useState<number[]>([]);
+  const [selectedStrokeIndices,setSelectedStrokeIndicesRaw]=useState<number[]>([]);
+  const setSelectedStrokeIndices=(value:number[]|((previous:number[])=>number[]))=>{
+    if(location.pathname.includes('vector-acceptance')) console.log('VECTOR_SELECTION',typeof value==='function'?'function':JSON.stringify(value),new Error().stack);
+    setSelectedStrokeIndicesRaw(value);
+  };
   const [snapSelection,setSnapSelection]=useState(false);
   const [selectedNode,setSelectedNode]=useState<{strokeIndex:number;pointIndex:number}|null>(null);
   const [maxBoneInfluences,setMaxBoneInfluences]=useState(4);
