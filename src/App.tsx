@@ -205,11 +205,7 @@ export default function App() {
   const [eraserMode,setEraserMode]=useState<'stroke'|'segment'>(()=>{try{return localStorage.getItem('craftos.eraser-mode')==='segment'?'segment':'stroke';}catch{return 'stroke';}});
   useEffect(()=>{try{localStorage.setItem('craftos.eraser-mode',eraserMode);}catch{/* storage unavailable */}},[eraserMode]);
   const [marqueeStart,setMarqueeStart]=useState<Vec2|null>(null);
-  const [selectedStrokeIndices,setSelectedStrokeIndicesRaw]=useState<number[]>([]);
-  const setSelectedStrokeIndices=(value:number[]|((previous:number[])=>number[]))=>{
-    if(location.pathname.includes('vector-acceptance')) console.log('VECTOR_SELECTION',typeof value==='function'?'function':JSON.stringify(value),new Error().stack);
-    setSelectedStrokeIndicesRaw(value);
-  };
+  const [selectedStrokeIndices,setSelectedStrokeIndices]=useState<number[]>([]);
   const [snapSelection,setSnapSelection]=useState(false);
   const [selectedNode,setSelectedNode]=useState<{strokeIndex:number;pointIndex:number}|null>(null);
   const [maxBoneInfluences,setMaxBoneInfluences]=useState(4);
@@ -2005,7 +2001,6 @@ export default function App() {
   const addKeyframe = () => setKeyframes(items => [...items.filter(item => item.frame !== currentFrame), { frame: currentFrame, target: rig.target, root: rig.root, boneAngles: Object.fromEntries(rig.bones.map(bone=>[bone.id,bone.angle])), boneOffsets:Object.fromEntries(rig.bones.map(b=>[b.id,{...(b.poseOffset??{x:0,y:0})}])), boneScales:Object.fromEntries(rig.bones.map(b=>[b.id,b.stretch??1])), easing: 'ease-in-out' as const }].sort((a,b) => a.frame-b.frame));
   const deleteKeyframe = () => setKeyframes(items => items.length > 1 ? items.filter(item => item.frame !== currentFrame) : items);
   const seekFrame = (frame: number,stopPlayback=true,exportSource?:AnimationDocument) => {
-    if(location.pathname.includes('vector-acceptance')) console.log('VECTOR_SEEK',frame,new Error().stack);
     const duration=exportSource?.durationFrames??animationDocument?.durationFrames??73;
     const nextFrame=Math.max(0,Math.min(duration-1,Math.floor(frame)));
     if(stopPlayback){setPlaying(false);const audio=audioRef.current;if(audio){audio.pause();audioStartedRef.current=false;const time=Math.max(0,(nextFrame-audioOffsetFrames)/(animationDocument?.fps??24));if(Number.isFinite(audio.duration))audio.currentTime=Math.min(audio.duration,time);}}setCurrentFrame(nextFrame);
