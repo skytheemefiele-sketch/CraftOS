@@ -360,8 +360,7 @@ export default function App() {
       const iw=image.naturalWidth*fit,ih=image.naturalHeight*fit;
       ctx.save();applyArtworkEffect();ctx.globalAlpha=clamp(opacity,0,1);
       ctx.globalCompositeOperation=blendMode==='multiply'?'multiply':blendMode==='screen'?'screen':blendMode==='add'?'lighter':blendMode==='overlay'?'overlay':'source-over';
-      const camera=cameraAt(currentFrame),parallax=layer.parallax??1;
-      const shiftX=(cameraPreview||exporting)?(camera.x-0.5)*(1-parallax):0,shiftY=(cameraPreview||exporting)?(camera.y-0.5)*(1-parallax):0;
+      const shiftX=0,shiftY=0; // Layer parallax is applied to the entire layer before clipping.
       const mesh=meshForLayerFrame(layer.id,currentFrame);
       const drawImageAtRest=()=>{ctx.translate((transform.x+shiftX)*w,(transform.y+shiftY)*h);ctx.rotate(transform.rotation*Math.PI/180);ctx.drawImage(image,-iw/2,-ih/2,iw,ih);};
       if(mesh&&animationDocument?.bones.length){
@@ -591,7 +590,7 @@ export default function App() {
     }
     layers.forEach(rawLayer=>{
       const stackLayer=sampleLayer(studioKeys,currentFrame,rawLayer);
-      ctx.save();const tr=stackLayer.layerTransform??identityLayerTransform();ctx.translate(tr.x*w,tr.y*h);ctx.rotate(tr.rotation*Math.PI/180);ctx.scale(tr.scale,tr.scale);ctx.translate(-w/2,-h/2);applyLayerClip(stackLayer);
+      ctx.save();if(cameraPreview||exporting){const camera=cameraAt(currentFrame),depth=1-(stackLayer.parallax??1);ctx.translate((camera.x-.5)*depth*w,(camera.y-.5)*depth*h);}const tr=stackLayer.layerTransform??identityLayerTransform();ctx.translate(tr.x*w,tr.y*h);ctx.rotate(tr.rotation*Math.PI/180);ctx.scale(tr.scale,tr.scale);ctx.translate(-w/2,-h/2);applyLayerClip(stackLayer);
       drawRasterLayer(stackLayer);
       strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
       const layerId=stroke.layerId??layers[0]?.id;
@@ -742,6 +741,7 @@ export default function App() {
       layers.forEach(rawLayer=>{
         const stackLayer=sampleLayer(studioKeys,currentFrame,rawLayer);
         ctx.save();
+        if(cameraPreview||exporting){const camera=cameraAt(currentFrame),depth=1-(stackLayer.parallax??1);ctx.translate((camera.x-.5)*depth*w,(camera.y-.5)*depth*h);}
         const tr=stackLayer.layerTransform??identityLayerTransform();
         ctx.translate(tr.x*w,tr.y*h);ctx.rotate(tr.rotation*Math.PI/180);ctx.scale(tr.scale,tr.scale);ctx.translate(-w/2,-h/2);
         applyLayerClip(stackLayer);
@@ -2429,7 +2429,7 @@ export default function App() {
               <div className="layer-edit"><input aria-label="Layer name" value={layer.name} onChange={event=>updateLayer(layer.id,{name:event.target.value})}/><label>Opacity <input aria-label={layer.name+' opacity'} type="range" min="0" max="1" step="0.05" value={layer.opacity} onChange={event=>updateLayer(layer.id,{opacity:Number(event.target.value)})}/></label><label>Blend <select aria-label={layer.name+' blend mode'} value={layer.blendMode??'normal'} onChange={event=>updateLayer(layer.id,{blendMode:event.target.value as NonNullable<SceneLayer['blendMode']>})}><option value="normal">Normal</option><option value="multiply">Multiply</option><option value="screen">Screen</option><option value="add">Add</option><option value="overlay">Overlay</option></select></label></div>
               <div className="layer-edit"><button className="small-action" onClick={()=>keyLayerStudio(layer)}>Key transform / opacity</button>{(['x','y','scale','rotation'] as const).map(field=><label key={field}>Layer {field} <input aria-label={layer.name+' layer '+field} type="number" step={field==='rotation'?1:0.05} min={field==='scale'?0.01:undefined} value={(layer.layerTransform??identityLayerTransform())[field]} onChange={e=>updateLayer(layer.id,{layerTransform:{...(layer.layerTransform??identityLayerTransform()),[field]:field==='scale'?Math.max(.01,Number(e.target.value)):Number(e.target.value)}})}/></label>)}<button className="small-action" onClick={()=>updateLayer(layer.id,{layerTransform:undefined})}>Reset transform</button></div>
               <div className="layer-edit"><label><input aria-label={layer.name+' rectangular clip'} type="checkbox" checked={!!layer.clipRect} onChange={e=>updateLayer(layer.id,{clipRect:e.target.checked?{x:0.1,y:0.1,width:0.8,height:0.8}:undefined})}/> Clip mask</label>{layer.clipRect&&<select aria-label={layer.name+' mask shape'} value={layer.maskShape??'rect'} onChange={e=>updateLayer(layer.id,{maskShape:e.target.value as 'rect'|'ellipse'})}><option value="rect">Rectangle</option><option value="ellipse">Ellipse</option></select>}{layer.clipRect&&(['x','y','width','height'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' clip '+field} type="number" min="0" max="1" step=".01" value={layer.clipRect![field]} onChange={e=>updateLayer(layer.id,{clipRect:{...layer.clipRect!,[field]:clamp(Number(e.target.value),0,1)}})}/></label>)}</div>
-              {layer.imageDataUrl&&<div className="layer-edit"><label>Parallax <input aria-label={layer.name+' parallax'} type="number" min="0" max="2" step="0.1" value={layer.parallax??1} onChange={event=>updateLayer(layer.id,{parallax:Math.max(0,Math.min(2,Number(event.target.value)))})}/></label></div>}
+              {<div className="layer-edit"><label>Parallax <input aria-label={layer.name+' parallax'} type="number" min="0" max="2" step="0.1" value={layer.parallax??1} onChange={event=>updateLayer(layer.id,{parallax:Math.max(0,Math.min(2,Number(event.target.value)))})}/></label></div>}
               {layer.imageDataUrl&&<div className="layer-edit">{(['x','y','scale','rotation'] as const).map(field=><label key={field}>{field} <input aria-label={layer.name+' image '+field} type="number" step={field==='rotation'?1:0.05} value={(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0})[field]} onChange={event=>updateLayer(layer.id,{imageTransform:{...(layer.imageTransform??{x:0.5,y:0.5,scale:1,rotation:0}),[field]:Number(event.target.value)}})}/></label>)}</div>}
               <div className="layer-edit swap-edit"><input aria-label={layer.name+' swap group'} placeholder="Swap group (optional)" value={layer.swapGroup??''} onChange={event=>updateLayer(layer.id,{swapGroup:event.target.value||undefined})}/><input aria-label={layer.name+' swap option'} placeholder="Option name" value={layer.swapOption??''} onChange={event=>updateLayer(layer.id,{swapOption:event.target.value||undefined})}/><select aria-label={layer.name+' parent group'} value={animationDocument?.layers.find(item=>item.id===layer.id)?.parentId??''} onChange={event=>setLayerGroup(layer.id,event.target.value||null)}><option value="">Root</option>{animationDocument?.layers.filter(item=>item.type==='group').map(group=><option key={group.id} value={group.id}>{group.name}</option>)}</select></div>
             </div>;})}
