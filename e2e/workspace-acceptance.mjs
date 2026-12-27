@@ -1083,6 +1083,9 @@ try {
   await page.goto(base+'/motion/closure-batch?preset=blank');
   await page.locator('canvas.rig-canvas').waitFor();
   await menu('Tool properties',true);
+  console.log('Tool menu state:',await page.locator('details.tool-options').evaluate(el=>({open:el.open,html:el.outerHTML.slice(0,700),rect:el.getBoundingClientRect().toJSON()})));
+  await page.locator('details.tool-options[open]').waitFor();
+  await page.getByLabel('Viewport rotation',{exact:true}).waitFor({state:'visible'});
   await page.getByLabel('Viewport rotation',{exact:true}).fill('45');
   assert.equal(await page.getByLabel('Viewport rotation',{exact:true}).inputValue(),'45');
   await page.getByRole('button',{name:'Fit stage',exact:true}).click();
