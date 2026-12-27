@@ -7,6 +7,12 @@ const menu = async (name, open=true) => {
   const details=page.locator('.studio-menu').filter({has:page.locator('summary',{hasText:name})});
   if ((await details.getAttribute('open')!==null)!==open) await details.locator('summary').click();
 };
+const chooseTool = async (p,name) => {
+  const tool=p.getByRole('button',{name,exact:true,includeHidden:true});
+  const family=p.locator('details.rail-family').filter({has:tool});
+  if (!(await family.evaluate(el=>el.open))) await family.locator('summary').click();
+  await tool.click();
+};
 const base = process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173';
 try {
   await page.goto(base+'/create');
@@ -44,7 +50,7 @@ try {
   await width.fill('1280'); assert.equal(await width.inputValue(),'1280');
   await page.getByRole('checkbox',{name:'Transparent document background'}).check();
   await page.getByRole('button',{name:'Project settings'}).click();
-  await page.getByRole('button',{name:'Pan tool'}).click();
+  await chooseTool(page,'Pan tool');
   const canvas=page.locator('canvas.rig-canvas'); const rect=await canvas.boundingBox(); assert.ok(rect);
   await page.mouse.move(rect.x+rect.width/2,rect.y+rect.height/2);
   await page.mouse.down(); await page.mouse.move(rect.x+rect.width/2+50,rect.y+rect.height/2+20,{steps:5}); await page.mouse.up();
@@ -75,9 +81,9 @@ try {
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'Drawing 1',exact:true}).first().waitFor();
   console.log('P0-08: new local project from inspector');
-  await page.getByRole('button',{name:'Select tool',exact:true}).click();
-  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
-  await page.getByRole('button',{name:'Edit vector points',exact:true}).click();
+  await chooseTool(page,'Select tool');
+  await chooseTool(page,'Rig select tool');
+  await chooseTool(page,'Edit vector points');
   await page.getByRole('button',{name:'02 Pose',exact:true}).click();
   console.log('P0-10: distinct object, point, rig and pose tools');
   // Direct links must never silently create a starter character.
@@ -97,7 +103,7 @@ try {
   console.log('P0-09: direct no-preset and named-preset routes');
   await page.goto(base+'/motion/route-context-acceptance');
   await page.locator('canvas.rig-canvas').waitFor();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
   await menu('Tool properties',false);
@@ -108,7 +114,7 @@ try {
   await page.getByLabel('Brush texture',{exact:true}).waitFor();
   await menu('Tool properties',false);
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
-  await page.getByRole('button',{name:'Stroke eraser tool',exact:true}).click();
+  await chooseTool(page,'Stroke eraser tool');
   await menu('Tool properties');
   await page.getByLabel('Eraser preset',{exact:true}).selectOption('fine');
   await menu('Tool properties',false);
@@ -131,7 +137,7 @@ try {
   await page.getByLabel('Eraser pressure',{exact:true}).check();
   await menu('Tool properties',false);
   await page.reload();
-  await page.getByRole('button',{name:'Stroke eraser tool',exact:true}).click();
+  await chooseTool(page,'Stroke eraser tool');
   await menu('Tool properties');
   assert.equal(await page.getByLabel('Eraser mode',{exact:true}).inputValue(),'segment');
   await menu('Tool properties',false);
@@ -144,7 +150,7 @@ try {
   await menu('Tool properties');
   await page.getByRole('button',{name:'Reset eraser',exact:true}).click();
   await menu('Tool properties',false);
-  await page.getByRole('button',{name:'Select tool',exact:true}).click();
+  await chooseTool(page,'Select tool');
   await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Document settings',exact:true}).click();
   assert.equal(await page.getByRole('tab',{name:'Document',exact:true}).getAttribute('aria-selected'),'true');
@@ -154,7 +160,7 @@ try {
   await page.getByLabel('Frame pose interpolation',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Blank cel',exact:true}).waitFor();
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
-  await page.getByRole('button',{name:'Select tool',exact:true}).click();
+  await chooseTool(page,'Select tool');
   assert.equal(await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).count(),1);
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   assert.equal(await page.getByText('DOCUMENT PROPERTIES',{exact:true}).count(),1);
@@ -165,12 +171,12 @@ try {
   await page.getByRole('button',{name:'Blank cel',exact:true}).click();
   await page.getByLabel('Frame pose interpolation',{exact:true}).waitFor();
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
   await menu('Tool properties',false);
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
-  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await chooseTool(page,'Rig select tool');
   const stage=page.locator('canvas.rig-canvas');const box=await stage.boundingBox();assert.ok(box);
   await page.mouse.click(box.x+box.width*.1,box.y+box.height*.1);
   await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
@@ -213,7 +219,7 @@ try {
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'Drawing 1',exact:true}).first().waitFor();
   await page.getByRole('button',{name:'01 Setup',exact:true}).click();
-  assert.equal(await page.getByRole('button',{name:'Add custom bone tool',exact:true}).getAttribute('class').then(c=>c.includes('active')),true);
+  assert.equal(await page.getByRole('button',{name:'Add custom bone tool',exact:true,includeHidden:true}).getAttribute('class').then(c=>c.includes('active')),true);
   await page.getByRole('button',{name:'02 Pose',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'02 Pose',exact:true}).getAttribute('class').then(c=>c.includes('active')),true);
   await page.getByRole('button',{name:'01 Setup',exact:true}).click();
@@ -223,7 +229,7 @@ try {
   // Brush workflow: independent tool settings, persistence and project presets.
   await page.goto(base+'/motion/brush-acceptance');
   await page.locator('canvas.rig-canvas').waitFor();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await menu('Tool properties');
   const spacing=page.getByLabel('Brush spacing',{exact:true});
   await spacing.fill('0.65');
@@ -239,12 +245,12 @@ try {
   await menu('Tool properties');
   await page.getByRole('button',{name:'Save project brushes',exact:true}).click();
   await menu('Tool properties',false);
-  await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
+  await chooseTool(page,'Sketch tool');
   await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).fill('0.15');
   await menu('Tool properties',false);
-  await page.getByRole('button',{name:'Pencil tool',exact:true}).click();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Pencil tool');
+  await chooseTool(page,'Brush tool');
   await menu('Tool properties');
   assert.equal(await spacing.inputValue(),'0.65');
   assert.equal(await page.getByLabel('Live stabilization lag',{exact:true}).inputValue(),'0.45');
@@ -260,7 +266,7 @@ try {
   assert.equal(await spacing.inputValue(),'0.65');
   assert.equal(await page.getByLabel('Brush tip',{exact:true}).inputValue(),'square');
   await menu('Tool properties',false);
-  await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
+  await chooseTool(page,'Sketch tool');
   await menu('Tool properties');
   assert.notEqual(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.65');
   await menu('Tool properties',false);
@@ -268,11 +274,11 @@ try {
   await page.getByLabel('Brush spacing',{exact:true}).fill('0.15');
   await menu('Tool properties',false);
   await page.reload();
-  await page.getByRole('button',{name:'Sketch tool',exact:true}).click();
+  await chooseTool(page,'Sketch tool');
   await menu('Tool properties');
   assert.equal(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.15');
   await menu('Tool properties',false);
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await menu('Tool properties');
   assert.equal(await page.getByLabel('Brush spacing',{exact:true}).inputValue(),'0.65');
   await menu('Tool properties',false);
@@ -348,7 +354,7 @@ try {
   await page.getByRole('button',{name:'Camera preview',exact:true}).click();
   assert.equal(await page.getByLabel('Camera Zoom',{exact:true}).inputValue(),'1.5');
   console.log('P4-01: camera key, zoom, guides and preview controls');
-  await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  await chooseTool(page,'Add custom bone tool');
   await libraryStage.scrollIntoViewIfNeeded();
   const bounds=await libraryStage.boundingBox(); assert.ok(bounds);
   console.log('Canvas hit',await libraryStage.evaluate(el=>{const r=el.getBoundingClientRect();return [r.x,r.y,r.width,r.height,document.elementFromPoint(r.x+r.width*.35,r.y+r.height*.4)?.outerHTML.slice(0,180)];}));
@@ -359,7 +365,7 @@ try {
   await page.waitForTimeout(150);
   await page.mouse.up();
   // Select the bone by its shaft, then its joint, without relying on the hierarchy.
-  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await chooseTool(page,'Rig select tool');
   await libraryStage.scrollIntoViewIfNeeded();
   const boneBox=await libraryStage.boundingBox();assert.ok(boneBox);
   await page.mouse.click(boneBox.x+boneBox.width*.45,boneBox.y+boneBox.height*.45);
@@ -390,7 +396,7 @@ try {
   assert.equal(await page.getByLabel('Custom bone name',{exact:true}).inputValue(),originalBoneName);
   assert.equal(await page.getByLabel('Bone colour',{exact:true}).inputValue(),'#33aa77');
   console.log('P1-23/24: bone colour, branch duplication and safe deletion');
-  await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  await chooseTool(page,'Add custom bone tool');
   await libraryStage.scrollIntoViewIfNeeded();
   const branchBox=await libraryStage.boundingBox();assert.ok(branchBox);
   await page.mouse.move(branchBox.x+branchBox.width*.55,branchBox.y+branchBox.height*.5);
@@ -431,7 +437,7 @@ try {
   await page.getByRole('button',{name:'Delete bone',exact:true}).click();
   console.log('P1-17: snap a new branch to an existing joint');
   // A bone drawn away from all existing joints must create an independent root.
-  await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  await chooseTool(page,'Add custom bone tool');
   await libraryStage.scrollIntoViewIfNeeded();
   let rootBox=await libraryStage.boundingBox();assert.ok(rootBox);
   await page.mouse.move(rootBox.x+rootBox.width*.15,rootBox.y+rootBox.height*.72);
@@ -442,7 +448,7 @@ try {
   const independentRow=page.locator('.bone-row').filter({has:page.getByRole('button',{name:independentName,exact:true})});
   await independentRow.getByText('ROOT',{exact:true}).waitFor();
   // Drag the root base and verify its bind pivot changes, then translate the branch.
-  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await chooseTool(page,'Rig select tool');
   await page.getByRole('button',{name:'Select bones',exact:true}).click();
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
   await page.getByRole('button',{name:independentName,exact:true}).first().click();
@@ -500,7 +506,7 @@ try {
   await dragRig(poseMid,{x:poseMid.x-.02,y:poseMid.y+.035});
   assert.ok(Math.abs(Number(await page.getByLabel('Custom bone rotation',{exact:true}).inputValue())-poseAngle)>.05,'pose drag rotates bone');
   await page.getByRole('button',{name:'01 Setup',exact:true}).click();
-  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await chooseTool(page,'Rig select tool');
   await page.getByRole('button',{name:'Select bones',exact:true}).click();
   const lock=page.getByLabel('Lock bone',{exact:true}),visible=page.getByLabel('Show bone',{exact:true});
   await lock.check();assert.equal(await lock.isChecked(),true);
@@ -529,7 +535,7 @@ try {
   await page.getByRole('button',{name:'Refresh library',exact:true}).click();
   // The removed asset must not return on refresh.
   assert.equal(await entry.count(),0);
-  await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  await chooseTool(page,'Add custom bone tool');
   await libraryStage.scrollIntoViewIfNeeded();
   const bindBounds=await libraryStage.boundingBox(); assert.ok(bindBounds);
   await page.mouse.move(bindBounds.x+bindBounds.width*.3,bindBounds.y+bindBounds.height*.3);
@@ -538,12 +544,12 @@ try {
   await page.mouse.move(bindBounds.x+bindBounds.width*.5,bindBounds.y+bindBounds.height*.4,{steps:8});
   await page.waitForTimeout(150);
   await page.mouse.up();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await page.mouse.move(bindBounds.x+bindBounds.width*.35,bindBounds.y+bindBounds.height*.45);
   await page.mouse.down();
   await page.mouse.move(bindBounds.x+bindBounds.width*.65,bindBounds.y+bindBounds.height*.65,{steps:12});
   await page.mouse.up();
-  await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
+  await chooseTool(page,'Weight paint tool');
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   try { await page.getByText('Mesh bound. Select a bone, then paint vertex weights on the canvas.',{exact:true}).waitFor({timeout:5000}); } catch(e) { console.log('Mesh binding diagnostic:',(await page.locator('body').innerText()).slice(-12000)); throw e; }
   const boneSelect=page.getByLabel('Weight paint bone',{exact:true});
@@ -598,7 +604,7 @@ try {
   const secondLayer=page.locator('.layer-stack .layer-card').last();
   const secondName=await secondLayer.getByLabel('Layer name',{exact:true}).inputValue();
   assert.notEqual(firstName,secondName);
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await libraryStage.scrollIntoViewIfNeeded();
   const multiBounds=await libraryStage.boundingBox();assert.ok(multiBounds);
   await page.mouse.move(multiBounds.x+multiBounds.width*.2,multiBounds.y+multiBounds.height*.2);
@@ -608,7 +614,7 @@ try {
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByLabel(firstName+' select for binding',{exact:true}).check();
   await page.getByLabel(secondName+' select for binding',{exact:true}).check();
-  await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
+  await chooseTool(page,'Weight paint tool');
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
   await page.getByRole('button',{name:'Bind artwork mesh',exact:true}).click();
   await page.getByRole('tab',{name:'Object',exact:true}).click();
@@ -752,7 +758,7 @@ try {
   // Camera export must transform the actual artwork, not just the preview UI.
   await page.goto(base+'/motion/camera-fidelity?preset=blank');
   const cameraStage=page.locator('canvas.rig-canvas');await cameraStage.waitFor();
-  await page.getByRole('button',{name:'Rectangle tool',exact:true}).click();
+  await chooseTool(page,'Rectangle tool');
   await cameraStage.scrollIntoViewIfNeeded();
   await page.waitForTimeout(500);
   const cb=await cameraStage.boundingBox();assert.ok(cb);
@@ -795,7 +801,7 @@ try {
   // Vector workflow: select, transform, fill, sample, cut and lasso real artwork.
   await page.goto(base+'/motion/vector-acceptance?preset=blank');
   const vectorStage=page.locator('canvas.rig-canvas');await vectorStage.waitFor();
-  await page.getByRole('button',{name:'Rectangle tool',exact:true}).click();
+  await chooseTool(page,'Rectangle tool');
   await vectorStage.scrollIntoViewIfNeeded();await page.waitForTimeout(300);
   const vb=await vectorStage.boundingBox();assert.ok(vb);
   const v=(x,y)=>[vb.x+vb.width*x,vb.y+vb.height*y];
@@ -809,12 +815,12 @@ try {
   await page.getByLabel('Selection left',{exact:true}).press('Tab');
   assert.ok(Math.abs(Number(await page.getByLabel('Selection left',{exact:true}).inputValue())-.3)<.005);
   await page.getByLabel('Snap movement to 5% grid').check();
-  await page.getByRole('button',{name:'Select tool',exact:true}).click();
+  await chooseTool(page,'Select tool');
   await drag(.35,.35,.43,.35);
   const snapped=Number(await page.getByLabel('Selection left',{exact:true}).inputValue());
   assert.ok(Math.abs(snapped*20-Math.round(snapped*20))<.1,'selection movement snaps to grid');
   // Interactive handles operate on the same selected vector geometry.
-  await page.getByRole('button',{name:'Select tool',exact:true}).click();
+  await chooseTool(page,'Select tool');
   const boundsValue=async field=>Number(await page.getByLabel('Selection '+field,{exact:true}).inputValue());
   const handlePoint=async mode=>{
     const [left,top,width,height]=await Promise.all(['left','top','width','height'].map(boundsValue));
@@ -835,12 +841,12 @@ try {
   console.log('P1-08: interactive move, scale, rotate and skew handles');
   await page.getByRole('button',{name:'Skew',exact:true}).click();
   await page.getByRole('button',{name:'↶ 15°',exact:true}).click();
-  await page.getByRole('button',{name:'Rectangle tool',exact:true}).click();
+  await chooseTool(page,'Rectangle tool');
   await drag(.1,.1,.3,.3);
-  await page.getByRole('button',{name:'Fill closed shape tool',exact:true}).click();
+  await chooseTool(page,'Fill closed shape tool');
   const stageClick=async(x,y)=>{await vectorStage.scrollIntoViewIfNeeded();const b=await vectorStage.boundingBox();assert.ok(b);await page.mouse.click(b.x+b.width*x,b.y+b.height*y);};
   await stageClick(.2,.2);
-  await page.getByRole('button',{name:'Eyedropper tool',exact:true}).click();
+  await chooseTool(page,'Eyedropper tool');
   await stageClick(.1,.1);
   const ink=page.getByLabel('Ink',{exact:true});
   const sampled=await ink.inputValue();
@@ -855,14 +861,14 @@ try {
   assert.ok(vectorDoc.scene.drawings.some(d=>d.fillColor===sampled),'fill colour persisted on artwork: '+JSON.stringify({sampled,drawings:vectorDoc.scene.drawings.map(d=>({fill:d.fillColor,n:d.points.length,first:d.points[0],last:d.points.at(-1)}))}));
   await page.getByRole('button',{name:'Cut vector stroke',exact:true}).click();
   // Cut a separate straight line so the hit location is deterministic.
-  await page.getByRole('button',{name:'Line tool',exact:true}).click();
+  await chooseTool(page,'Line tool');
   await drag(.25,.8,.75,.8);
   await page.getByRole('button',{name:'Cut vector stroke',exact:true}).click();
   await page.mouse.click(...v(.5,.8));
   await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
   await drag(.15,.73,.85,.87);
   await page.getByText('2 SELECTED',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'Lasso selection tool',exact:true}).click();
+  await chooseTool(page,'Lasso selection tool');
   await page.mouse.move(...v(.15,.72));await page.mouse.down();
   for(const [x,y] of [[.85,.72],[.85,.9],[.15,.9],[.15,.72]])await page.mouse.move(...v(x,y),{steps:8});
   await page.mouse.up();
@@ -873,13 +879,13 @@ try {
   await page.goto(base+'/motion/shape-acceptance?preset=blank');
   const shapeStage=page.locator('canvas.rig-canvas');await shapeStage.waitFor();
   const shapeClick=async(x,y)=>{await shapeStage.scrollIntoViewIfNeeded();const b=await shapeStage.boundingBox();assert.ok(b);await page.mouse.click(b.x+b.width*x,b.y+b.height*y);};
-  await page.getByRole('button',{name:'polyline tool',exact:true}).click();
+  await chooseTool(page,'polyline tool');
   await shapeClick(.15,.15);await shapeClick(.3,.2);await shapeClick(.4,.15);
   await page.getByRole('button',{name:'Finish shape',exact:true}).click();
-  await page.getByRole('button',{name:'polygon tool',exact:true}).click();
+  await chooseTool(page,'polygon tool');
   await shapeClick(.5,.2);await shapeClick(.7,.2);await shapeClick(.6,.4);
   await page.getByRole('button',{name:'Finish shape',exact:true}).click();
-  await page.getByRole('button',{name:'freeform tool',exact:true}).click();
+  await chooseTool(page,'freeform tool');
   await shapeStage.scrollIntoViewIfNeeded();const sb=await shapeStage.boundingBox();assert.ok(sb);
   await page.mouse.move(sb.x+sb.width*.2,sb.y+sb.height*.5);await page.mouse.down();
   for(const [x,y] of [[.3,.5],[.35,.6],[.25,.65],[.2,.5]])await page.mouse.move(sb.x+sb.width*x,sb.y+sb.height*y,{steps:5});
@@ -899,7 +905,7 @@ try {
   // Brush, pencil and eraser: actual artwork creation and segment removal.
   await page.goto(base+'/motion/ink-acceptance?preset=blank');
   const inkStage=page.locator('canvas.rig-canvas');await inkStage.waitFor();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
   await menu('Tool properties',false);
@@ -908,7 +914,7 @@ try {
   const iv=(x,y)=>[ib.x+ib.width*x,ib.y+ib.height*y];
   const inkDrag=async(x1,y1,x2,y2)=>{await page.mouse.move(...iv(x1,y1));await page.mouse.down();await page.mouse.move(...iv(x2,y2),{steps:16});await page.mouse.up();};
   await inkDrag(.2,.3,.8,.3);
-  await page.getByRole('button',{name:'Pencil tool',exact:true}).click();
+  await chooseTool(page,'Pencil tool');
   await inkDrag(.2,.65,.8,.65);
   const beforeInk=page.waitForEvent('download');
   await page.getByRole('tab',{name:'Document',exact:true}).click();
@@ -917,7 +923,7 @@ try {
   await menu('Backup',false);
   const beforeDoc=JSON.parse(await readFile(await (await beforeInk).path(),'utf8'));
   assert.equal(beforeDoc.scene.drawings.length,2);
-  await page.getByRole('button',{name:'Stroke eraser tool',exact:true}).click();
+  await chooseTool(page,'Stroke eraser tool');
   await menu('Tool properties');
   await page.getByLabel('Eraser mode',{exact:true}).selectOption('segment');
   await menu('Tool properties',false);
@@ -942,11 +948,11 @@ try {
   // Point editing: insert, move, smooth and remove a node on a straight line.
   await page.goto(base+'/motion/node-acceptance?preset=blank');
   const nodeStage=page.locator('canvas.rig-canvas');await nodeStage.waitFor();
-  await page.getByRole('button',{name:'Line tool',exact:true}).click();
+  await chooseTool(page,'Line tool');
   await nodeStage.scrollIntoViewIfNeeded();const nb=await nodeStage.boundingBox();assert.ok(nb);
   const np=(x,y)=>[nb.x+nb.width*x,nb.y+nb.height*y];
   await page.mouse.move(...np(.2,.5));await page.mouse.down();await page.mouse.move(...np(.8,.5),{steps:12});await page.mouse.up();
-  await page.getByRole('button',{name:'Edit vector points',exact:true}).click();
+  await chooseTool(page,'Edit vector points');
   await nodeStage.scrollIntoViewIfNeeded();const nb2=await nodeStage.boundingBox();assert.ok(nb2);
   await page.mouse.click(nb2.x+nb2.width*.5,nb2.y+nb2.height*.5);
   await page.getByRole('button',{name:'Smooth handles',exact:true}).waitFor();
@@ -958,7 +964,7 @@ try {
   // Endpoint welding through the selection UI, including undo and redo.
   await page.goto(base+'/motion/weld-acceptance?preset=blank');
   const weldStage=page.locator('canvas.rig-canvas');await weldStage.waitFor();
-  await page.getByRole('button',{name:'Line tool',exact:true}).click();
+  await chooseTool(page,'Line tool');
   await weldStage.scrollIntoViewIfNeeded();await page.waitForTimeout(300);
   const wb=await weldStage.boundingBox();assert.ok(wb);
   const wp=(x,y)=>[wb.x+wb.width*x,wb.y+wb.height*y];
@@ -1039,12 +1045,12 @@ try {
   await page.getByRole('tab',{name:'Frame',exact:true}).click();
   await page.getByLabel('Frame pose interpolation',{exact:true}).waitFor();
   await page.getByText('FRAME PROPERTIES',{exact:true}).waitFor();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
   await menu('Tool properties',false);
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
-  await page.getByRole('button',{name:'Select tool',exact:true}).click();
+  await chooseTool(page,'Select tool');
   await page.getByText('Nothing selected. Select artwork or a bone with the corresponding tool.',{exact:true}).waitFor();
   await page.getByText('Onion settings',{exact:true}).click();
   await page.getByLabel('drawing onion previous',{exact:true}).fill('3');
@@ -1068,13 +1074,13 @@ try {
   await page.getByRole('button',{name:'Add scene marker',exact:true}).click();
   await page.getByRole('button',{name:'Beat A · 0',exact:true}).waitFor();
   await page.getByLabel('Remove marker Beat A',{exact:true}).click();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await menu('Tool properties');
   await page.getByLabel('Brush spacing',{exact:true}).waitFor();
   await menu('Tool properties',false);
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
-  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Rig select tool');
+  await chooseTool(page,'Brush tool');
   assert.equal(await page.getByText('BONE HIERARCHY',{exact:false}).count(),0);
   console.log('Viewport rotation, scene markers and contextual inspector');
 
@@ -1118,7 +1124,7 @@ try {
   // Raster binding must deform actual exported pixels, not only the mesh overlay.
   await page.goto(base+'/motion/raster-binding-acceptance?preset=blank');
   const rasterStage=page.locator('canvas.rig-canvas');await rasterStage.waitFor();
-  await page.getByRole('button',{name:'Add custom bone tool',exact:true}).click();
+  await chooseTool(page,'Add custom bone tool');
   await rasterStage.scrollIntoViewIfNeeded();
   const rb=await rasterStage.boundingBox();assert.ok(rb);
   await page.mouse.move(rb.x+rb.width*.4,rb.y+rb.height*.5);await page.mouse.down();
@@ -1131,7 +1137,7 @@ try {
   await page.locator('input[type=file][accept="image/png,image/jpeg,image/webp,image/svg+xml"]').setInputFiles({name:'raster-test.png',mimeType:'image/png',buffer:Buffer.from(rasterData,'base64')});
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'raster-test.png',exact:true}).first().waitFor();
-  await page.getByRole('button',{name:'Weight paint tool',exact:true}).click();
+  await chooseTool(page,'Weight paint tool');
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
   await page.getByLabel('Binding mode',{exact:true}).selectOption('rigid');
   await page.getByLabel('Weight paint bone',{exact:true}).selectOption({index:1});
@@ -1142,7 +1148,7 @@ try {
   await page.getByLabel('Transparent PNG',{exact:true}).check();
   await menu('Export',false);
   const rasterBefore=await artworkBounds(await downloadFrame());
-  await page.getByRole('button',{name:'Rig select tool',exact:true}).click();
+  await chooseTool(page,'Rig select tool');
   await page.getByRole('tab',{name:'Tool',exact:true}).click();
   await page.getByLabel('Custom bone rotation',{exact:true}).fill('1.2');
   await page.getByRole('tab',{name:'Document',exact:true}).click();
@@ -1173,7 +1179,7 @@ try {
   console.log('P4-11: legacy scene-only migration and recovery history');
   await page.getByRole('tab',{name:'Object',exact:true}).click();
   await page.getByRole('button',{name:'Paint layer',exact:true}).click();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   await libraryStage.scrollIntoViewIfNeeded();const rasterBounds=await libraryStage.boundingBox();assert.ok(rasterBounds);
   await page.mouse.move(rasterBounds.x+rasterBounds.width*.3,rasterBounds.y+rasterBounds.height*.4);await page.mouse.down();
   await page.mouse.move(rasterBounds.x+rasterBounds.width*.6,rasterBounds.y+rasterBounds.height*.6,{steps:10});await page.mouse.up();
@@ -1243,7 +1249,7 @@ try {
   // Exported pixels must respond to graph mask edits, not just inspector values.
   await page.getByLabel('Graph mask of Drawing 1',{exact:true}).uncheck();
   await page.getByLabel('Layer and rig connection graph',{exact:true}).getByRole('button',{name:'Drawing 1',exact:true}).click();
-  await page.getByRole('button',{name:'Brush tool',exact:true}).click();
+  await chooseTool(page,'Brush tool');
   const graphCanvas=page.locator('canvas.rig-canvas');
   await graphCanvas.scrollIntoViewIfNeeded();
   const gb=await graphCanvas.boundingBox();assert.ok(gb);
@@ -1295,6 +1301,8 @@ try {
   await touch.goto(base+'/motion/touch-acceptance?preset=blank');
   const touchCanvas=touch.locator('canvas.rig-canvas');await touchCanvas.waitFor();
   assert.equal(await touch.evaluate(()=>matchMedia('(pointer:coarse)').matches),true);
+  await touch.getByRole('group',{name:'Animation tools'}).count();
+  await touch.locator('details.rail-family').filter({has:touch.getByRole('button',{name:'Brush tool',exact:true,includeHidden:true})}).locator('summary').click();
   const brush=touch.getByRole('button',{name:'Brush tool',exact:true});
   assert.ok((await brush.boundingBox()).height>=44);
   await brush.click();await touchCanvas.scrollIntoViewIfNeeded();
