@@ -749,6 +749,8 @@ try {
     page.waitForEvent('download',{timeout:30000}).then(download=>({download})).catch(()=>({timeout:true})),
     page.locator('.cloud-error').filter({hasText:'MP4 export unavailable'}).waitFor({timeout:30000}).then(()=>({unsupported:true})).catch(()=>({timeout:true}))
   ]);
+  await menu('Scene',false);
+  await menu('Export',true);
   await page.getByRole('button',{name:'Export MP4',exact:true}).click();
   await menu('Export',false);
   const mp4=await mp4Result;
