@@ -873,11 +873,11 @@ try {
   const vectorDoc=JSON.parse(await readFile(await (await vectorBackup).path(),'utf8'));
 
   assert.ok(vectorDoc.scene.drawings.some(d=>d.fillColor===sampled),'fill colour persisted on artwork: '+JSON.stringify({sampled,drawings:vectorDoc.scene.drawings.map(d=>({fill:d.fillColor,n:d.points.length,first:d.points[0],last:d.points.at(-1)}))}));
-  await page.getByRole('button',{name:'Cut vector stroke',exact:true}).click();
+  await chooseTool(page,'Cut vector stroke');
   // Cut a separate straight line so the hit location is deterministic.
   await chooseTool(page,'Line tool');
   await drag(.25,.8,.75,.8);
-  await page.getByRole('button',{name:'Cut vector stroke',exact:true}).click();
+  await chooseTool(page,'Cut vector stroke');
   await page.mouse.click(...v(.5,.8));
   await chooseTool(page,'Marquee selection');
   await drag(.15,.73,.85,.87);
