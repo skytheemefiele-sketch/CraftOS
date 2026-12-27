@@ -75,6 +75,17 @@ export default function App() {
   const defaultLayout: WorkspaceLayout = {inspector:true,timeline:true,tools:true,focus:false,inspectorWidth:300,timelineHeight:220};
   const [layout,setLayout]=useState<WorkspaceLayout>(()=>{try {const raw=JSON.parse(localStorage.getItem('craftos-motion-layout')||'{}');return {...defaultLayout,...raw,inspectorWidth:Math.max(220,Math.min(480,Number(raw.inspectorWidth)||300)),timelineHeight:Math.max(120,Math.min(480,Number(raw.timelineHeight)||220))};}catch{return defaultLayout;}});
   const [layoutMenu,setLayoutMenu]=useState(false);
+  useEffect(()=>{
+    const dismiss=(event:globalThis.PointerEvent)=>{
+      const target=event.target;
+      if(target instanceof Element && !target.closest('.rail-family')){
+        document.querySelectorAll<HTMLDetailsElement>('.rail-family[open]').forEach(family=>{family.open=false;});
+      }
+    };
+    document.addEventListener('pointerdown',dismiss);
+    return ()=>document.removeEventListener('pointerdown',dismiss);
+  },[]);
+
   useEffect(()=>{try{localStorage.setItem('craftos-motion-layout',JSON.stringify(layout));}catch{/* storage unavailable */}},[layout]);
   const resizePanel=(event:PointerEvent<HTMLDivElement>,panel:'inspector'|'timeline')=>{
     event.preventDefault(); const el=event.currentTarget;el.setPointerCapture(event.pointerId);
