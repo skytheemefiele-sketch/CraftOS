@@ -1283,7 +1283,7 @@ try {
   await page.getByLabel('Transparent PNG',{exact:true}).check();
   await menu('Export',false);
   const graphExport=async()=>{
-    const dl=page.waitForEvent('download');
+    const dl=page.waitForEvent('download',{timeout:10000}).catch(async error=>{throw new Error('Graph PNG download failed: '+(await page.locator('body').innerText()).slice(-4500)+'; '+error.message);});
     await page.getByRole('button',{name:'PNG',exact:true}).click();
     const file=await dl;
     const bytes=await readFile(await file.path());
