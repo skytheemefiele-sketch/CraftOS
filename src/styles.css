@@ -410,3 +410,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 @media (orientation:landscape) and (max-height:600px){
  .app-shell .rail-flyout{top:72px;max-height:calc(100dvh - 80px)}
 }
+
+/* Viewport controls remain accessible inside the tool properties flyout. */
+.app-shell .studio-toolbar .studio-menu-content .mini-range-label{display:flex;justify-content:space-between;gap:8px;align-items:center}
