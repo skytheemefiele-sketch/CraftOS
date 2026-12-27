@@ -781,7 +781,7 @@ try {
   await menu('Export',false);
   const downloadFrame=async()=>{
     await menu('Export',true);
-    const promise=page.waitForEvent('download');await page.getByRole('button',{name:'PNG',exact:true}).click();
+    const promise=page.waitForEvent('download',{timeout:10000}).catch(async error=>{throw new Error('PNG download failed: '+(await page.locator('body').innerText()).slice(-4000)+'; '+error.message);});await page.getByRole('button',{name:'PNG',exact:true}).click();
     const data=(await readFile(await (await promise).path())).toString('base64');
     await menu('Export',false);
     return data;
