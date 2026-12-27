@@ -1080,10 +1080,12 @@ try {
 
   await page.goto(base+'/motion/closure-batch?preset=blank');
   await page.locator('canvas.rig-canvas').waitFor();
+  await menu('Tool properties',true);
   await page.getByLabel('Viewport rotation',{exact:true}).fill('45');
   assert.equal(await page.getByLabel('Viewport rotation',{exact:true}).inputValue(),'45');
   await page.getByRole('button',{name:'Fit stage',exact:true}).click();
   assert.equal(await page.getByLabel('Viewport rotation',{exact:true}).inputValue(),'0');
+  await menu('Tool properties',false);
   await page.getByLabel('Scene marker name',{exact:true}).fill('Beat A');
   await page.getByRole('button',{name:'Add scene marker',exact:true}).click();
   await page.getByRole('button',{name:'Beat A · 0',exact:true}).waitFor();
