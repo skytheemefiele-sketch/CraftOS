@@ -2,7 +2,7 @@ name: CraftOS CI
 
 on:
   push:
-    branches: [main, craftos/build-2026-12-23]
+    branches: [main, craftos/build-2026-12-23, craft-motion-harmony-workspace]
   pull_request:
     branches: [main]
 
