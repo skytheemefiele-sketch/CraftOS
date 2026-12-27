@@ -780,8 +780,11 @@ try {
   await page.getByLabel('Transparent PNG',{exact:true}).check();
   await menu('Export',false);
   const downloadFrame=async()=>{
+    await menu('Export',true);
     const promise=page.waitForEvent('download');await page.getByRole('button',{name:'PNG',exact:true}).click();
-    return (await readFile(await (await promise).path())).toString('base64');
+    const data=(await readFile(await (await promise).path())).toString('base64');
+    await menu('Export',false);
+    return data;
   };
   const artworkBounds=async(base64)=>page.evaluate(async(data)=>{
     const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+data)).blob());
