@@ -13,6 +13,8 @@ const chooseTool = async (p,name) => {
   const family=p.locator('details.rail-family').filter({has:tool});
   if (!(await family.evaluate(el=>el.open))) await family.locator('summary').click();
   await tool.click();
+  await family.locator('summary').waitFor({state:'visible'});
+  await p.waitForFunction(el=>!el.open,await family.elementHandle());
 };
 const base = process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173';
 try {
