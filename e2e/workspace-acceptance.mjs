@@ -1282,13 +1282,21 @@ try {
   await menu('Export');
   await page.getByLabel('Transparent PNG',{exact:true}).check();
   await menu('Export',false);
+  // Capture the real PNG Blob at the download boundary. Chromium can block
+  // repeated automatic downloads after the earlier export acceptance cases.
+  await page.evaluate(()=>{
+    const urls=new Map(),create=URL.createObjectURL.bind(URL),click=HTMLAnchorElement.prototype.click;
+    URL.createObjectURL=(blob)=>{const url=create(blob);urls.set(url,blob);return url;};
+    HTMLAnchorElement.prototype.click=function(){
+      if(this.download.endsWith('.png')&&urls.has(this.href)){window.__graphPng=urls.get(this.href);return;}
+      return click.call(this);
+    };
+  });
   const graphExport=async()=>{
-    await menu('Export',true);
-    const dl=page.waitForEvent('download',{timeout:10000}).catch(async error=>{throw new Error('Graph PNG download failed: '+(await page.locator('body').innerText()).slice(-4500)+'; '+error.message);});
+    await page.evaluate(()=>{window.__graphPng=null;});
     await page.getByRole('button',{name:'PNG',exact:true}).click();
-    const file=await dl;
-    await menu('Export',false);
-    const bytes=await readFile(await file.path());
+    await page.waitForFunction(()=>!!window.__graphPng,{},{timeout:10000});
+    const bytes=await page.evaluate(async()=>Array.from(new Uint8Array(await window.__graphPng.arrayBuffer())));
     return page.evaluate(async(base64)=>{
       const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+base64)).blob());
       const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
@@ -1296,7 +1304,7 @@ try {
       const data=ctx.getImageData(0,0,c.width,c.height).data;
       let alpha=0;for(let i=3;i<data.length;i+=4)alpha+=data[i];
       return alpha;
-    },bytes.toString('base64'));
+    },Buffer.from(bytes).toString('base64'));
   };
   const unmaskedAlpha=await graphExport();
   await page.getByRole('tab',{name:'Object',exact:true}).click();
