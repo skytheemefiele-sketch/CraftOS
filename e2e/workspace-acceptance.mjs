@@ -751,6 +751,8 @@ try {
   ]);
   await menu('Scene',false);
   await menu('Export',true);
+  await menu('Scene',false);
+  await menu('Export',true);
   await page.getByRole('button',{name:'Export MP4',exact:true}).click();
   await menu('Export',false);
   const mp4=await mp4Result;
