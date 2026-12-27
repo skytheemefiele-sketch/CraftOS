@@ -1951,7 +1951,11 @@ export default function App() {
     const source=snapshotCurrentDocument(),originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
     const videoBounds=exportBounds(source);
     if((videoBounds.end-videoBounds.start+1)/source.fps>60){setCloudError('WebM export is limited to 60 seconds per batch. Shorten the work area.');return;}
-    const canvasStream=canvas.captureStream(source.fps);
+    // Keep the canvas capture track producing frames even for held or static artwork.
+    const canvasStream=canvas.captureStream(Math.max(1,source.fps));
+    const captureTrack=canvasStream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
+    let capturePump:number|undefined;
+    const pumpCapture=()=>{const ctx=canvas.getContext('2d');if(ctx){ctx.drawImage(canvas,0,0);captureTrack.requestFrame?.();} };
     let destination:MediaStreamAudioDestinationNode|null=null,stream:MediaStream|null=null,timer:number|undefined;
     setPlaying(false);setCloudError('');setExporting(true);setPngExport(false);
     try{
@@ -1971,7 +1975,7 @@ export default function App() {
         recorder.onerror=()=>reject(new Error('WebM recording failed.'));
         recorder.onstop=()=>resolve();
       });
-      recorder.start(200);setPlaying(true);
+      recorder.start(200);pumpCapture();capturePump=window.setInterval(pumpCapture,Math.max(16,1000/source.fps));setPlaying(true);
       timer=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},(bounds.end-bounds.start+1)/source.fps*1000);
       await finished;
       if(overflow)throw new Error('WebM export exceeded the 128 MB memory limit. Shorten the work area.');
@@ -1982,6 +1986,7 @@ export default function App() {
     }catch(error){setCloudError(error instanceof Error?error.message:'WebM export failed.');}
     finally{
       if(timer!==undefined)window.clearTimeout(timer);
+      if(capturePump!==undefined)window.clearInterval(capturePump);
       setPlaying(false);audioRef.current?.pause();
       if(destination&&audioSourceRef.current)audioSourceRef.current.disconnect(destination);
       (stream??canvasStream).getTracks().forEach(track=>track.stop());
