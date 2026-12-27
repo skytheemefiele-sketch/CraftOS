@@ -1293,10 +1293,12 @@ try {
     };
   });
   const graphExport=async()=>{
+    await menu('Export',true);
     await page.evaluate(()=>{window.__graphPng=null;});
     await page.getByRole('button',{name:'PNG',exact:true}).click();
     await page.waitForFunction(()=>!!window.__graphPng,{},{timeout:10000});
     const bytes=await page.evaluate(async()=>Array.from(new Uint8Array(await window.__graphPng.arrayBuffer())));
+    await menu('Export',false);
     return page.evaluate(async(base64)=>{
       const image=await createImageBitmap(await (await fetch('data:image/png;base64,'+base64)).blob());
       const c=document.createElement('canvas');c.width=image.width;c.height=image.height;
