@@ -767,6 +767,7 @@ try {
 
   // Camera export must transform the actual artwork, not just the preview UI.
   await page.goto(base+'/motion/camera-fidelity?preset=blank');
+  await page.evaluate(()=>{Object.defineProperty(window,'showSaveFilePicker',{value:undefined,configurable:true});});
   const cameraStage=page.locator('canvas.rig-canvas');await cameraStage.waitFor();
   await chooseTool(page,'Rectangle tool');
   await cameraStage.scrollIntoViewIfNeeded();
