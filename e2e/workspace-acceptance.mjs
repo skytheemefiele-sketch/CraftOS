@@ -735,7 +735,9 @@ try {
   await page.locator('.timeline-foot').getByRole('spinbutton').nth(1).fill('2');
   await menu('Export',true);
   await page.getByLabel('Include audio in video').uncheck();
-  const webmDownload=page.waitForEvent('download');
+  await page.getByLabel('Export range').selectOption('scene');
+  console.log('Video export timeline:',await page.locator('.timeline-foot').innerText());
+  const webmDownload=page.waitForEvent('download',{timeout:15000}).catch(async error=>{throw new Error('WebM download failed: '+(await page.locator('.cloud-error').allTextContents()).join(' ')+'; '+error.message);});
   await page.getByRole('button',{name:'Export video',exact:true}).click();
   const webm=await readFile(await (await webmDownload).path());
   assert.equal(webm.subarray(0,4).toString('hex'),'1a45dfa3');
