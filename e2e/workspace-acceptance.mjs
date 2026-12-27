@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 const browser = await chromium.launch({headless:true});
 const page = await browser.newPage({viewport:{width:1440,height:1000}});
+page.on('pageerror',error=>console.error('Browser page error:',error.stack));
 const menu = async (name, open=true) => {
   const details=page.locator('.studio-menu').filter({has:page.locator('summary',{hasText:name})});
   if ((await details.getAttribute('open')!==null)!==open) await details.locator('summary').click();
@@ -738,6 +739,8 @@ try {
   await page.getByLabel('Export range').selectOption('scene');
   console.log('Video export timeline:',await page.locator('.timeline-foot').innerText());
   const webmDownload=page.waitForEvent('download',{timeout:15000}).catch(async error=>{throw new Error('WebM download failed: '+(await page.locator('body').innerText()).slice(-5000)+'; '+error.message);});
+  await menu('Export',false);
+  await menu('Scene',true);
   await page.getByRole('button',{name:'Export video',exact:true}).click();
   const webm=await readFile(await (await webmDownload).path());
   assert.equal(webm.subarray(0,4).toString('hex'),'1a45dfa3');
