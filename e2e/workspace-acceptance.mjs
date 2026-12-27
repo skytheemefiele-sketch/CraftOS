@@ -807,7 +807,7 @@ try {
   const v=(x,y)=>[vb.x+vb.width*x,vb.y+vb.height*y];
   const drag=async(x1,y1,x2,y2)=>{await page.mouse.move(...v(x1,y1));await page.mouse.down();await page.mouse.move(...v(x2,y2),{steps:10});await page.mouse.up();};
   await drag(.35,.35,.65,.65);
-  await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
+  await chooseTool(page,'Marquee selection');
   await drag(.25,.25,.75,.75);
   await page.getByText('1 SELECTED',{exact:true}).waitFor();
   await page.getByLabel('Selection left',{exact:true}).waitFor();
@@ -865,7 +865,7 @@ try {
   await drag(.25,.8,.75,.8);
   await page.getByRole('button',{name:'Cut vector stroke',exact:true}).click();
   await page.mouse.click(...v(.5,.8));
-  await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
+  await chooseTool(page,'Marquee selection');
   await drag(.15,.73,.85,.87);
   await page.getByText('2 SELECTED',{exact:true}).waitFor();
   await chooseTool(page,'Lasso selection tool');
@@ -971,7 +971,7 @@ try {
   const wd=async(x1,y1,x2,y2)=>{await page.mouse.move(...wp(x1,y1));await page.mouse.down();await page.mouse.move(...wp(x2,y2),{steps:12});await page.mouse.up();};
   const backupWeld=async()=>{await page.getByRole('tab',{name:'Document',exact:true}).click();const d=page.waitForEvent('download');await menu('Backup');await page.getByRole('button',{name:'Backup project',exact:true}).click();await menu('Backup',false);return JSON.parse(await readFile(await (await d).path(),'utf8')).scene.drawings;};
   await wd(.2,.5,.49,.5);await wd(.51,.5,.8,.5);
-  await page.getByRole('button',{name:'Marquee selection',exact:true}).click();
+  await chooseTool(page,'Marquee selection');
   await wd(.12,.35,.88,.65);
   await page.getByText('2 SELECTED',{exact:true}).waitFor();
   await page.getByRole('button',{name:'Join endpoints',exact:true}).click();
@@ -1000,7 +1000,7 @@ try {
     ['Stroke eraser tool','ERASER','erase'],
     ['Rig select tool','RIG SELECT','Select a bone shaft']
   ]){
-    await page.getByRole('button',{name:button,exact:true}).click();
+    await chooseTool(page,button);
     const intent=page.locator('.canvas-hint');
     await intent.getByText(label,{exact:true}).waitFor();
     assert.ok((await intent.innerText()).toLowerCase().includes(hint.toLowerCase()),button+' intent');
