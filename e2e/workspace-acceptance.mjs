@@ -730,8 +730,9 @@ try {
     },{data:bytes.toString('base64'),mime});
     assert.deepEqual(decoded,[info.width,info.height]);
   }
-  // Give the real-time recorder a full second to emit frames.
+  // Record a short scene at 2 fps so MediaRecorder has a full second to emit data.
   await page.locator('.timeline-foot').getByRole('spinbutton').nth(1).fill('2');
+  await page.locator('.timeline-foot').getByRole('spinbutton').nth(2).fill('2');
   await menu('Export',true);
   await page.getByLabel('Include audio in video').uncheck();
   const webmDownload=page.waitForEvent('download');
