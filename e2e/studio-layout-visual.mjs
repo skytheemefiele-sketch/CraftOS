@@ -38,7 +38,11 @@ try {
       assert(await page.locator('canvas.rig-canvas').isVisible());
       const stage = await page.locator('canvas.rig-canvas').boundingBox();
       assert(stage && stage.width > 200 && stage.height > 100, 'Stage must have usable space');
-      assert(await page.getByRole('button', { name: 'Brush tool', exact: true }).isVisible());
+      const brushFamily=page.locator('details.rail-family').filter({has:page.getByRole('button',{name:'Brush tool',exact:true,includeHidden:true})});
+      await brushFamily.locator('summary').click();
+      assert(await page.getByRole('button',{name:'Brush tool',exact:true}).isVisible());
+      await page.screenshot({path:'artifacts/studio-layout/'+name+'-tool-flyout.png'});
+      await page.getByRole('button',{name:'Brush tool',exact:true}).click();
       if (touch) {
         await page.getByRole('button', { name: 'Inspector', exact: true }).click();
         assert(await page.locator('#studio-inspector').isVisible());

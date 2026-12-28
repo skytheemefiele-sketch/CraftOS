@@ -75,6 +75,17 @@ export default function App() {
   const defaultLayout: WorkspaceLayout = {inspector:true,timeline:true,tools:true,focus:false,inspectorWidth:300,timelineHeight:220};
   const [layout,setLayout]=useState<WorkspaceLayout>(()=>{try {const raw=JSON.parse(localStorage.getItem('craftos-motion-layout')||'{}');return {...defaultLayout,...raw,inspectorWidth:Math.max(220,Math.min(480,Number(raw.inspectorWidth)||300)),timelineHeight:Math.max(120,Math.min(480,Number(raw.timelineHeight)||220))};}catch{return defaultLayout;}});
   const [layoutMenu,setLayoutMenu]=useState(false);
+  useEffect(()=>{
+    const dismiss=(event:globalThis.PointerEvent)=>{
+      const target=event.target;
+      if(target instanceof Element && !target.closest('.rail-family')){
+        document.querySelectorAll<HTMLDetailsElement>('.rail-family[open]').forEach(family=>{family.open=false;});
+      }
+    };
+    document.addEventListener('pointerdown',dismiss);
+    return ()=>document.removeEventListener('pointerdown',dismiss);
+  },[]);
+
   useEffect(()=>{try{localStorage.setItem('craftos-motion-layout',JSON.stringify(layout));}catch{/* storage unavailable */}},[layout]);
   const resizePanel=(event:PointerEvent<HTMLDivElement>,panel:'inspector'|'timeline')=>{
     event.preventDefault(); const el=event.currentTarget;el.setPointerCapture(event.pointerId);
@@ -1940,7 +1951,11 @@ export default function App() {
     const source=snapshotCurrentDocument(),originalFrame=currentFrame,originalStrokes=strokes,originalRig=rig,originalLayers=layers;
     const videoBounds=exportBounds(source);
     if((videoBounds.end-videoBounds.start+1)/source.fps>60){setCloudError('WebM export is limited to 60 seconds per batch. Shorten the work area.');return;}
-    const canvasStream=canvas.captureStream(source.fps);
+    // Keep the canvas capture track producing frames even for held or static artwork.
+    const canvasStream=canvas.captureStream(Math.max(1,source.fps));
+    const captureTrack=canvasStream.getVideoTracks()[0] as CanvasCaptureMediaStreamTrack;
+    let capturePump:number|undefined;
+    const pumpCapture=()=>{const ctx=canvas.getContext('2d');if(ctx){ctx.drawImage(canvas,0,0);captureTrack.requestFrame?.();} };
     let destination:MediaStreamAudioDestinationNode|null=null,stream:MediaStream|null=null,timer:number|undefined;
     setPlaying(false);setCloudError('');setExporting(true);setPngExport(false);
     try{
@@ -1960,7 +1975,7 @@ export default function App() {
         recorder.onerror=()=>reject(new Error('WebM recording failed.'));
         recorder.onstop=()=>resolve();
       });
-      recorder.start(200);setPlaying(true);
+      recorder.start(200);pumpCapture();capturePump=window.setInterval(pumpCapture,Math.max(16,1000/source.fps));setPlaying(true);
       timer=window.setTimeout(()=>{if(recorder.state!=='inactive')recorder.stop();},(bounds.end-bounds.start+1)/source.fps*1000);
       await finished;
       if(overflow)throw new Error('WebM export exceeded the 128 MB memory limit. Shorten the work area.');
@@ -1971,6 +1986,7 @@ export default function App() {
     }catch(error){setCloudError(error instanceof Error?error.message:'WebM export failed.');}
     finally{
       if(timer!==undefined)window.clearTimeout(timer);
+      if(capturePump!==undefined)window.clearInterval(capturePump);
       setPlaying(false);audioRef.current?.pause();
       if(destination&&audioSourceRef.current)audioSourceRef.current.disconnect(destination);
       (stream??canvasStream).getTracks().forEach(track=>track.stop());
@@ -2244,31 +2260,39 @@ export default function App() {
       </header>
 
       {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><label>Workspace density <select aria-label="Workspace density" value={compactWorkspace?"compact":"comfortable"} onChange={e=>changeWorkspaceDensity(e.target.value==="compact")}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Object Select moves artwork; Rig Select selects bones; Nodes edit vector points; Pose manipulates the selected rig. Setup creates bones. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · K play/pause · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
+      {cloudError&&<div className="studio-status-error" role="alert" style={{position:"fixed",bottom:12,left:12,zIndex:1200,background:"#351d26",color:"#ffe2e8",padding:"10px 14px",borderRadius:8,maxWidth:"min(560px,90vw)"}}>{cloudError} <button className="small-action" onClick={()=>setCloudError("")}>Dismiss</button></div>}
       <section className="workspace">
-        <aside className="left-rail">
+        <aside className="left-rail" aria-label="Animation tools">
+<details className="rail-family" onToggle={event=>{const current=event.currentTarget;if(current.open) current.parentElement?.querySelectorAll<HTMLDetailsElement>("details.rail-family[open]").forEach(other=>{if(other!==current) other.open=false;});}} onKeyDown={event=>{if(event.key==="Escape"){event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();}}}><summary title="Selection tools" aria-label="Selection tools"><Hand size={19}/></summary><div className="rail-flyout" onClick={event=>{if((event.target as HTMLElement).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');}}><strong>Selection</strong>
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} title="Select tool (V)" aria-label="Select tool"><Hand size={19}/><small>Object</small></button>
           <button className={activeTool === 'rig-select' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('rig-select');setPlaying(false);}} title="Rig select tool" aria-label="Rig select tool"><Activity size={19}/><small>Rig select</small></button>
           <button className={activeTool === 'marquee' ? 'rail-button active' : 'rail-button'} onClick={()=>{setActiveTool('marquee');setPlaying(false);}} title="Marquee selection" aria-label="Marquee selection"><Square size={19}/><small>Marquee</small></button>
           <button className={activeTool === 'lasso' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('lasso');setPlaying(false);}} title="Lasso selection tool" aria-label="Lasso selection tool"><Activity size={19}/><small>Lasso</small></button>
-          <button className={activeTool === 'node' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('node');setPlaying(false);}} title="Point Edit · select and drag vector nodes" aria-label="Edit vector points"><Settings2 size={19}/><small>Point Edit</small></button>
+          </div></details>
+<details className="rail-family"><summary title="Vector editing tools" aria-label="Vector editing tools"><Settings2 size={19}/></summary><div className="rail-flyout" onClick={event=>{if((event.target as HTMLElement).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');}}><strong>Vector editing</strong><button className={activeTool === 'node' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('node');setPlaying(false);}} title="Point Edit · select and drag vector nodes" aria-label="Edit vector points"><Settings2 size={19}/><small>Point Edit</small></button>
           <button className={activeTool === 'cut' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('cut');setPlaying(false);}} title="Cut vector stroke" aria-label="Cut vector stroke"><Scissors size={19}/><small>Cut</small></button>
-          <button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} title="Pan tool (H)" aria-label="Pan tool"><Move size={19}/><small>View</small></button>
+          </div></details>
+<details className="rail-family"><summary title="View and drawing tools" aria-label="View and drawing tools"><Pencil size={19}/></summary><div className="rail-flyout" onClick={event=>{if((event.target as HTMLElement).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');}}><strong>View and drawing</strong><button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} title="Pan tool (H)" aria-label="Pan tool"><Move size={19}/><small>View</small></button>
           <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} title="Brush tool (B)" aria-label="Brush tool"><Pencil size={19}/><small>Brush</small></button>
           <button className={activeTool === 'pencil' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('pencil');setPlaying(false);}} title="Pencil tool" aria-label="Pencil tool"><Minus size={19}/><small>Pencil</small></button>
           <button className={activeTool === 'sketch' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('sketch');setPlaying(false);}} title="Sketch tool" aria-label="Sketch tool"><Activity size={19}/><small>Sketch</small></button>
-          <button className={activeTool === 'line' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('line');setPlaying(false);}} title="Line tool" aria-label="Line tool"><Minus size={19}/><small>Line</small></button>
+          </div></details>
+<details className="rail-family"><summary title="Shapes tools" aria-label="Shapes tools"><Square size={19}/></summary><div className="rail-flyout" onClick={event=>{if((event.target as HTMLElement).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');}}><strong>Shapes</strong><button className={activeTool === 'line' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('line');setPlaying(false);}} title="Line tool" aria-label="Line tool"><Minus size={19}/><small>Line</small></button>
           <button className={activeTool === 'rectangle' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('rectangle');setPlaying(false);}} title="Rectangle tool" aria-label="Rectangle tool"><Square size={19}/><small>Rect</small></button>
           <button className={activeTool === 'ellipse' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('ellipse');setPlaying(false);}} title="Ellipse tool" aria-label="Ellipse tool"><Circle size={19}/><small>Ellipse</small></button>
           {(['polyline','polygon','freeform'] as const).map(tool=><button key={tool} className={activeTool===tool?'rail-button active':'rail-button'} onClick={()=>{setActiveTool(tool);setPlaying(false);}} aria-label={tool+' tool'} title={tool+' tool'}><Activity size={19}/><small>{tool}</small></button>)}
-          <button className={activeTool === 'eraser' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('eraser');setPlaying(false);}} title="Stroke eraser tool" aria-label="Stroke eraser tool"><Eraser size={19}/><small>Eraser</small></button>
+          </div></details>
+<details className="rail-family"><summary title="Paint tools" aria-label="Paint tools"><PaintBucket size={19}/></summary><div className="rail-flyout" onClick={event=>{if((event.target as HTMLElement).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');}}><strong>Paint</strong><button className={activeTool === 'eraser' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('eraser');setPlaying(false);}} title="Stroke eraser tool" aria-label="Stroke eraser tool"><Eraser size={19}/><small>Eraser</small></button>
           <button className={activeTool === 'eyedropper' ? 'rail-button active' : 'rail-button'} onClick={()=>{setActiveTool('eyedropper');setPlaying(false);}} title="Sample artwork colour" aria-label="Eyedropper tool"><Circle size={19}/><small>Sample</small></button>
           <button className={activeTool === 'fill' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('fill');setPlaying(false);}} title="Fill closed shape tool" aria-label="Fill closed shape tool"><PaintBucket size={19}/><small>Fill</small></button>
-          <button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} title="Mesh deformation tool" aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
+          </div></details>
+<details className="rail-family"><summary title="Rigging tools" aria-label="Rigging tools"><Grid3X3 size={19}/></summary><div className="rail-flyout" onClick={event=>{if((event.target as HTMLElement).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');}}><strong>Rigging</strong><button className={activeTool === 'mesh' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('mesh');setPlaying(false);}} title="Mesh deformation tool" aria-label="Mesh deformation tool"><Grid3X3 size={19}/><small>Mesh</small></button>
           <button className={activeTool === 'weight' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('weight');setPlaying(false);}} title="Weight paint tool" aria-label="Weight paint tool"><PaintBucket size={19}/><small>Weights</small></button>
           <button className={activeTool === 'bone' ? 'rail-button active' : 'rail-button'} onClick={() => {setRigMode('setup');setActiveTool('bone');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);}} title="Add custom bone tool" aria-label="Add custom bone tool"><Activity size={19}/><small>Bone</small></button>
-          <div className="rail-spacer"/>
+          
           <button className="rail-button" onClick={reset} title="Reset rig pose"><RotateCcw size={18}/><small>Reset</small></button>
-        </aside>
+        </div></details>
+</aside>
 
         <section className="studio">
           <div className="studio-toolbar">
@@ -2276,7 +2300,7 @@ export default function App() {
             <div className="toolbar-right">
               <span className="fps-pill">{animationDocument?.fps??24} FPS</span>
               <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button><button className="small-action" onClick={()=>{setZoom(100);setViewportPan({x:0,y:0});setViewportRotation(0);}}>Fit stage</button>
-              <label className="mini-range-label">View rotation <input aria-label="Viewport rotation" type="range" min="-180" max="180" step="1" value={viewportRotation} onChange={e=>setViewportRotation(Number(e.target.value))}/></label>
+
               <button className="small-action" onClick={()=>setShowGrid(v=>!v)}>{showGrid?'Hide grid':'Show grid'}</button>
               <button className="small-action" onClick={()=>setOnionSkin(v=>!v)}>{onionSkin?'Onion on':'Onion off'}</button>
               <details style={{position:'relative',zIndex:1100}}><summary>Onion settings</summary><div style={{position:'fixed',top:110,right:20,zIndex:1100,background:'#202734',color:'#fff',padding:12,maxHeight:'65vh',overflowY:'auto'}}>{(['drawing','rig'] as const).map(kind=><fieldset key={kind}><legend>{kind==='drawing'?'Drawing':'Rig'} onion</legend>
@@ -2285,15 +2309,19 @@ export default function App() {
                 <label>Opacity <input aria-label={kind+' onion opacity'} type="range" min="0" max="1" step="0.01" value={onionSettings[kind].opacity} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],opacity:Number(e.target.value)}}))}/></label>
                 <label>Tint <input aria-label={kind+' onion tint'} type="color" value={onionSettings[kind].tint} onChange={e=>setOnionSettings(s=>({...s,[kind]:{...s[kind],tint:e.target.value}}))}/></label>
               </fieldset>)}</div></details>
+              {showProjectSettings&&<div className="project-settings" style={{position:"fixed",top:90,left:24,zIndex:1000}}><label>Width <input aria-label="Document width" type="number" min="64" max="8192" value={documentWidth} onChange={event=>setDocumentWidth(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Height <input aria-label="Document height" type="number" min="64" max="8192" value={documentHeight} onChange={event=>setDocumentHeight(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Background <input aria-label="Document background color" type="color" value={backgroundColor} onChange={event=>setBackgroundColor(event.target.value)}/></label><label><input aria-label="Transparent document background" type="checkbox" checked={backgroundTransparent} onChange={event=>setBackgroundTransparent(event.target.checked)}/> Transparent stage</label><span>Aspect {documentWidth}:{documentHeight} · pixels · FPS, duration and work area are in the timeline.</span></div>}
+              <details className="studio-menu import-options"><summary>Import</summary><div className="studio-menu-content">
               <button className="small-action" onClick={()=>scanInputRef.current?.click()}><Camera size={14}/> Scan paper</button>
               <button className="small-action" onClick={()=>audioInputRef.current?.click()}><Music2 size={14}/> Add audio</button>
               <input ref={audioInputRef} type="file" accept="audio/*" hidden onChange={event=>{void importAudio(event.target.files?.[0]);event.target.value='';}}/>
               <input ref={imageLayerInput} type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml" hidden onChange={event=>{void importImageLayer(event.target.files?.[0]);event.target.value='';}}/>
               <button className="small-action" onClick={()=>imageLayerInput.current?.click()}>Import artwork</button>
               <input ref={scanInputRef} type="file" accept="image/*" capture="environment" hidden onChange={event=>{void importScan(event.target.files?.[0]);event.target.value='';}}/>
-              {showProjectSettings&&<div className="project-settings" style={{position:"fixed",top:90,left:24,zIndex:1000}}><label>Width <input aria-label="Document width" type="number" min="64" max="8192" value={documentWidth} onChange={event=>setDocumentWidth(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Height <input aria-label="Document height" type="number" min="64" max="8192" value={documentHeight} onChange={event=>setDocumentHeight(clamp(Math.round(Number(event.target.value)||64),64,8192))}/></label><label>Background <input aria-label="Document background color" type="color" value={backgroundColor} onChange={event=>setBackgroundColor(event.target.value)}/></label><label><input aria-label="Transparent document background" type="checkbox" checked={backgroundTransparent} onChange={event=>setBackgroundTransparent(event.target.checked)}/> Transparent stage</label><span>Aspect {documentWidth}:{documentHeight} · pixels · FPS, duration and work area are in the timeline.</span></div>}
+
+              </div></details>
               <button className="small-action" onClick={undoDrawing} disabled={!historyCounts.undo||playing||exporting}>Undo</button>
               <button className="small-action" onClick={redoDrawing} disabled={!historyCounts.redo||playing||exporting}>Redo</button>
+              <details className="studio-menu scene-options"><summary>Scene</summary><div className="studio-menu-content">
               <button className="small-action" onClick={clearDrawings} disabled={!strokes.length}>Clear ink</button>
               <button className="small-action" onClick={clearSceneArtwork}>Clear scene</button>
               {backgroundImage&&<><label className="mini-range-label">Threshold <input type="range" min="40" max="220" step="5" value={vectorThreshold} onChange={event=>setVectorThreshold(Number(event.target.value))}/></label><button className="small-action" onClick={vectorizeScan}>Vectorize</button><button className="small-action" onClick={()=>{setBackgroundImage(undefined);setScanCleanup(false);}}>Clear scan</button></>}
@@ -2301,6 +2329,9 @@ export default function App() {
               {gpuJob&&<span className="fps-pill">GPU {gpuJob.status} {gpuJob.progress}%</span>}
               {gpuJob?.output_url&&<a className="small-action" href={gpuJob.output_url} target="_blank" rel="noreferrer">Open rendered video</a>}
               <button className="small-action" onClick={exportVideo} disabled={exporting}>{exporting?'Recording…':'Export video'}</button>
+              </div></details>
+              <details className="studio-menu tool-options"><summary>Tool properties</summary><div className="studio-menu-content">
+              <label className="draw-setting">View rotation <input aria-label="Viewport rotation" type="range" min="-180" max="180" step="1" value={viewportRotation} onChange={e=>setViewportRotation(Number(e.target.value))}/></label>
               {activeTool==='eraser'&&<><label className="draw-setting">Erase mode <select aria-label="Eraser mode" value={eraserMode} onChange={event=>setEraserMode(event.target.value as 'stroke'|'segment')}><option value="stroke">Whole stroke</option><option value="segment">Segment</option></select></label><label className="draw-setting">Eraser preset <select aria-label="Eraser preset" value={eraserSize===8?'fine':eraserSize===20?'normal':eraserSize===48?'wide':'custom'} onChange={event=>{const sizes:Record<string,number>={fine:8,normal:20,wide:48};if(sizes[event.target.value])setEraserSize(sizes[event.target.value]);}}><option value="fine">Fine</option><option value="normal">Normal</option><option value="wide">Wide</option><option value="custom">Custom</option></select></label><label className="draw-setting">Eraser size · {eraserSize}px <input aria-label="Eraser size" type="range" min="1" max="100" value={eraserSize} onChange={event=>setEraserSize(Number(event.target.value))}/></label><label className="draw-setting">Shape <select aria-label="Eraser shape" value={eraserDetails.tip} onChange={e=>setEraserDetails(d=>({...d,tip:e.target.value as 'round'|'square'}))}><option value="round">Round</option><option value="square">Square</option></select></label>
               <label className="draw-setting">Hardness <input aria-label="Eraser hardness" type="range" min="0" max="1" step="0.05" value={eraserDetails.hardness} onChange={e=>setEraserDetails(d=>({...d,hardness:Number(e.target.value)}))}/></label>
               <label className="draw-setting">Opacity <input aria-label="Eraser opacity" type="range" min="0" max="1" step="0.05" value={eraserDetails.opacity} onChange={e=>setEraserDetails(d=>({...d,opacity:Number(e.target.value)}))}/></label>
@@ -2322,11 +2353,15 @@ export default function App() {
               <button className="small-action" onClick={exportBrushPreset}>Export brush preset</button><button className="small-action" onClick={()=>brushPresetInput.current?.click()}>Import brush preset</button><input ref={brushPresetInput} hidden type="file" accept=".json,application/json" onChange={event=>{void importBrushPreset(event.target.files?.[0]);event.target.value='';}}/>
               <button className="small-action" onClick={saveProjectBrushes}>Save project brushes</button><button className="small-action" onClick={loadProjectBrushes}>Load project brushes</button>
               <div className="draw-setting" aria-label="Brush preview"><svg viewBox="0 0 100 28" width="100" height="28" aria-hidden="true"><path d="M 5 20 Q 30 0 50 14 T 95 8" fill="none" stroke={drawColor} strokeWidth={drawWidth} strokeOpacity={brushOpacity} strokeLinecap="round"/></svg><button className="small-action" onClick={()=>{updateBrush({...defaultBrush});}}>Reset brush</button></div></>}
+              </div></details>
+              <details className="studio-menu export-options"><summary>Export</summary><div className="studio-menu-content">
               <label className="draw-setting">Export range <select aria-label="Export range" value={exportRange} onChange={event=>setExportRange(event.target.value as 'scene'|'work')}><option value="scene">Full scene</option><option value="work">Work area</option></select></label><label className="draw-setting"><input type="checkbox" checked={exportAudio} onChange={event=>setExportAudio(event.target.checked)}/> Include audio in video</label>
               <button className="small-action" onClick={exportFrame} disabled={exporting}><Download size={14}/> PNG</button>
               <button className="small-action" onClick={exportGif} disabled={exporting}>Animated GIF</button><button className="small-action" onClick={exportWebp} disabled={exporting}>Animated WebP</button><button className="small-action" onClick={exportSequence} disabled={exporting}>PNG sequence ZIP</button><button className="small-action" onClick={exportSpriteSheet} disabled={exporting}>Sprite sheet PNG</button><label className="draw-setting"><input type="checkbox" checked={transparentPng} onChange={event=>setTransparentPng(event.target.checked)}/> Transparent PNG</label>
               <button className="small-action" onClick={exportMp4} disabled={exporting}>{exporting?'Rendering…':'Export MP4'}</button>
-              <button className="small-action" onClick={exportJson}>Backup project</button><button className="small-action" onClick={()=>backupInputRef.current?.click()}>Restore backup</button><input ref={backupInputRef} type="file" accept=".json,application/json" hidden onChange={event=>{void importProjectBackup(event.target.files?.[0]);event.target.value='';}}/>
+              </div></details>
+              <details className="studio-menu backup-options"><summary>Backup</summary><div className="studio-menu-content">
+              <button className="small-action" onClick={exportJson}>Backup project</button><button className="small-action" onClick={()=>backupInputRef.current?.click()}>Restore backup</button><input ref={backupInputRef} type="file" accept=".json,application/json" hidden onChange={event=>{void importProjectBackup(event.target.files?.[0]);event.target.value='';}}/>              </div></details>
             </div>
           </div>
           <div ref={brushCursor} aria-hidden="true" style={{display:'none',position:'fixed',pointerEvents:'none',zIndex:20,border:'1px solid #fff',boxShadow:'0 0 0 1px #111',borderRadius:'50%',transform:'translate(-50%,-50%)'}}/><div className="canvas-wrap">
