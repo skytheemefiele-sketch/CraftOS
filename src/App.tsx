@@ -99,7 +99,7 @@ export default function App() {
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
-  const [activeTool, setActiveTool] = useState<'select' | 'rig-select' | 'pose' | 'lasso' | 'marquee' | 'eyedropper' | 'node' | 'cut' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'polyline' | 'polygon' | 'freeform' | 'fill' | 'eraser' | 'mesh' | 'weight' | 'bone'>('select');
+  const [activeTool, setActiveTool] = useState<'select' | 'rig-select' | 'pose' | 'lasso' | 'marquee' | 'eyedropper' | 'node' | 'cut' | 'hand' | 'draw' | 'pencil' | 'sketch' | 'line' | 'rectangle' | 'ellipse' | 'polyline' | 'polygon' | 'freeform' | 'fill' | 'eraser' | 'mesh' | 'weight' | 'bone' | 'zoom'>('select');
   const [showConnections,setShowConnections]=useState(false);
   const [propertyTab,setPropertyTab]=useState<'Tool'|'Object'|'Frame'|'Document'>('Tool');
   useEffect(()=>{setPropertyTab('Tool');},[activeTool]);
@@ -1364,6 +1364,7 @@ export default function App() {
     pointersRef.current.set(event.pointerId,{x:event.clientX,y:event.clientY});
     if(pointersRef.current.size>=2){const pair=[...pointersRef.current.values()].slice(0,2);const center={x:(pair[0].x+pair[1].x)/2,y:(pair[0].y+pair[1].y)/2};pinchRef.current={distance:Math.max(1,Math.hypot(pair[1].x-pair[0].x,pair[1].y-pair[0].y)),zoom,center,pan:viewportPan};setActiveStroke(null);drawingStartRef.current=null;dragRef.current=false;panDragRef.current=null;return;}
     if(activeTool==='hand' || spacePanRef.current){panDragRef.current={startX:event.clientX,startY:event.clientY,panX:viewportPan.x,panY:viewportPan.y};return;}
+    if(activeTool==='zoom'){const rect=event.currentTarget.getBoundingClientRect();const nextZoom=clamp(zoom*(event.button===2?0.8:1.25),25,400);const anchored=zoomAtPoint(rect,event.clientX,event.clientY,zoom,nextZoom,viewportPan);setViewportPan(anchored);setZoom(nextZoom);return;}
     const point=canvasPoint(event);
     if(activeTool==='polyline'||activeTool==='polygon'){if(point&&!isLayerLocked(activeLayerId)){shapeDraftRef.current=[...shapeDraftRef.current,point];setActiveStroke(shapeDraftRef.current);}return;}
     if(activeTool==='freeform'){if(point&&!isLayerLocked(activeLayerId)){drawingStartRef.current=point;setActiveStroke([point]);}return;}
@@ -2273,6 +2274,7 @@ export default function App() {
           <button className={activeTool === 'cut' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('cut');setPlaying(false);}} title="Cut vector stroke" aria-label="Cut vector stroke"><Scissors size={19}/><small>Cut</small></button>
           </div></details>
 <details className="rail-family"><summary title="View and drawing tools" aria-label="View and drawing tools"><Pencil size={19}/></summary><div className="rail-flyout" onClick={event=>{if((event.target as HTMLElement).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');}}><strong>View and drawing</strong><button className={activeTool === 'hand' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('hand')} title="Pan tool (H)" aria-label="Pan tool"><Move size={19}/><small>View</small></button>
+          <button className={activeTool === 'zoom' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('zoom')} title="Zoom tool · click to zoom in, right-click to zoom out" aria-label="Zoom tool"><span aria-hidden="true">⌕</span><small>Zoom</small></button>
           <button className={activeTool === 'draw' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('draw');setPlaying(false);}} title="Brush tool (B)" aria-label="Brush tool"><Pencil size={19}/><small>Brush</small></button>
           <button className={activeTool === 'pencil' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('pencil');setPlaying(false);}} title="Pencil tool" aria-label="Pencil tool"><Minus size={19}/><small>Pencil</small></button>
           <button className={activeTool === 'sketch' ? 'rail-button active' : 'rail-button'} onClick={() => {setActiveTool('sketch');setPlaying(false);}} title="Sketch tool" aria-label="Sketch tool"><Activity size={19}/><small>Sketch</small></button>
@@ -2292,6 +2294,7 @@ export default function App() {
           
           <button className="rail-button" onClick={reset} title="Reset rig pose"><RotateCcw size={18}/><small>Reset</small></button>
         </div></details>
+<details className="rail-family"><summary title="Additional professional tools and availability" aria-label="Additional tools catalogue"><Sparkles size={19}/></summary><div className="rail-flyout tool-catalogue"><strong>Additional tools</strong><small>Available elsewhere in the workspace</small><span>Transform · Object selection handles</span><span>Camera · Camera preview and camera keys</span><span>Mesh deformation · Rigging family</span><span>Weight paint · Rigging family</span><strong>Planned tools</strong><small>Not yet implemented — shown here so they are not mistaken for shipped features</small><span>Text · Airbrush · Stencil brush</span><span>Contour / Centerline / Pencil editors</span><span>Smooth · Perspective · Envelope</span><span>Gradient / Texture editor</span><span>Paint / Ink / Repaint / Unpaint</span><span>Close Gap · Drawing Pivot</span><span>Layer transform / Reposition All Drawings</span><span>Advanced deformers · IK target / pin tools</span></div></details>
 </aside>
 
         <section className="studio">
@@ -2299,7 +2302,7 @@ export default function App() {
             <div className="phase-tabs"><button className={rigMode==='setup'?'phase active':'phase'} onClick={()=>{setRigMode('setup');setPlaying(false);setActiveTool('bone');}}>01 Setup</button><button className={rigMode==='pose'?'phase active':'phase'} onClick={()=>{setRigMode('pose');setBoneDraftStart(null);setBoneDraftEnd(null);setPlaying(false);setActiveTool('pose');}}>02 Pose</button><button className={cameraPreview?"phase active":"phase"} onClick={()=>{setPlaying(false);setCameraPreview(value=>!value);}}>Camera preview</button></div>
             <div className="toolbar-right">
               <span className="fps-pill">{animationDocument?.fps??24} FPS</span>
-              <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button><button className="small-action" onClick={()=>{setZoom(100);setViewportPan({x:0,y:0});setViewportRotation(0);}}>Fit stage</button>
+              <button className="small-action" onClick={()=>setShowProjectSettings(value=>!value)}><Settings2 size={13}/> Project settings</button><span className="fps-pill" aria-label={`Zoom ${Math.round(zoom)} percent`}>{Math.round(zoom)}%</span><button className="small-action" aria-label="Zoom out" onClick={()=>setZoom(v=>clamp(v/1.2,25,400))}>−</button><button className="small-action" aria-label="Zoom in" onClick={()=>setZoom(v=>clamp(v*1.2,25,400))}>+</button><button className="small-action" onClick={()=>{setZoom(100);setViewportPan({x:0,y:0});setViewportRotation(0);}}>Fit stage</button>
 
               <button className="small-action" onClick={()=>setShowGrid(v=>!v)}>{showGrid?'Hide grid':'Show grid'}</button>
               <button className="small-action" onClick={()=>setOnionSkin(v=>!v)}>{onionSkin?'Onion on':'Onion off'}</button>
