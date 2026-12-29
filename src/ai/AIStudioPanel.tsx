@@ -80,7 +80,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
         <small>{job.progress}% complete</small>
         {job.errorMessage && <p className="ai-panel-error">{job.errorMessage}</p>}
         {job.status==='succeeded' && (job.projectPatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready for review. It will add new layers or cels without replacing existing drawings.</p><button type="button" className="ai-generate-button" onClick={()=>{try{onPatch(job.projectPatch);setError('Editable result staged. Use Cloud save to persist the updated project.');}catch(reason){setError(reason instanceof Error?reason.message:'Could not apply editable AI result.');}}}>Apply editable result</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without returning a Craft Motion project patch. The result is not imported as editable artwork.</p>)}
-        {['queued','submitted','running'].includes(job.status) && <button type="button" className="ai-secondary-button" onClick={() => void cancel()}>Cancel task</button>}
+        {job.status==='queued' && <button type="button" className="ai-secondary-button" onClick={() => void cancel()}>Cancel task</button>}
       </section>}
     </div>
   </aside>;
