@@ -3,13 +3,15 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 
-async function loadTs(path) {
-  const source = await readFile(new URL(path, import.meta.url), 'utf8');
+async function loadTs(path, replacements = {}) {
+  let source = await readFile(new URL(path, import.meta.url), 'utf8');
+  for (const [from, to] of Object.entries(replacements)) source = source.replaceAll(from, to);
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   return import('data:text/javascript;base64,' + Buffer.from(compiled.outputText).toString('base64'));
 }
 const contracts = await loadTs('../src/ai/contracts.ts');
-const patches = await loadTs('../src/ai/projectPatch.ts');
+const contractsUrl = 'data:text/javascript;base64,' + Buffer.from(ts.transpileModule(await readFile(new URL('../src/ai/contracts.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64');
+const patches = await loadTs('../src/ai/projectPatch.ts', { "'./contracts'": `'${contractsUrl}'` });
 
 const document = () => ({
   schemaVersion: 2, id: 'scene-a', name: 'Test', width: 1080, height: 1920, fps: 24, durationFrames: 48, activeFrame: 0,
