@@ -109,7 +109,7 @@ CraftOS validates the patch again before applying it. A stale patch, invalid ID,
 - `native-vector`: cels contain vector strokes, points, fills and supported meshes.
 - `native-raster`: raster content is represented as native raster layer assets and remains pixel-editable.
 - `hybrid`: vector and raster components are separate native layers.
-- `reference-only`: preview/reference material; never represented as editable artwork.
+- `reference-only`: preview/reference material; never represented as editable artwork. CraftOS does not accept a reference-only or empty patch as a successful AI generation result; the job fails and its credit hold is refunded.
 
 A provider must not label a flattened bitmap as native-vector. Raster-to-vector conversion is best-effort and should preserve the original raster reference.
 
@@ -125,7 +125,7 @@ For `frame_sequence`, `continuation`, and `scene_animation`:
 
 ## 8. Failure and cancellation
 
-A provider job that reports success without a valid project patch matching the submitted base revision is failed by CraftOS and its credit hold is refunded. A failed job returns a terminal `failed` status and a concise `error`. A cancelled job returns `cancelled`. Providers must stop compute on cancellation where supported. CraftOS reserves the configured per-task credit amount before queueing, settles the hold on success, and refunds it on failure, cancellation or timeout. The global daily GPU spend cap and user action limits also apply; providers must report actual cost accurately.
+A provider job that reports success without a non-empty native editable project patch matching the submitted base revision is failed by CraftOS and its credit hold is refunded. A failed job returns a terminal `failed` status and a concise `error`. A cancelled job returns `cancelled`. Providers must stop compute on cancellation where supported. CraftOS reserves the configured per-task credit amount before queueing, settles the hold on success, and refunds it on failure, cancellation or timeout. The global daily GPU spend cap and user action limits also apply; providers must report actual cost accurately.
 
 ## 9. Current implementation boundary
 
