@@ -7,5 +7,8 @@ test('service worker never caches private API responses and caches only static a
   assert.match(source,/url\.pathname\.startsWith\('\/api\/'\)\)return/);
   assert.match(source,/\['script','style','image','font','worker'\]\.includes\(request\.destination\)/);
   assert.match(source,/caches\.match\('\/index\.html'\)/);
-  assert.doesNotMatch(source,/cache\.put\(request/);
+  const apiGuard=source.indexOf("if(url.pathname.startsWith('/api/'))return;");
+  const staticGuard=source.indexOf("if(!['script','style','image','font','worker'].includes(request.destination))return;");
+  const assetCache=source.indexOf('cache.put(request,response.clone())');
+  assert.ok(apiGuard>=0&&staticGuard>apiGuard&&assetCache>staticGuard,'API guard must run before static-asset caching');
 });
