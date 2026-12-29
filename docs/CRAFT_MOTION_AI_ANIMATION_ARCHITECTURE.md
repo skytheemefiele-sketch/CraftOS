@@ -34,7 +34,7 @@ The editing flow must preserve the original. An accepted AI operation is committ
 
 ### 2.2 Full-scene animation without rigs
 
-A scene brief can describe characters, action, setting, style, camera, duration, frame rate, and audio intent. The system turns it into an editable production package:
+A scene brief can describe characters, action, setting, style, camera, duration, frame rate, and audio intent. Artists can attach up to 12 existing, owner-controlled image assets as character/style references; the server resolves them to short-lived signed URLs only when dispatching the provider job. The system turns it into an editable production package:
 
 1. Brief and reference intake.
 2. Character and prop identity setup.
