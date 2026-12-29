@@ -10,6 +10,6 @@ test('service worker never caches private API responses and caches only static a
   assert.match(source,/await cache\.put\(request,response\.clone\(\)\);await cache\.put\('\/index\.html',response\.clone\(\)\)/,'navigation shell must be fully written before the fetch event completes');
   const apiGuard=source.indexOf("if(url.pathname.startsWith('/api/'))return;");
   const staticGuard=source.indexOf("if(!['script','style','image','font','worker'].includes(request.destination))return;");
-  const assetCache=source.indexOf('cache.put(request,response.clone())');
+  const assetCache=source.indexOf('cache.put(request,response.clone())',staticGuard);
   assert.ok(apiGuard>=0&&staticGuard>apiGuard&&assetCache>staticGuard,'API guard must run before static-asset caching');
 });
