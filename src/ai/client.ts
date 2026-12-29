@@ -21,6 +21,7 @@ export async function createAIJob(input: {
   requestKey?: string;
   characterReferenceIds?: string[];
   sceneSettings?: { fps?: number; durationFrames?: number; width?: number; height?: number };
+  selection?: { layerId: string | null; frame: number; strokeIndices: number[] };
 }): Promise<AIJob> {
   return apiRequest<{ job: AIJob }>('/api/ai/jobs', {
     method: 'POST',
