@@ -5,6 +5,7 @@ export type AICapabilities = {
   enabled: boolean;
   providerConfigured: boolean;
   supportedTasks: AITaskType[];
+  taskCosts?: Partial<Record<AITaskType, number>>;
   message?: string;
 };
 
