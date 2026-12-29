@@ -2252,7 +2252,7 @@ export default function App() {
     try{
       const next=applyAIProjectPatch(animationDocument,patch,cloudRevision);
       const scene=animationDocumentFrameToScene(next,makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),currentFrame);
-      setAnimationDocument(next);setLayers(scene.layers);setStrokes(scene.drawings);
+      setAnimationDocument(next);setLayers(scene.layers??layers);setStrokes(scene.drawings);
       const added=(patch as {addCels?:Array<{layerId:string}>;addLayers?:Array<{id:string}>});
       const target=added.addCels?.[0]?.layerId??added.addLayers?.[0]?.id;
       if(target)setActiveLayerId(target);
