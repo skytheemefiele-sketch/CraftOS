@@ -1,0 +1,144 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-29",
+  "status": "candidate-research-not-approved",
+  "policy": "Candidates require exact revision, weight/dependency licence audit, benchmark and deployment approval.",
+  "models": [
+    {
+      "id": "image.flux2-klein-4b-base",
+      "task": [
+        "text-to-image",
+        "image-editing",
+        "style-adaptation",
+        "character-adaptation"
+      ],
+      "role": "first-adapter-candidate",
+      "repository": "black-forest-labs/FLUX.2-klein-base-4B",
+      "license": "Apache-2.0 (verify exact model card/revision at acquisition)",
+      "training": "LoRA/fine-tuning documented by Black Forest Labs; pin implementation and revision",
+      "status": "candidate",
+      "sources": [
+        "https://docs.bfl.ai/flux_2/flux2_overview",
+        "https://docs.eu.bfl.ai/flux_2/flux2_klein_training",
+        "https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B"
+      ]
+    },
+    {
+      "id": "image.sdxl-base-1.0",
+      "task": [
+        "text-to-image",
+        "style-adaptation",
+        "character-adaptation"
+      ],
+      "role": "baseline-candidate",
+      "repository": "stabilityai/stable-diffusion-xl-base-1.0",
+      "license": "CreativeML Open RAIL++-M (review current terms)",
+      "training": "Diffusers documents SDXL LoRA; pin compatible library/script",
+      "status": "candidate",
+      "sources": [
+        "https://huggingface.co/docs/diffusers/training/lora",
+        "https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0"
+      ]
+    },
+    {
+      "id": "vision.sam2",
+      "task": [
+        "image-segmentation",
+        "video-segmentation",
+        "mask-propagation"
+      ],
+      "role": "pretrained-integration-candidate",
+      "repository": "facebookresearch/sam2",
+      "license": "Repository contains multiple licences; audit code, checkpoints and dependencies separately",
+      "training": "Pretrained first; fine-tune only on annotated animation benchmark",
+      "status": "candidate",
+      "sources": [
+        "https://github.com/facebookresearch/sam2"
+      ]
+    },
+    {
+      "id": "speech.sunflower-asr",
+      "task": [
+        "speech-recognition",
+        "african-language-evaluation"
+      ],
+      "role": "language-evaluation-candidate",
+      "repository": "SunflowerASR (verify exact model repo/revision)",
+      "license": "Not yet verified",
+      "training": "Evaluate per language/dialect before considering fine-tuning",
+      "status": "research-required",
+      "sources": []
+    },
+    {
+      "id": "audio.musetalk",
+      "task": [
+        "lip-sync",
+        "audio-driven-face-animation"
+      ],
+      "role": "integration-candidate",
+      "repository": "TMElyralab/MuseTalk",
+      "license": "Code repository MIT; separately audit checkpoints, training data, faces and dependencies",
+      "training": "Integrate pretrained first; do not assume code licence grants data/model rights",
+      "status": "research-required",
+      "sources": [
+        "https://github.com/TMElyralab/MuseTalk"
+      ]
+    },
+    {
+      "id": "video.ltx-family",
+      "task": [
+        "video-generation",
+        "image-to-video"
+      ],
+      "role": "optional-video-candidate",
+      "repository": "Lightricks/LTX-Video (exact generation/version TBD)",
+      "license": "Must verify exact model version and weights before use",
+      "training": "No training commitment until benchmark and hardware review",
+      "status": "research-required",
+      "sources": []
+    },
+    {
+      "id": "motion.rife-film",
+      "task": [
+        "frame-interpolation"
+      ],
+      "role": "pretrained-baseline",
+      "repository": "RIFE / FILM (exact repos and licences TBD)",
+      "license": "Verify exact implementation and weights",
+      "training": "Use pretrained baselines; custom animation training only after benchmark",
+      "status": "research-required",
+      "sources": []
+    },
+    {
+      "id": "llm.craftos-reasoning",
+      "task": [
+        "script",
+        "storyboard",
+        "planning",
+        "continuity-assistance",
+        "workflow-assistance"
+      ],
+      "role": "existing-instruct-model",
+      "repository": "Provider/model TBD",
+      "license": "Provider-specific",
+      "training": "Prompting + structured outputs first; task fine-tune only if eval justifies",
+      "status": "not-selected",
+      "sources": []
+    },
+    {
+      "id": "audio.asr-tts-lip-sync",
+      "task": [
+        "asr",
+        "tts",
+        "viseme",
+        "lip-sync"
+      ],
+      "role": "multi-model-stack",
+      "repository": "Select per language and voice requirements",
+      "license": "Per model, voice, data and dependencies",
+      "training": "Consent-led language-specific evaluation and adapters",
+      "status": "not-selected",
+      "sources": []
+    }
+  ]
+}
