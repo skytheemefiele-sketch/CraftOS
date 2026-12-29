@@ -1,0 +1,87 @@
+import { useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, Clapperboard, LoaderCircle, Sparkles, X } from 'lucide-react';
+import { cancelAIJob, createAIJob, getAICapabilities, getAIJob, type AICapabilities } from './client';
+import type { AIJob, AITaskType } from './contracts';
+import './aiStudioPanel.css';
+
+const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
+  { value: 'illustration', label: 'Illustration', hint: 'Create editable artwork from a brief and references.' },
+  { value: 'component_edit', label: 'Edit selection', hint: 'Request a scoped change to selected artwork.' },
+  { value: 'frame_sequence', label: 'Frame sequence', hint: 'Generate individual drawings for a traditional animation sequence.' },
+  { value: 'scene_animation', label: 'Full scene', hint: 'Plan and generate a multi-shot animated scene without requiring rigs.' },
+  { value: 'continuation', label: 'Continue frames', hint: 'Continue from approved drawings while preserving source frames.' },
+  { value: 'storyboard', label: 'Storyboard', hint: 'Break a scene brief into editable shots and action beats.' }
+];
+
+export default function AIStudioPanel({ open, projectId, onClose }: { open: boolean; projectId: string | null; onClose: () => void }) {
+  const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
+  const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
+  const [prompt, setPrompt] = useState('');
+  const [job, setJob] = useState<AIJob | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    getAICapabilities().then(value => { if (active) setCapabilities(value); }).catch(() => {
+      if (active) setCapabilities({ enabled: false, providerConfigured: false, supportedTasks: [], message: 'AI service status is unavailable.' });
+    });
+    return () => { active = false; };
+  }, [open]);
+
+  useEffect(() => {
+    if (!open || !job || !['queued','submitted','running'].includes(job.status)) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      getAIJob(job.id).then(value => { if (active) setJob(value); }).catch(reason => {
+        if (active) setError(reason instanceof Error ? reason.message : 'Could not refresh AI job.');
+      });
+    }, 2500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [open, job?.id, job?.status]);
+
+  if (!open) return null;
+  const selected = taskOptions.find(item => item.value === taskType)!;
+  const submit = async () => {
+    if (!projectId) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
+    if (prompt.trim().length < 10) { setError('Describe the artwork or action in at least 10 characters.'); return; }
+    setBusy(true); setError(''); setJob(null);
+    try { setJob(await createAIJob({ projectId, taskType, prompt: prompt.trim() })); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not start AI job.'); }
+    finally { setBusy(false); }
+  };
+  const cancel = async () => {
+    if (!job) return;
+    try { await cancelAIJob(job.id); setJob({ ...job, status: 'cancelled' }); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not cancel AI job.'); }
+  };
+
+  return <aside className="ai-studio-panel" aria-label="Craft Motion AI Studio">
+    <header className="ai-panel-header"><div><span className="ai-panel-kicker"><Sparkles size={13}/> CRAFT MOTION AI</span><h2>Creative assistant</h2></div><button type="button" className="ai-close" aria-label="Close AI Studio" onClick={onClose}><X size={18}/></button></header>
+    <div className="ai-panel-body">
+      <label className="ai-field-label" htmlFor="ai-task-type">What are you creating?</label>
+      <select id="ai-task-type" value={taskType} onChange={event => setTaskType(event.target.value as AITaskType)}>
+        {taskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+      <p className="ai-task-hint">{selected.hint}</p>
+      <label className="ai-field-label" htmlFor="ai-prompt">Creative brief</label>
+      <textarea id="ai-prompt" rows={6} maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe the characters, action, setting, art style, camera and timing. For animation, ask for individual editable drawings rather than a flattened video."/>
+      <div className="ai-panel-note"><Clapperboard size={16}/><span>Frame-by-frame output is the target. Character rigs are optional; generated frames must remain reviewable and manually editable.</span></div>
+      {!projectId && <p className="ai-panel-warning"><AlertCircle size={15}/> Save this project to the cloud to submit an AI job.</p>}
+      {capabilities && (!capabilities.enabled || !capabilities.providerConfigured) && <p className="ai-panel-warning"><AlertCircle size={15}/>{capabilities.message || (!capabilities.enabled ? 'AI jobs are disabled by the administrator.' : 'No AI generation provider is connected yet.')}</p>}
+      {error && <p className="ai-panel-error" role="alert">{error}</p>}
+      <button type="button" className="ai-generate-button" disabled={busy || !capabilities?.enabled || !capabilities.providerConfigured || !projectId} onClick={() => void submit()}>
+        {busy ? <LoaderCircle className="ai-spin" size={16}/> : <Sparkles size={16}/>} Start AI task
+      </button>
+      {job && <section className="ai-job-card" aria-live="polite">
+        <div className="ai-job-title"><strong>{taskOptions.find(item=>item.value===job.taskType)?.label || 'AI task'}</strong><span>{job.status}</span></div>
+        <div className="ai-job-progress"><span style={{ width: Math.max(0,Math.min(100,job.progress))+'%' }}/></div>
+        <small>{job.progress}% complete</small>
+        {job.errorMessage && <p className="ai-panel-error">{job.errorMessage}</p>}
+        {job.status==='succeeded' && <p className="ai-job-success"><CheckCircle2 size={15}/> Generation completed. Review the returned asset and import it through the editable project workflow.</p>}
+        {['queued','submitted','running'].includes(job.status) && <button type="button" className="ai-secondary-button" onClick={() => void cancel()}>Cancel task</button>}
+      </section>}
+    </div>
+  </aside>;
+}
