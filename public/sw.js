@@ -22,10 +22,10 @@ self.addEventListener('fetch',event=>{
 
   if(request.mode==='navigate'){
     event.respondWith(fetch(request).then(async response=>{
-      if(response.ok)await caches.open(CACHE).then(cache=>cache.put('/index.html',response.clone()));
+      if(response.ok){const cache=await caches.open(CACHE);await cache.put(request,response.clone());await cache.put('/index.html',response.clone());}
       return response;
     }).catch(async()=>{
-      const cached=await caches.match('/index.html');
+      const cached=await caches.match(request)||await caches.match('/index.html');
       return cached||new Response('CraftOS is not available offline yet. Open it once while connected.',{status:503,headers:{'Content-Type':'text/plain'}});
     }));
     return;
