@@ -32,6 +32,27 @@ test('AI Studio supports scene, frame-by-frame and continuation tasks and requir
   assert.match(app, /projectRevision=\{cloudRevision\}/);
 });
 
+
+test('AI generation uses transactional per-task credit holds and refunds terminal failures', async () => {
+  assert.match(server, /async function reserveAIJobCredits/);
+  assert.match(server, /when 'free_daily' then 0 when 'promo' then 1 else 2 end/);
+  assert.match(server, /entry_type,amount,reference,description,expires_at\) values\(\$1,\$2,\$3,'HOLD'/);
+  assert.match(server, /async function finalizeAIJobCredits/);
+  assert.match(server, /'REFUND_HOLD'/);
+  assert.match(server, /finalizeAIJobCredits\(job\.id,status\)/);
+  assert.match(server, /ai_task_credit_cost_not_configured/);
+  assert.match(server, /insufficient_ai_credits/);
+  const migration = await readFile(new URL('../db/migrations/012_ai_job_credit_holds.sql', import.meta.url), 'utf8');
+  assert.match(migration, /ai_job_credit_holds/);
+  assert.match(migration, /ai_task_credit_costs/);
+});
+
+test('administrator can configure positive per-task AI credit prices and disable a task with zero', () => {
+  assert.match(server, /'ai_task_credit_costs'/);
+  assert.match(server, /invalid_ai_task_credit_costs/);
+  assert.match(panel, /AI task credit costs/);
+});
+
 test('AI UI is optional and does not replace the manual drawing workspace', () => {
   assert.match(app, /AI Studio/);
   assert.match(app, /<section className="workspace">/);
