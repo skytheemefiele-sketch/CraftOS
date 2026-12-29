@@ -9,9 +9,11 @@ async function loadTs(path, replacements = {}) {
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   return import('data:text/javascript;base64,' + Buffer.from(compiled.outputText).toString('base64'));
 }
+const animationDocumentSource = await readFile(new URL('../src/animationDocument.ts', import.meta.url), 'utf8');
+const animationDocumentUrl = 'data:text/javascript;base64,' + Buffer.from(ts.transpileModule(animationDocumentSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64');
 const contracts = await loadTs('../src/ai/contracts.ts');
 const contractsUrl = 'data:text/javascript;base64,' + Buffer.from(ts.transpileModule(await readFile(new URL('../src/ai/contracts.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64');
-const patches = await loadTs('../src/ai/projectPatch.ts', { "'./contracts'": `'${contractsUrl}'` });
+const patches = await loadTs('../src/ai/projectPatch.ts', { "'./contracts'": `'${contractsUrl}'`, "'../animationDocument'": `'${animationDocumentUrl}'` });
 
 const document = () => ({
   schemaVersion: 2, id: 'scene-a', name: 'Test', width: 1080, height: 1920, fps: 24, durationFrames: 48, activeFrame: 0,
