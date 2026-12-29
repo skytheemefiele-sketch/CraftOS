@@ -20,6 +20,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
   const [job, setJob] = useState<AIJob | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
     if (!open) return;
@@ -46,7 +47,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
   const submit = async () => {
     if (!projectId || projectRevision === null) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
     if (prompt.trim().length < 10) { setError('Describe the artwork or action in at least 10 characters.'); return; }
-    setBusy(true); setError(''); setJob(null);
+    setBusy(true); setError(''); setNotice(''); setJob(null);
     try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim() })); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not start AI job.'); }
     finally { setBusy(false); }
@@ -70,7 +71,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
       <div className="ai-panel-note"><Clapperboard size={16}/><span>Frame-by-frame output is the target. Character rigs are optional; generated frames must remain reviewable and manually editable.</span></div>
       {!projectId && <p className="ai-panel-warning"><AlertCircle size={15}/> Save this project to the cloud to submit an AI job.</p>}
       {capabilities && (!capabilities.enabled || !capabilities.providerConfigured) && <p className="ai-panel-warning"><AlertCircle size={15}/>{capabilities.message || (!capabilities.enabled ? 'AI jobs are disabled by the administrator.' : 'No AI generation provider is connected yet.')}</p>}
-      {error && <p className="ai-panel-error" role="alert">{error}</p>}
+      {error && <p className="ai-panel-error" role="alert">{error}</p>}{notice && <p className="ai-job-success" role="status">{notice}</p>}
       <button type="button" className="ai-generate-button" disabled={busy || !capabilities?.enabled || !capabilities.providerConfigured || !projectId} onClick={() => void submit()}>
         {busy ? <LoaderCircle className="ai-spin" size={16}/> : <Sparkles size={16}/>} Start AI task
       </button>
@@ -79,7 +80,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
         <div className="ai-job-progress"><span style={{ width: Math.max(0,Math.min(100,job.progress))+'%' }}/></div>
         <small>{job.progress}% complete</small>
         {job.errorMessage && <p className="ai-panel-error">{job.errorMessage}</p>}
-        {job.status==='succeeded' && (job.projectPatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready for review. It will add new layers or cels without replacing existing drawings.</p><button type="button" className="ai-generate-button" onClick={()=>{try{onPatch(job.projectPatch);setError('Editable result staged. Use Cloud save to persist the updated project.');}catch(reason){setError(reason instanceof Error?reason.message:'Could not apply editable AI result.');}}}>Apply editable result</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without returning a Craft Motion project patch. The result is not imported as editable artwork.</p>)}
+        {job.status==='succeeded' && (job.projectPatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready for review. It will add new layers or cels without replacing existing drawings.</p><button type="button" className="ai-generate-button" onClick={()=>{try{onPatch(job.projectPatch);setNotice('Editable result staged. Review it on the canvas, then use Cloud save to persist the updated project.');}catch(reason){setError(reason instanceof Error?reason.message:'Could not apply editable AI result.');}}}>Apply editable result</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without returning a Craft Motion project patch. The result is not imported as editable artwork.</p>)}
         {job.status==='queued' && <button type="button" className="ai-secondary-button" onClick={() => void cancel()}>Cancel task</button>}
       </section>}
     </div>
