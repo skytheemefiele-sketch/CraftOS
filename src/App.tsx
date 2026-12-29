@@ -2258,7 +2258,7 @@ export default function App() {
       if(target)setActiveLayerId(target);
       setCloudError('AI result applied as editable project content. Review it, then use Cloud save to persist the revision.');
       setSaved('local');
-    }catch(error){setCloudError(error instanceof Error?error.message:'Could not apply the AI project patch.');}
+    }catch(error){setCloudError(error instanceof Error?error.message:'Could not apply the AI project patch.');throw error;}
   };
 
   return (
