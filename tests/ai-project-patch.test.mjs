@@ -9,6 +9,7 @@ async function loadTs(path, replacements = {}) {
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
   return import('data:text/javascript;base64,' + Buffer.from(compiled.outputText).toString('base64'));
 }
+const appSource = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const animationDocumentSource = await readFile(new URL('../src/animationDocument.ts', import.meta.url), 'utf8');
 const animationDocumentUrl = 'data:text/javascript;base64,' + Buffer.from(ts.transpileModule(animationDocumentSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText).toString('base64');
 const contracts = await loadTs('../src/ai/contracts.ts');
@@ -68,4 +69,12 @@ test('scene plan validates shot bounds and duplicate IDs', () => {
 
 test('character reference requires explicit versioned reference assets', () => {
   assert.throws(() => contracts.validateCharacterReference({ id: 'hero', name: 'Hero', referenceAssetIds: [], canonicalTraits: [], version: 0 }), /invalid_character_reference/);
+});
+
+test('accepted AI patch is recorded as a dedicated undoable editor transaction', () => {
+  const applyStart = appSource.indexOf('const applyAiProjectPatch=');
+  const applyEnd = appSource.indexOf('\n  };', applyStart);
+  const applyHandler = appSource.slice(applyStart, applyEnd);
+  assert.ok(applyHandler.indexOf('flushHistory()') > applyHandler.indexOf('applyAIProjectPatch('));
+  assert.ok(applyHandler.indexOf('flushHistory()') < applyHandler.indexOf('setAnimationDocument(next)'));
 });
