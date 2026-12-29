@@ -61,7 +61,7 @@ jobs:
           done
           node e2e/hub-acceptance.mjs
       - name: Production offline shell acceptance
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         run: |
           npm run preview -- --host 127.0.0.1 --port 4174 --strictPort > /tmp/craftos-preview.log 2>&1 &
           server=$!
