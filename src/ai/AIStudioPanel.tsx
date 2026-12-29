@@ -5,6 +5,22 @@ import { listAssets, type CraftAsset } from '../api';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
+function friendlyAIError(reason: unknown): string {
+  const code = reason instanceof Error ? reason.message : 'ai_request_failed';
+  const messages: Record<string,string> = {
+    insufficient_ai_credits: 'You do not have enough credits for this task. Add credits or choose a lower-cost task.',
+    ai_task_credit_cost_not_configured: 'An administrator has not configured a credit cost for this task yet.',
+    ai_credit_migration_required: 'AI billing setup is not complete. An administrator must apply database migration 012.',
+    ai_provider_not_configured: 'The AI provider is not connected yet.',
+    ai_jobs_disabled: 'AI jobs are currently disabled by the administrator.',
+    project_revision_conflict: 'This project changed after the request was prepared. Save the latest version and try again.',
+    character_reference_asset_not_found: 'One of the selected reference images is no longer available.',
+    character_reference_storage_not_configured: 'Reference image storage is not configured for provider access.',
+    select_a_layer_before_component_edit: 'Select a drawing layer before requesting a component edit.'
+  };
+  return messages[code] || code.replaceAll('_',' ');
+}
+
 const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
   { value: 'illustration', label: 'Illustration', hint: 'Create editable artwork from a brief and references.' },
   { value: 'component_edit', label: 'Edit selection', hint: 'Request a scoped change to selected artwork.' },
@@ -40,7 +56,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
     let active = true;
     const timer = window.setInterval(() => {
       getAIJob(job.id).then(value => { if (active) setJob(value); }).catch(reason => {
-        if (active) setError(reason instanceof Error ? reason.message : 'Could not refresh AI job.');
+        if (active) setError(friendlyAIError(reason));
       });
     }, 2500);
     return () => { active = false; window.clearInterval(timer); };
@@ -55,13 +71,13 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
     if (prompt.trim().length < 10) { setError('Describe the artwork or action in at least 10 characters.'); return; }
     setBusy(true); setError(''); setNotice(''); setJob(null);
     try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim(), characterReferenceIds: referenceAssetIds, selection: selectionContext })); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not start AI job.'); }
+    catch (reason) { setError(friendlyAIError(reason)); }
     finally { setBusy(false); }
   };
   const cancel = async () => {
     if (!job) return;
     try { await cancelAIJob(job.id); setJob({ ...job, status: 'cancelled' }); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not cancel AI job.'); }
+    catch (reason) { setError(friendlyAIError(reason)); }
   };
 
   return <aside className="ai-studio-panel" aria-label="Craft Motion AI Studio">
@@ -94,7 +110,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
         <div className="ai-job-progress"><span style={{ width: Math.max(0,Math.min(100,job.progress))+'%' }}/></div>
         <small>{job.progress}% complete{job.creditsRequired ? ' · '+job.creditsRequired+' credits held' : ''}</small>
         {job.errorMessage && <p className="ai-panel-error">{job.errorMessage}</p>}
-        {job.status==='succeeded' && (editablePatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready for review. It will add new layers or cels without replacing existing drawings.</p><button type="button" className="ai-generate-button" onClick={()=>{try{onPatch(job.projectPatch);setNotice('Editable result staged. Review it on the canvas, then use Cloud save to persist the updated project.');}catch(reason){setError(reason instanceof Error?reason.message:'Could not apply editable AI result.');}}}>Apply editable result</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without a non-empty editable Craft Motion project patch. The result is not imported as editable artwork.{job.outputUrl && <> <a href={job.outputUrl} target="_blank" rel="noreferrer">Open preview</a></>}</p>)}
+        {job.status==='succeeded' && (editablePatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready for review. It will add new layers or cels without replacing existing drawings.</p><button type="button" className="ai-generate-button" onClick={()=>{try{onPatch(job.projectPatch);setNotice('Editable result staged. Review it on the canvas, then use Cloud save to persist the updated project.');}catch(reason){setError(friendlyAIError(reason));}}}>Apply editable result</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without a non-empty editable Craft Motion project patch. The result is not imported as editable artwork.{job.outputUrl && <> <a href={job.outputUrl} target="_blank" rel="noreferrer">Open preview</a></>}</p>)}
         {job.status==='queued' && <button type="button" className="ai-secondary-button" onClick={() => void cancel()}>Cancel task</button>}
       </section>}
     </div>
