@@ -14,7 +14,7 @@ const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
   { value: 'storyboard', label: 'Storyboard', hint: 'Break a scene brief into editable shots and action beats.' }
 ];
 
-export default function AIStudioPanel({ open, projectId, projectRevision, onPatch, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; onPatch: (patch: unknown) => void; onClose: () => void }) {
+export default function AIStudioPanel({ open, projectId, projectRevision, selectionContext, onPatch, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onClose: () => void }) {
   const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
   const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
   const [prompt, setPrompt] = useState('');
@@ -53,7 +53,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
     if (!projectId || projectRevision === null) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
     if (prompt.trim().length < 10) { setError('Describe the artwork or action in at least 10 characters.'); return; }
     setBusy(true); setError(''); setNotice(''); setJob(null);
-    try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim(), characterReferenceIds: referenceAssetIds })); }
+    try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim(), characterReferenceIds: referenceAssetIds, selection: selectionContext })); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not start AI job.'); }
     finally { setBusy(false); }
   };
@@ -76,6 +76,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
         {referenceAssets.map(asset=><option key={asset.id} value={asset.id}>{asset.mime_type} · {asset.id.slice(0,8)}</option>)}
       </select>
       <p className="ai-task-hint">Select up to 12 uploaded image references. Leave empty to create new characters from the brief. Reference images are sent to the provider using short-lived signed URLs.</p>
+      {taskType==='component_edit' && <p className="ai-panel-note"><Sparkles size={15}/><span>Target: frame {selectionContext.frame+1}, layer {selectionContext.layerId||'none'}, {selectionContext.strokeIndices.length} selected strokes. The provider must return a separate editable result; the original stays intact.</span></p>}
       <label className="ai-field-label" htmlFor="ai-prompt">Creative brief</label>
       <textarea id="ai-prompt" rows={6} maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe the characters, action, setting, art style, camera and timing. For animation, ask for individual editable drawings rather than a flattened video."/>
       <div className="ai-panel-note"><Clapperboard size={16}/><span>Frame-by-frame output is the target. Character rigs are optional; generated frames must remain reviewable and manually editable.</span></div>
