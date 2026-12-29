@@ -171,10 +171,10 @@ async function finalizeAIJobCredits(jobId,status){
 app.get('/healthz',async(_q,s)=>{try{if(pool)await pool.query('select 1');s.json({status:'ok',database:pool?'connected':'not_configured'})}catch{s.status(503).json({status:'degraded',database:'unavailable'})}});
 app.get('/api/config',async(_q,s)=>{let flags={ai_jobs_enabled:false,earn_claims_enabled:false};if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','earn_claims_enabled']]);for(const x of r.rows)flags[x.key]=x.value===true||x.value==='true'}catch{}s.json({product:'CraftOS',version:'0.2.0',flags})});
 app.get('/api/ai/capabilities',async(_q,s)=>{
- let enabled=false,spendCap=0,taskCosts={};
- if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap','ai_task_credit_costs']]);const config=Object.fromEntries(r.rows.map(x=>[x.key,x.value]));enabled=config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true';spendCap=Number(config.daily_gpu_spend_cap||0);taskCosts=config.ai_task_credit_costs&&typeof config.ai_task_credit_costs==='object'?config.ai_task_credit_costs:{};}catch{}
+ let enabled=false,spendCap=0,taskCosts={},creditsReady=false;
+ if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap','ai_task_credit_costs']]);const config=Object.fromEntries(r.rows.map(x=>[x.key,x.value]));enabled=config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true';spendCap=Number(config.daily_gpu_spend_cap||0);taskCosts=config.ai_task_credit_costs&&typeof config.ai_task_credit_costs==='object'?config.ai_task_credit_costs:{};const migration=await pool.query("select to_regclass('public.ai_job_credit_holds') is not null ready");creditsReady=migration.rows[0]?.ready===true;}catch{}
  const providerConfigured=Boolean(process.env.GPU_ENDPOINT_URL&&process.env.GPU_ENDPOINT_TOKEN);
- s.json({enabled:enabled&&spendCap>0&&providerConfigured,providerConfigured,taskCosts,supportedTasks:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'],message:!enabled?'AI jobs are disabled by the administrator.':!(spendCap>0)?'The daily GPU spend cap is not configured.':!providerConfigured?'No AI generation provider is connected yet.':undefined});
+ s.json({enabled:enabled&&spendCap>0&&providerConfigured&&creditsReady,providerConfigured,creditsReady,taskCosts,supportedTasks:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'],message:!enabled?'AI jobs are disabled by the administrator.':!creditsReady?'AI credit migration 012 must be applied before jobs can run.':!(spendCap>0)?'The daily GPU spend cap is not configured.':!providerConfigured?'No AI generation provider is connected yet.':undefined});
 });
 app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60*60*1000),db,async(q,s)=>{
  const{projectId,baseRevision,taskType,prompt,requestKey,characterReferenceIds=[],sceneSettings={},selection={}}=q.body||{};
@@ -187,6 +187,8 @@ app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60
  const flags=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap','ai_task_credit_costs']]);
  const config=Object.fromEntries(flags.rows.map(x=>[x.key,x.value]));
  if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true'))return s.status(503).json({error:'ai_jobs_disabled'});
+ const creditSchema=await pool.query("select to_regclass('public.ai_job_credit_holds') is not null ready");
+ if(creditSchema.rows[0]?.ready!==true)return s.status(503).json({error:'ai_credit_migration_required'});
  if(!(Number(config.daily_gpu_spend_cap)>0))return s.status(503).json({error:'gpu_spend_cap_not_configured'});
  if(!process.env.GPU_ENDPOINT_URL||!process.env.GPU_ENDPOINT_TOKEN)return s.status(503).json({error:'ai_provider_not_configured'});
  const taskCosts=config.ai_task_credit_costs&&typeof config.ai_task_credit_costs==='object'?config.ai_task_credit_costs:{};
@@ -376,8 +378,7 @@ async function syncGpuRenderJobs(){
   const config=Object.fromEntries(configRows.rows.map(x=>[x.key,x.value]));
   const timedOut=await pool.query("update gpu_render_jobs set status='failed',error_message='Provider job timed out after 24 hours',updated_at=now(),completed_at=now() where status in('queued','submitted','running') and updated_at<now()-interval '24 hours' returning id");
   for(const job of timedOut.rows)await finalizeAIJobCredits(job.id,'failed');
-  const pendingFinalizations=await pool.query("select j.id,j.status from gpu_render_jobs j join ai_job_credit_holds h on h.job_id=j.id where h.status='held' and j.status in('succeeded','failed','cancelled') limit 50");
-  for(const job of pendingFinalizations.rows)await finalizeAIJobCredits(job.id,job.status);
+  try{const pendingFinalizations=await pool.query("select j.id,j.status from gpu_render_jobs j join ai_job_credit_holds h on h.job_id=j.id where h.status='held' and j.status in('succeeded','failed','cancelled') limit 50");for(const job of pendingFinalizations.rows)await finalizeAIJobCredits(job.id,job.status);}catch(error){if(error.code!=='42P01')throw error;}
   if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true')||!process.env.GPU_ENDPOINT_URL||!process.env.GPU_ENDPOINT_TOKEN)return;
   const cap=Number(config.daily_gpu_spend_cap||0);if(!(cap>0))return;
   const spentResult=await pool.query("select coalesce(sum(actual_cost),0)::numeric spent from gpu_render_jobs where created_at>=date_trunc('day',now())");
