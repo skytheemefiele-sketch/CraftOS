@@ -13,7 +13,7 @@ const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
   { value: 'storyboard', label: 'Storyboard', hint: 'Break a scene brief into editable shots and action beats.' }
 ];
 
-export default function AIStudioPanel({ open, projectId, onClose }: { open: boolean; projectId: string | null; onClose: () => void }) {
+export default function AIStudioPanel({ open, projectId, projectRevision, onPatch, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; onPatch: (patch: unknown) => void; onClose: () => void }) {
   const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
   const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
   const [prompt, setPrompt] = useState('');
@@ -44,10 +44,10 @@ export default function AIStudioPanel({ open, projectId, onClose }: { open: bool
   if (!open) return null;
   const selected = taskOptions.find(item => item.value === taskType)!;
   const submit = async () => {
-    if (!projectId) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
+    if (!projectId || projectRevision === null) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
     if (prompt.trim().length < 10) { setError('Describe the artwork or action in at least 10 characters.'); return; }
     setBusy(true); setError(''); setJob(null);
-    try { setJob(await createAIJob({ projectId, taskType, prompt: prompt.trim() })); }
+    try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim() })); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not start AI job.'); }
     finally { setBusy(false); }
   };
@@ -79,7 +79,7 @@ export default function AIStudioPanel({ open, projectId, onClose }: { open: bool
         <div className="ai-job-progress"><span style={{ width: Math.max(0,Math.min(100,job.progress))+'%' }}/></div>
         <small>{job.progress}% complete</small>
         {job.errorMessage && <p className="ai-panel-error">{job.errorMessage}</p>}
-        {job.status==='succeeded' && <p className="ai-job-success"><CheckCircle2 size={15}/> Generation completed. Review the returned asset and import it through the editable project workflow.</p>}
+        {job.status==='succeeded' && (job.projectPatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready for review. It will add new layers or cels without replacing existing drawings.</p><button type="button" className="ai-generate-button" onClick={()=>{try{onPatch(job.projectPatch);setError('Editable result staged. Use Cloud save to persist the updated project.');}catch(reason){setError(reason instanceof Error?reason.message:'Could not apply editable AI result.');}}}>Apply editable result</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without returning a Craft Motion project patch. The result is not imported as editable artwork.</p>)}
         {['queued','submitted','running'].includes(job.status) && <button type="button" className="ai-secondary-button" onClick={() => void cancel()}>Cancel task</button>}
       </section>}
     </div>
