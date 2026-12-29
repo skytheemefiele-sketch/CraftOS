@@ -29,6 +29,16 @@ node training/validate-manifest.mjs path/to/dataset-manifest.json
 
 A manifest is not evidence that the referenced assets are present or that a licence has been legally reviewed. Before training, a data steward must verify asset hashes, source documents, licence scope, consent evidence, attribution and deletion/withdrawal procedures.
 
+## Model evaluation and promotion gate
+
+After a model candidate has been evaluated, create a report with its model/base-model IDs, dataset manifest SHA-256, code revision, sample count and metrics: identity retention, style consistency, temporal stability, keyframe preservation, editable import rate, artist acceptance rate, p95 latency and cost per task. Store thresholds separately and set them from measured baselines and product review; the tool intentionally does not invent default thresholds.
+
+```bash
+node training/evaluation-gate.mjs path/to/evaluation-report.json path/to/approved-thresholds.json
+```
+
+A candidate is blocked if any required provenance field is missing or any quality/latency/cost threshold is missed.
+
 ## Training and model promotion
 
 1. Build a small, expert-reviewed evaluation set first.
