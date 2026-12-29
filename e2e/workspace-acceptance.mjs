@@ -62,7 +62,7 @@ try {
   await page.getByText('100%',{exact:true}).first().waitFor();
   console.log('P0-13: pan, wheel zoom and fit controls');
   await chooseTool(page,'Zoom tool');
-  const zoomReadout=page.locator('[aria-label^="Zoom "]').first();
+  const zoomReadout=page.locator('.fps-pill[aria-label^="Zoom "]').first();
   const beforeZoom=Number((await zoomReadout.textContent()).replace('%',''));
   const zoomCanvas=page.locator('canvas.rig-canvas');
   await zoomCanvas.scrollIntoViewIfNeeded();
@@ -70,7 +70,7 @@ try {
   const zoomX=zoomBounds.x+zoomBounds.width*.55, zoomY=zoomBounds.y+zoomBounds.height*.45;
   await page.mouse.move(zoomX,zoomY);
   await page.mouse.down(); await page.mouse.up();
-  await page.waitForFunction((before)=>Number(document.querySelector('[aria-label^="Zoom "]')?.textContent?.replace('%',''))>before,beforeZoom,{timeout:5000});
+  await page.waitForFunction((before)=>Number(document.querySelector('.fps-pill[aria-label^="Zoom "]')?.textContent?.replace('%',''))>before,beforeZoom,{timeout:5000});
   const zoomedIn=Number((await zoomReadout.textContent()).replace('%',''));
   await page.mouse.move(zoomX,zoomY);
   await page.mouse.click(zoomX,zoomY,{button:'right'});
