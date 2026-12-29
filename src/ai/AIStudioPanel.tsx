@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Clapperboard, LoaderCircle, Sparkles, X } from 'lucide-react';
 import { cancelAIJob, createAIJob, getAICapabilities, getAIJob, type AICapabilities } from './client';
-import { listAssets, type CraftAsset } from '../api';
+import { getAssetUrl, listAssets, type CraftAsset } from '../api';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
@@ -36,6 +36,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
   const [prompt, setPrompt] = useState('');
   const [job, setJob] = useState<AIJob | null>(null);
   const [referenceAssets, setReferenceAssets] = useState<CraftAsset[]>([]);
+  const [referenceAssetUrls, setReferenceAssetUrls] = useState<Record<string,string>>({});
   const [referenceAssetIds, setReferenceAssetIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -44,7 +45,11 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
   useEffect(() => {
     if (!open) return;
     let active = true;
-    listAssets().then(items=>{if(active)setReferenceAssets(items.filter(item=>item.upload_status==='ready'&&item.mime_type.startsWith('image/')));}).catch(()=>{if(active)setReferenceAssets([]);});
+    listAssets().then(async items=>{
+      const images=items.filter(item=>item.upload_status==='ready'&&item.mime_type.startsWith('image/')).slice(0,24);
+      const urls=await Promise.all(images.map(async item=>{try{return [item.id,await getAssetUrl(item.id)] as const;}catch{return [item.id,''] as const;}}));
+      if(active){setReferenceAssets(images);setReferenceAssetUrls(Object.fromEntries(urls.filter(([,url])=>!!url)));}
+    }).catch(()=>{if(active){setReferenceAssets([]);setReferenceAssetUrls({});}});
     getAICapabilities().then(value => { if (active) setCapabilities(value); }).catch(() => {
       if (active) setCapabilities({ enabled: false, providerConfigured: false, supportedTasks: [], message: 'AI service status is unavailable.' });
     });
@@ -88,11 +93,14 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
         {taskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <p className="ai-task-hint">{selected.hint}</p>
-      <label className="ai-field-label" htmlFor="ai-references">Character and style references</label>
-      <select id="ai-references" multiple size={Math.min(5,Math.max(2,referenceAssets.length))} value={referenceAssetIds} onChange={event=>setReferenceAssetIds(Array.from(event.target.selectedOptions).map(option=>option.value).slice(0,12))}>
-        {referenceAssets.map(asset=><option key={asset.id} value={asset.id}>{asset.mime_type} · {asset.id.slice(0,8)}</option>)}
-      </select>
-      <p className="ai-task-hint">Select up to 12 uploaded image references. Leave empty to create new characters from the brief. Reference images are sent to the provider using short-lived signed URLs.</p>
+      <div className="ai-reference-heading"><label className="ai-field-label">Character and style references</label><span>{referenceAssetIds.length}/12 selected</span></div>
+      {referenceAssets.length ? <div className="ai-reference-grid" aria-label="Uploaded image references">
+        {referenceAssets.map((asset,index)=><button key={asset.id} type="button" className={'ai-reference-tile'+(referenceAssetIds.includes(asset.id)?' selected':'')} aria-pressed={referenceAssetIds.includes(asset.id)} aria-label={'Reference image '+(index+1)} onClick={()=>setReferenceAssetIds(current=>current.includes(asset.id)?current.filter(id=>id!==asset.id):current.length<12?[...current,asset.id]:current)}>
+          {referenceAssetUrls[asset.id] ? <img src={referenceAssetUrls[asset.id]} alt=""/> : <span className="ai-reference-placeholder">Image</span>}
+          <span className="ai-reference-check">{referenceAssetIds.includes(asset.id)?'Selected':'Add'}</span>
+        </button>)}
+      </div> : <p className="ai-task-hint">No uploaded image references are available yet. You can still ask AI to create new characters from your brief.</p>}
+      <p className="ai-task-hint">Choose up to 12 images. The provider receives short-lived secure links; your original assets remain unchanged.</p>
       {taskType==='component_edit' && <p className="ai-panel-note"><Sparkles size={15}/><span>Target: frame {selectionContext.frame+1}, layer {selectionContext.layerId||'none'}, {selectionContext.strokeIndices.length} selected strokes. The provider must return a separate editable result; the original stays intact.</span></p>}
       <label className="ai-field-label" htmlFor="ai-prompt">Creative brief</label>
       <textarea id="ai-prompt" rows={6} maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe the characters, action, setting, art style, camera and timing. For animation, ask for individual editable drawings rather than a flattened video."/>
