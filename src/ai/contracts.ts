@@ -1,0 +1,117 @@
+export const AI_TASK_TYPES = ['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'] as const;
+export type AITaskType = typeof AI_TASK_TYPES[number];
+export type AIJobState = 'queued'|'submitted'|'running'|'succeeded'|'failed'|'cancelled';
+export type AIRepresentation = 'native-vector'|'native-raster'|'hybrid'|'reference-only';
+
+export type AICharacterReference = {
+  id: string;
+  name: string;
+  referenceAssetIds: string[];
+  canonicalTraits: string[];
+  palette?: string[];
+  styleNotes?: string;
+  lockedTraits?: string[];
+  version: number;
+};
+
+export type AISceneShot = {
+  id: string;
+  title: string;
+  description: string;
+  startFrame: number;
+  durationFrames: number;
+  camera?: { x: number; y: number; zoom: number; rotation: number };
+  characterIds: string[];
+  propIds: string[];
+};
+
+export type AIScenePlan = {
+  schemaVersion: 1;
+  id: string;
+  title: string;
+  fps: number;
+  durationFrames: number;
+  characterReferences: AICharacterReference[];
+  shots: AISceneShot[];
+  notes: string[];
+};
+
+export type AIProjectPatch = {
+  schemaVersion: 1;
+  id: string;
+  baseRevision: number;
+  representation: AIRepresentation;
+  operation: string;
+  addLayers: Array<Record<string, unknown>>;
+  addCels: Array<{
+    layerId: string;
+    cel: Record<string, unknown>;
+    exposure: { id: string; frame: number; sourceCelId: string; hold: number };
+  }>;
+  warnings?: string[];
+};
+
+export type AIJob = {
+  id: string;
+  status: AIJobState;
+  progress: number;
+  taskType: AITaskType;
+  outputUrl?: string | null;
+  errorMessage?: string;
+  projectPatch?: AIProjectPatch | null;
+};
+
+export function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value);
+}
+
+export function validateCharacterReference(value: unknown): asserts value is AICharacterReference {
+  if (!isRecord(value) || typeof value.id !== 'string' || !value.id.trim() ||
+      typeof value.name !== 'string' || !value.name.trim() ||
+      !Array.isArray(value.referenceAssetIds) || value.referenceAssetIds.some(id => typeof id !== 'string') ||
+      !Array.isArray(value.canonicalTraits) || value.canonicalTraits.some(trait => typeof trait !== 'string') ||
+      !Number.isInteger(value.version) || Number(value.version) < 1) {
+    throw new Error('invalid_character_reference');
+  }
+  if (value.palette !== undefined && (!Array.isArray(value.palette) || value.palette.some(item => typeof item !== 'string'))) throw new Error('invalid_character_palette');
+  if (value.lockedTraits !== undefined && (!Array.isArray(value.lockedTraits) || value.lockedTraits.some(item => typeof item !== 'string'))) throw new Error('invalid_character_locked_traits');
+  if (value.styleNotes !== undefined && typeof value.styleNotes !== 'string') throw new Error('invalid_character_style_notes');
+}
+
+export function validateScenePlan(value: unknown): asserts value is AIScenePlan {
+  if (!isRecord(value) || value.schemaVersion !== 1 || typeof value.id !== 'string' || !value.id ||
+      typeof value.title !== 'string' || !value.title || !Number.isInteger(value.fps) || Number(value.fps) < 1 || Number(value.fps) > 120 ||
+      !Number.isInteger(value.durationFrames) || Number(value.durationFrames) < 1 ||
+      !Array.isArray(value.characterReferences) || !Array.isArray(value.shots) || !Array.isArray(value.notes)) {
+    throw new Error('invalid_scene_plan');
+  }
+  value.characterReferences.forEach(validateCharacterReference);
+  const ids = new Set<string>();
+  for (const shot of value.shots) {
+    if (!isRecord(shot) || typeof shot.id !== 'string' || !shot.id || ids.has(shot.id) ||
+        typeof shot.title !== 'string' || typeof shot.description !== 'string' ||
+        !Number.isInteger(shot.startFrame) || Number(shot.startFrame) < 0 ||
+        !Number.isInteger(shot.durationFrames) || Number(shot.durationFrames) < 1 ||
+        Number(shot.startFrame) + Number(shot.durationFrames) > Number(value.durationFrames) ||
+        !Array.isArray(shot.characterIds) || !Array.isArray(shot.propIds)) throw new Error('invalid_scene_shot');
+    ids.add(shot.id);
+  }
+}
+
+export function validateAIProjectPatch(value: unknown): asserts value is AIProjectPatch {
+  if (!isRecord(value) || value.schemaVersion !== 1 || typeof value.id !== 'string' || !value.id ||
+      !Number.isInteger(value.baseRevision) || Number(value.baseRevision) < 1 ||
+      !['native-vector','native-raster','hybrid','reference-only'].includes(String(value.representation)) ||
+      typeof value.operation !== 'string' || !value.operation ||
+      !Array.isArray(value.addLayers) || !Array.isArray(value.addCels)) throw new Error('invalid_ai_project_patch');
+  for (const layer of value.addLayers) {
+    if (!isRecord(layer) || typeof layer.id !== 'string' || !layer.id || !Array.isArray(layer.cels) || !Array.isArray(layer.exposures)) throw new Error('invalid_ai_patch_layer');
+  }
+  for (const item of value.addCels) {
+    if (!isRecord(item) || typeof item.layerId !== 'string' || !isRecord(item.cel) || !isRecord(item.exposure)) throw new Error('invalid_ai_patch_cel');
+    const exposure = item.exposure;
+    if (typeof exposure.id !== 'string' || typeof exposure.sourceCelId !== 'string' ||
+        !Number.isInteger(exposure.frame) || Number(exposure.frame) < 0 ||
+        !Number.isInteger(exposure.hold) || Number(exposure.hold) < 1) throw new Error('invalid_ai_patch_exposure');
+  }
+}
