@@ -353,6 +353,12 @@ app.use(express.static(root));app.get('*',async(q,s,n)=>{if(q.path.startsWith('/
 app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.status(500).json({error:'internal_server_error'})});
 
 let gpuWorkerBusy=false;
+function hasValidAIProviderPatch(patch,revision){
+ return !!patch&&typeof patch==='object'&&!Array.isArray(patch)&&patch.schemaVersion===1&&typeof patch.id==='string'&&!!patch.id&&
+  Number(patch.baseRevision)===Number(revision)&&['native-vector','native-raster','hybrid','reference-only'].includes(patch.representation)&&
+  typeof patch.operation==='string'&&Array.isArray(patch.addLayers)&&Array.isArray(patch.addCels);
+}
+
 async function syncGpuRenderJobs(){
  if(gpuWorkerBusy||!pool)return;
  gpuWorkerBusy=true;
@@ -378,24 +384,28 @@ async function syncGpuRenderJobs(){
      if(!response.ok)throw new Error('gpu_provider_submit_'+response.status);
      const data=await response.json(),providerId=String(data.id||data.jobId||'');
      const allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']);
-     const status=data.status==='queued'?'submitted':allowed.has(data.status)?data.status:(providerId?'submitted':'failed');
+     let status=data.status==='queued'?'submitted':allowed.has(data.status)?data.status:(providerId?'submitted':'failed');
+     const invalidAIOutput=!!job.request_payload?.taskType&&status==='succeeded'&&!hasValidAIProviderPatch(data.projectPatch,job.request_payload.baseRevision);
+     if(invalidAIOutput)status='failed';
      const outputUrl=typeof data.outputUrl==='string'&&data.outputUrl.startsWith('https://')?data.outputUrl:null;
      const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
      const estimatedCost=Number.isFinite(Number(data.estimatedCost))?Math.max(0,Number(data.estimatedCost)):0;
-     await pool.query("update gpu_render_jobs set provider_job_id=$2,status=$3,progress=$4,output_url=$5,error_message=$6,estimated_cost=$7,actual_cost=$8,provider_payload=$9,updated_at=now(),completed_at=case when $3 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,providerId||null,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(data.error||'').slice(0,500),estimatedCost,actualCost,data]);
+     await pool.query("update gpu_render_jobs set provider_job_id=$2,status=$3,progress=$4,output_url=$5,error_message=$6,estimated_cost=$7,actual_cost=$8,provider_payload=$9,updated_at=now(),completed_at=case when $3 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,providerId||null,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(invalidAIOutput?'provider_missing_or_invalid_editable_project_patch':data.error||'').slice(0,500),estimatedCost,actualCost,data]);
      if(['succeeded','failed','cancelled'].includes(status))await finalizeAIJobCredits(job.id,status);
     }catch(error){await pool.query("update gpu_render_jobs set status='failed',error_message=$2,updated_at=now(),completed_at=now() where id=$1",[job.id,String(error.message||'provider_error').slice(0,500)]);await finalizeAIJobCredits(job.id,'failed');}
    }
   }
-  const active=await pool.query("select id,provider_job_id from gpu_render_jobs where status in('submitted','running') and provider_job_id is not null order by updated_at limit 8");
+  const active=await pool.query("select id,provider_job_id,request_payload from gpu_render_jobs where status in('submitted','running') and provider_job_id is not null order by updated_at limit 8");
   for(const job of active.rows){
    try{
     const response=await fetch(endpoint+'/jobs/'+encodeURIComponent(job.provider_job_id),{headers:{Authorization:'Bearer '+process.env.GPU_ENDPOINT_TOKEN},signal:AbortSignal.timeout(15000)});
     if(!response.ok)throw new Error('gpu_provider_poll_'+response.status);
-    const data=await response.json(),allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']),status=data.status==='queued'?'submitted':allowed.has(data.status)?data.status:'running';
+    const data=await response.json(),allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']);let status=data.status==='queued'?'submitted':allowed.has(data.status)?data.status:'running';
+    const invalidAIOutput=!!job.request_payload?.taskType&&status==='succeeded'&&!hasValidAIProviderPatch(data.projectPatch,job.request_payload.baseRevision);
+    if(invalidAIOutput)status='failed';
     const outputUrl=typeof data.outputUrl==='string'&&data.outputUrl.startsWith('https://')?data.outputUrl:null;
     const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
-    await pool.query("update gpu_render_jobs set status=$2,progress=$3,output_url=coalesce($4,output_url),error_message=$5,actual_cost=greatest(actual_cost,$6),provider_payload=$7,updated_at=now(),completed_at=case when $2 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(data.error||'').slice(0,500),actualCost,data]);
+    await pool.query("update gpu_render_jobs set status=$2,progress=$3,output_url=coalesce($4,output_url),error_message=$5,actual_cost=greatest(actual_cost,$6),provider_payload=$7,updated_at=now(),completed_at=case when $2 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(invalidAIOutput?'provider_missing_or_invalid_editable_project_patch':data.error||'').slice(0,500),actualCost,data]);
     if(['succeeded','failed','cancelled'].includes(status))await finalizeAIJobCredits(job.id,status);
    }catch(error){console.warn('gpu_job_poll_failed',job.id,error.message);}
   }
