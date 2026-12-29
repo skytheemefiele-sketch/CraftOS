@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Clapperboard, LoaderCircle, Sparkles, X } from 'lucide-react';
 import { cancelAIJob, createAIJob, getAICapabilities, getAIJob, type AICapabilities } from './client';
+import { listAssets, type CraftAsset } from '../api';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
@@ -18,6 +19,8 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
   const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
   const [prompt, setPrompt] = useState('');
   const [job, setJob] = useState<AIJob | null>(null);
+  const [referenceAssets, setReferenceAssets] = useState<CraftAsset[]>([]);
+  const [referenceAssetIds, setReferenceAssetIds] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -25,6 +28,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
   useEffect(() => {
     if (!open) return;
     let active = true;
+    listAssets().then(items=>{if(active)setReferenceAssets(items.filter(item=>item.upload_status==='ready'&&item.mime_type.startsWith('image/')));}).catch(()=>{if(active)setReferenceAssets([]);});
     getAICapabilities().then(value => { if (active) setCapabilities(value); }).catch(() => {
       if (active) setCapabilities({ enabled: false, providerConfigured: false, supportedTasks: [], message: 'AI service status is unavailable.' });
     });
@@ -49,7 +53,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
     if (!projectId || projectRevision === null) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
     if (prompt.trim().length < 10) { setError('Describe the artwork or action in at least 10 characters.'); return; }
     setBusy(true); setError(''); setNotice(''); setJob(null);
-    try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim() })); }
+    try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim(), characterReferenceIds: referenceAssetIds })); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Could not start AI job.'); }
     finally { setBusy(false); }
   };
@@ -67,6 +71,11 @@ export default function AIStudioPanel({ open, projectId, projectRevision, onPatc
         {taskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <p className="ai-task-hint">{selected.hint}</p>
+      <label className="ai-field-label" htmlFor="ai-references">Character and style references</label>
+      <select id="ai-references" multiple size={Math.min(5,Math.max(2,referenceAssets.length))} value={referenceAssetIds} onChange={event=>setReferenceAssetIds(Array.from(event.target.selectedOptions).map(option=>option.value).slice(0,12))}>
+        {referenceAssets.map(asset=><option key={asset.id} value={asset.id}>{asset.mime_type} · {asset.id.slice(0,8)}</option>)}
+      </select>
+      <p className="ai-task-hint">Select up to 12 uploaded image references. Leave empty to create new characters from the brief. Reference images are sent to the provider using short-lived signed URLs.</p>
       <label className="ai-field-label" htmlFor="ai-prompt">Creative brief</label>
       <textarea id="ai-prompt" rows={6} maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe the characters, action, setting, art style, camera and timing. For animation, ask for individual editable drawings rather than a flattened video."/>
       <div className="ai-panel-note"><Clapperboard size={16}/><span>Frame-by-frame output is the target. Character rigs are optional; generated frames must remain reviewable and manually editable.</span></div>
