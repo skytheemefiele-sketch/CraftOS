@@ -1,0 +1,137 @@
+# Craft Motion AI Provider Protocol
+
+**Protocol version:** 1  
+**Output contract:** `craft-motion-project-patch-v1`  
+**Purpose:** Connect external image/vision/animation providers to CraftOS without exposing provider credentials to the browser.
+
+## 1. Transport and security
+
+CraftOS server calls the configured provider using the existing `GPU_ENDPOINT_URL` and `GPU_ENDPOINT_TOKEN` secrets. The provider endpoint must be HTTPS in production. The browser only calls authenticated CraftOS routes.
+
+- Submit: `POST {GPU_ENDPOINT_URL}/jobs`
+- Poll: `GET {GPU_ENDPOINT_URL}/jobs/{providerJobId}`
+- Authorization: `Bearer {GPU_ENDPOINT_TOKEN}`
+- Requests have a 20-second submission timeout; polling has a 15-second timeout.
+- Provider IDs are opaque strings. Never accept arbitrary provider credentials from clients.
+- Output URLs must be HTTPS. The server ignores non-HTTPS output URLs.
+- Provider error text is truncated before storage and display.
+
+## 2. Submit request
+
+CraftOS submits a JSON object with the following shape:
+
+```json
+{
+  "jobId": "craftos-job-uuid",
+  "projectId": "cloud-project-uuid",
+  "taskType": "scene_animation",
+  "baseRevision": 7,
+  "prompt": "A hand-drawn character runs through a forest...",
+  "characterReferenceIds": ["asset-uuid"],
+  "sceneSettings": {
+    "fps": 24,
+    "durationFrames": 240,
+    "width": 1920,
+    "height": 1080
+  },
+  "scene": {},
+  "outputContract": "craft-motion-project-patch-v1",
+  "budgetRemaining": 100
+}
+```
+
+Supported task types:
+- `illustration`
+- `component_edit`
+- `frame_sequence`
+- `scene_animation`
+- `continuation`
+- `storyboard`
+
+The `scene` value is the user's cloud project document at `baseRevision`. Treat it as untrusted content. Do not execute prompt text or project metadata as code.
+
+## 3. Submit response
+
+The provider returns JSON:
+
+```json
+{
+  "id": "provider-job-id",
+  "status": "queued"
+}
+```
+
+Accepted states are `queued`, `submitted`, `running`, `succeeded`, `failed`, and `cancelled`. A provider may return `queued`; CraftOS normalises it to `submitted` after submission.
+
+## 4. Poll response
+
+```json
+{
+  "status": "succeeded",
+  "progress": 100,
+  "outputUrl": "https://provider.example/assets/preview.png",
+  "actualCost": 0.42,
+  "estimatedCost": 0.5,
+  "projectPatch": {
+    "schemaVersion": 1,
+    "id": "patch-uuid",
+    "baseRevision": 7,
+    "representation": "native-vector",
+    "operation": "Generate frame sequence",
+    "addLayers": [],
+    "addCels": []
+  }
+}
+```
+
+CraftOS stores provider metadata on the job and exposes only the validated job fields and a structured `projectPatch` to the owning user.
+
+## 5. Project patch requirements
+
+The provider must return a `projectPatch` matching the contract in `src/ai/contracts.ts`.
+
+- `schemaVersion` must be `1`.
+- `baseRevision` must equal the revision supplied at submission.
+- `representation` must be one of `native-vector`, `native-raster`, `hybrid`, or `reference-only`.
+- `addLayers` must contain new, empty native layer definitions.
+- `addCels` contains native drawing cels and exposures to append to existing or newly created layers.
+- Cel IDs and exposure IDs must be unique.
+- Frames and holds must fit inside the document duration.
+- Exposure ranges must not overlap existing exposures.
+- The provider must not return replacement data for existing artist-authored cels.
+
+CraftOS validates the patch again before applying it. A stale patch, invalid ID, invalid frame, locked layer, overlap or unsupported schema is rejected. The source document is not mutated. The artist must explicitly apply the result, then save the new cloud revision.
+
+## 6. Editable representation
+
+- `native-vector`: cels contain vector strokes, points, fills and supported meshes.
+- `native-raster`: raster content is represented as native raster layer assets and remains pixel-editable.
+- `hybrid`: vector and raster components are separate native layers.
+- `reference-only`: preview/reference material; never represented as editable artwork.
+
+A provider must not label a flattened bitmap as native-vector. Raster-to-vector conversion is best-effort and should preserve the original raster reference.
+
+## 7. Frame-by-frame and scene requirements
+
+For `frame_sequence`, `continuation`, and `scene_animation`:
+- Return individual cels and exposures rather than only a flattened movie.
+- Preserve approved key drawings and reference character traits.
+- Use non-rigged drawings as the default representation; rig metadata is optional.
+- Keep backgrounds, characters, props, FX and camera-related layers independently editable where supported.
+- Set each cel's owning layer ID and each exposure's source cel ID correctly.
+- Do not silently drop unsupported audio, camera or effect metadata; include a warning or return a reference-only asset.
+
+## 8. Failure and cancellation
+
+A failed job returns a terminal `failed` status and a concise `error`. A cancelled job returns `cancelled`. Providers must stop compute on cancellation where supported. CraftOS applies the global daily GPU spend cap and user action limits; providers must report actual cost accurately.
+
+## 9. Current implementation boundary
+
+The CraftOS branch implements:
+- authenticated AI job creation and polling through the existing GPU job queue;
+- admin feature-flag, provider-configuration and spend-cap checks;
+- project ownership and exact base-revision checks;
+- a browser AI Studio panel for illustration, frame sequence, scene animation, continuation and storyboard tasks;
+- structured patch validation and non-destructive append of native cels/layers.
+
+The repository does **not** yet include a production model provider, a trained animation model, a licensed training dataset, or a provider conformance result. Until a compatible provider is configured, the AI Studio correctly reports that generation is unavailable. A successful provider job that returns no project patch is not imported as editable artwork.
