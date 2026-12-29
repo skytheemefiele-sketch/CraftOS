@@ -6,6 +6,11 @@ const browser = await chromium.launch({headless:true});
 const context = await browser.newContext();
 const page = await context.newPage();
 const base = process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4174';
+const browserErrors=[];
+const failedRequests=[];
+page.on('pageerror',error=>browserErrors.push(error.message));
+page.on('console',message=>{if(message.type()==='error')browserErrors.push(message.text());});
+page.on('requestfailed',request=>failedRequests.push({url:request.url(),failure:request.failure()?.errorText}));
 try {
   await page.goto(base + '/create');
   await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
@@ -19,7 +24,12 @@ try {
   await page.waitForFunction(async()=>!!await caches.match(location.href));
   await context.setOffline(true);
   await page.reload();
-  await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
+  try { await page.getByRole('heading',{name:'Blank canvas'}).waitFor({timeout:12000}); }
+  catch(error) {
+    const diagnostics=await page.evaluate(async()=>({href:location.href,online:navigator.onLine,controller:!!navigator.serviceWorker.controller,cacheKeys:await caches.keys(),cachedRoute:!!await caches.match(location.href),cachedIndex:!!await caches.match('/index.html'),body:document.body.innerText.slice(0,2500)}));
+    console.error('OFFLINE_NAVIGATION_DIAGNOSTICS',JSON.stringify({diagnostics,browserErrors,failedRequests}));
+    throw error;
+  }
   await page.getByRole('heading',{name:'Asset library'}).waitFor();
   await page.locator('.hub-nav').getByRole('button',{name:'Earn',exact:true}).click();
   await page.getByRole('heading',{name:'Earn is safely paused'}).waitFor();
