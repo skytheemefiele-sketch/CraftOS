@@ -33,8 +33,10 @@ self.addEventListener('fetch',event=>{
 
   // Cache only browser-executable/static assets, not arbitrary same-origin data.
   if(!['script','style','image','font','worker'].includes(request.destination))return;
-  event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{
-    if(response.ok)caches.open(CACHE).then(cache=>cache.put(request,response.clone()));
+  event.respondWith(caches.match(request).then(async cached=>{
+    if(cached)return cached;
+    const response=await fetch(request);
+    if(response.ok)await caches.open(CACHE).then(cache=>cache.put(request,response.clone()));
     return response;
-  })));
+  }));
 });
