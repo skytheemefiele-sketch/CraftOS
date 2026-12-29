@@ -349,3 +349,15 @@ Non-goals for the initial foundation:
 - training on user artwork without explicit opt-in.
 
 **Product promise:** AI can accelerate creation of drawings, frames and complete scenes, but the artist can always inspect, edit, redraw, rearrange and finish the work manually inside Craft Motion.
+
+
+## 12. Implementation snapshot
+
+The first implementation foundation is being delivered separately from the architecture:
+- `src/ai/contracts.ts` defines task, job, character-reference, scene-plan and native project-patch contracts.
+- `src/ai/projectPatch.ts` validates and appends AI-generated layers/cels without mutating artist-authored drawings; it rejects stale revisions, locked layers, duplicate IDs, invalid frame ranges and overlapping exposures.
+- `src/ai/AIStudioPanel.tsx` provides a workspace entry point for illustration, component edits, frame sequences, full scenes, continuation and storyboards.
+- `server/index.js` exposes authenticated AI job creation/poll/cancel endpoints, reusing the existing provider worker and requiring the AI feature flag, configured provider, daily spend cap, project ownership and matching cloud revision.
+- `docs/CRAFT_MOTION_AI_PROVIDER_PROTOCOL.md` defines the provider request/response and native project-patch contract.
+
+This is an integration foundation, not a trained or production-connected AI system. A compatible provider, provider conformance testing, character-reference asset selection UX, richer patch preview, model evaluation data, and fine-tuning remain explicit follow-on work. Manual drawing and timeline editing remain available without AI.
