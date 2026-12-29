@@ -14,6 +14,7 @@ export async function getAICapabilities(): Promise<AICapabilities> {
 
 export async function createAIJob(input: {
   projectId: string;
+  baseRevision: number;
   taskType: AITaskType;
   prompt: string;
   requestKey?: string;
