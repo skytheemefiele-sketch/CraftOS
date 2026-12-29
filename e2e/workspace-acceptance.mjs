@@ -77,7 +77,7 @@ try {
   await page.waitForFunction((before)=>Number(document.querySelector('.fps-pill[aria-label^="Zoom "]')?.textContent?.replace('%',''))<before,zoomedIn,{timeout:5000});
   await page.getByRole('button',{name:'Zoom in',exact:true}).click();
   await page.getByRole('button',{name:'Zoom out',exact:true}).click();
-  const catalogue=page.locator('details.rail-family').filter({has:page.getByRole('button',{name:'Additional tools catalogue',exact:true})});
+  const catalogue=page.locator('details.rail-family').filter({has:page.locator('summary[aria-label="Additional tools catalogue"]')});
   await catalogue.locator('summary').click();
   await page.getByText('Not yet implemented — shown here so they are not mistaken for shipped features',{exact:true}).waitFor();
   await page.getByText('Text · Airbrush · Stencil brush',{exact:true}).waitFor();
