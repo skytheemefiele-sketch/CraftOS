@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises';
 
 const server = await readFile(new URL('../server/index.js', import.meta.url), 'utf8');
 const panel = await readFile(new URL('../src/ai/AIStudioPanel.tsx', import.meta.url), 'utf8');
+const admin = await readFile(new URL('../src/AdminPanel.tsx', import.meta.url), 'utf8');
 const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const providerDoc = await readFile(new URL('../docs/CRAFT_MOTION_AI_PROVIDER_PROTOCOL.md', import.meta.url), 'utf8');
 
@@ -50,7 +51,7 @@ test('AI generation uses transactional per-task credit holds and refunds termina
 test('administrator can configure positive per-task AI credit prices and disable a task with zero', () => {
   assert.match(server, /'ai_task_credit_costs'/);
   assert.match(server, /invalid_ai_task_credit_costs/);
-  assert.match(panel, /AI task credit costs/);
+  assert.match(admin, /AI task credit costs/);
 });
 
 test('AI UI is optional and does not replace the manual drawing workspace', () => {
