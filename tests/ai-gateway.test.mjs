@@ -43,6 +43,9 @@ test('AI generation uses transactional per-task credit holds and refunds termina
   assert.match(server, /finalizeAIJobCredits\(job\.id,status\)/);
   assert.match(server, /ai_task_credit_cost_not_configured/);
   assert.match(server, /insufficient_ai_credits/);
+  assert.match(server, /hasValidAIProviderPatch/);
+  assert.match(server, /provider_missing_or_invalid_editable_project_patch/);
+  assert.match(server, /ai_task_credit_costs/);
   const migration = await readFile(new URL('../db/migrations/012_ai_job_credit_holds.sql', import.meta.url), 'utf8');
   assert.match(migration, /ai_job_credit_holds/);
   assert.match(migration, /ai_task_credit_costs/);
