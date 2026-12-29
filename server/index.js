@@ -123,18 +123,19 @@ app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60
  if(typeof projectId!=='string'||!uuid.test(projectId)||!Number.isInteger(baseRevision)||baseRevision<1||!tasks.has(taskType)||typeof prompt!=='string'||prompt.trim().length<10||prompt.length>4000||
     requestKey!==undefined&&(typeof requestKey!=='string'||requestKey.length<8||requestKey.length>100)||
     !Array.isArray(characterReferenceIds)||characterReferenceIds.length>12||characterReferenceIds.some(id=>typeof id!=='string'||!uuid.test(id))||
-    !sceneSettings||typeof sceneSettings!=='object'||Array.isArray(sceneSettings))return s.status(400).json({error:'invalid_ai_job_request'});
+    !sceneSettings||typeof sceneSettings!=='object'||Array.isArray(sceneSettings)||Object.entries(sceneSettings).some(([key,value])=>!['fps','durationFrames','width','height'].includes(key)||!Number.isInteger(value)||Number(value)<1||Number(value)>(key==='fps'?120:key==='durationFrames'?36000:8192)))return s.status(400).json({error:'invalid_ai_job_request'});
  const flags=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);
  const config=Object.fromEntries(flags.rows.map(x=>[x.key,x.value]));
  if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true'))return s.status(503).json({error:'ai_jobs_disabled'});
  if(!(Number(config.daily_gpu_spend_cap)>0))return s.status(503).json({error:'gpu_spend_cap_not_configured'});
  if(!process.env.GPU_ENDPOINT_URL||!process.env.GPU_ENDPOINT_TOKEN)return s.status(503).json({error:'ai_provider_not_configured'});
+ if(characterReferenceIds.length){const refs=await pool.query("select id from assets where id=any($1::uuid[]) and user_id=$2 and upload_status='ready'",[characterReferenceIds,q.user.sub]);if(refs.rowCount!==characterReferenceIds.length)return s.status(404).json({error:'character_reference_asset_not_found'});}
  const project=await pool.query('select id,document,revision from projects where id=$1 and user_id=$2 and archived_at is null',[projectId,q.user.sub]);
  if(!project.rowCount)return s.status(404).json({error:'project_not_found'});
  if(Number(project.rows[0].revision)!==baseRevision)return s.status(409).json({error:'project_revision_conflict'});
  const payload={taskType,baseRevision,prompt:prompt.trim(),characterReferenceIds,sceneSettings,scene:project.rows[0].document,outputContract:'craft-motion-project-patch-v1'};
  const created=await pool.query("insert into gpu_render_jobs(user_id,project_id,request_key,request_payload) values($1,$2,$3,$4) on conflict(user_id,request_key) where request_key is not null do nothing returning id,project_id,status,progress,created_at",[q.user.sub,projectId,requestKey||null,payload]);
- if(!created.rowCount&&requestKey){const existing=await pool.query('select id,project_id,status,progress,created_at,request_payload from gpu_render_jobs where user_id=$1 and request_key=$2',[q.user.sub,requestKey]);if(existing.rowCount&&existing.rows[0].request_payload?.taskType===taskType)return s.status(200).json({job:{id:existing.rows[0].id,taskType,status:existing.rows[0].status,progress:existing.rows[0].progress},reused:true});}
+ if(!created.rowCount&&requestKey){const existing=await pool.query('select id,project_id,status,progress,created_at,request_payload from gpu_render_jobs where user_id=$1 and request_key=$2',[q.user.sub,requestKey]);if(existing.rowCount&&existing.rows[0].request_payload?.taskType===taskType&&existing.rows[0].request_payload?.prompt===prompt.trim()&&Number(existing.rows[0].request_payload?.baseRevision)===baseRevision)return s.status(200).json({job:{id:existing.rows[0].id,taskType,status:existing.rows[0].status,progress:existing.rows[0].progress},reused:true});}
  if(!created.rowCount)return s.status(409).json({error:'ai_request_conflict'});
  s.status(202).json({job:{id:created.rows[0].id,taskType,status:created.rows[0].status,progress:created.rows[0].progress}});
 });
