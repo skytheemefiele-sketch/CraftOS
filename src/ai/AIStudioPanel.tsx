@@ -41,6 +41,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [appliedJobId, setAppliedJobId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
@@ -74,7 +75,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
   const submit = async () => {
     if (!projectId || projectRevision === null) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
     if (prompt.trim().length < 10) { setError('Describe the artwork or action in at least 10 characters.'); return; }
-    setBusy(true); setError(''); setNotice(''); setJob(null);
+    setBusy(true); setError(''); setNotice(''); setJob(null); setAppliedJobId(null);
     try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim(), characterReferenceIds: referenceAssetIds, selection: selectionContext })); }
     catch (reason) { setError(friendlyAIError(reason)); }
     finally { setBusy(false); }
@@ -119,7 +120,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
         <small>{job.progress}% complete{job.creditsRequired ? ' · '+job.creditsRequired+' credits held' : ''}</small>
         {job.outputUrl && <img className="ai-job-preview" src={job.outputUrl} alt="AI generation preview"/>}
         {job.errorMessage && <p className="ai-panel-error">{job.errorMessage}</p>}
-        {job.status==='succeeded' && (editablePatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready for review. It will add new layers or cels without replacing existing drawings.</p><button type="button" className="ai-generate-button" onClick={()=>{try{onPatch(job.projectPatch);setNotice('Editable result staged. Review it on the canvas, then use Cloud save to persist the updated project.');}catch(reason){setError(friendlyAIError(reason));}}}>Apply editable result</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without a non-empty editable Craft Motion project patch. The result is not imported as editable artwork.{job.outputUrl && <> <a href={job.outputUrl} target="_blank" rel="noreferrer">Open preview</a></>}</p>)}
+        {job.status==='succeeded' && (editablePatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready. Your existing drawings remain unchanged.</p><p className="ai-task-hint">{job.projectPatch.addCels.length} new drawings · {job.projectPatch.addLayers.length} new layers. Applying creates one undo step; use Ctrl/Cmd+Z to reverse it.</p>{job.projectPatch.warnings?.map((warning,index)=><p className="ai-task-hint" key={index}>Note: {warning}</p>)}<button type="button" className="ai-generate-button" disabled={appliedJobId===job.id} onClick={()=>{try{onPatch(job.projectPatch);setAppliedJobId(job.id);setNotice('Editable result applied as a separate undo step. Review it on the canvas, then use Cloud save to persist the updated project.');}catch(reason){setError(friendlyAIError(reason));}}}>{appliedJobId===job.id?'Applied · Undo available':'Apply editable result'}</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without a non-empty editable Craft Motion project patch. The result is not imported as editable artwork.{job.outputUrl && <> <a href={job.outputUrl} target="_blank" rel="noreferrer">Open preview</a></>}</p>)}
         {job.status==='queued' && <button type="button" className="ai-secondary-button" onClick={() => void cancel()}>Cancel task</button>}
       </section>}
     </div>
