@@ -67,10 +67,10 @@ try {
   const zoomCanvas=page.locator('canvas.rig-canvas');
   const zoomBounds=await zoomCanvas.boundingBox(); assert.ok(zoomBounds);
   await zoomCanvas.click({position:{x:zoomBounds.width*.55,y:zoomBounds.height*.45}});
-  await page.waitForFunction((before)=>Number(document.querySelector('[aria-label^="Zoom "]')?.textContent?.replace('%',''))>before,beforeZoom);
+  await page.waitForFunction((before)=>Number(document.querySelector('.fps-pill[aria-label^="Zoom "]')?.textContent?.replace('%',''))>before,beforeZoom);
   const zoomedIn=Number((await zoomReadout.textContent()).replace('%',''));
   await zoomCanvas.click({position:{x:zoomBounds.width*.55,y:zoomBounds.height*.45},button:'right'});
-  await page.waitForFunction((before)=>Number(document.querySelector('[aria-label^="Zoom "]')?.textContent?.replace('%',''))<before,zoomedIn);
+  await page.waitForFunction((before)=>Number(document.querySelector('.fps-pill[aria-label^="Zoom "]')?.textContent?.replace('%',''))<before,zoomedIn);
   await page.getByRole('button',{name:'Zoom in',exact:true}).click();
   await page.getByRole('button',{name:'Zoom out',exact:true}).click();
   const catalogue=page.locator('details.rail-family').filter({has:page.getByRole('button',{name:'Additional tools catalogue',exact:true})});
