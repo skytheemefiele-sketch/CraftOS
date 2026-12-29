@@ -364,8 +364,8 @@ app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.st
 let gpuWorkerBusy=false;
 function hasValidAIProviderPatch(patch,revision){
  return !!patch&&typeof patch==='object'&&!Array.isArray(patch)&&patch.schemaVersion===1&&typeof patch.id==='string'&&!!patch.id&&
-  Number.isInteger(patch.baseRevision)&&patch.baseRevision===revision&&['native-vector','native-raster','hybrid','reference-only'].includes(patch.representation)&&
-  typeof patch.operation==='string'&&Array.isArray(patch.addLayers)&&Array.isArray(patch.addCels);
+  Number.isInteger(patch.baseRevision)&&patch.baseRevision===revision&&['native-vector','native-raster','hybrid'].includes(patch.representation)&&
+  typeof patch.operation==='string'&&Array.isArray(patch.addLayers)&&Array.isArray(patch.addCels)&&(patch.addLayers.length+patch.addCels.length>0);
 }
 
 async function syncGpuRenderJobs(){
