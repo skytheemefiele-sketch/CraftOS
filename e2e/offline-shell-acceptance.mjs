@@ -16,7 +16,7 @@ try {
   await page.waitForLoadState('networkidle');
 
   // Private API responses must not be served from the offline static cache.
-  await page.evaluate(()=>fetch('/api/config').then(response=>response.json()));
+  await page.evaluate(()=>fetch('/api/config').then(response=>response.text()));
   await context.setOffline(true);
   await page.reload();
   await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
