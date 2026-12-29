@@ -203,7 +203,7 @@ app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60
     const payload=existing.rows[0].request_payload||{};
     if(payload.taskType===taskType&&payload.prompt===prompt.trim()&&Number(payload.baseRevision)===baseRevision&&payload.projectId===projectId){
      await client.query('commit');
-     return s.status(200).json({job:{id:existing.rows[0].id,taskType,status:existing.rows[0].status,progress:existing.rows[0].progress},reused:true});
+     return s.status(200).json({job:{id:existing.rows[0].id,taskType,status:existing.rows[0].status,progress:existing.rows[0].progress,creditsRequired:creditCost},reused:true});
     }
     await client.query('rollback');
     return s.status(409).json({error:'ai_request_conflict'});
