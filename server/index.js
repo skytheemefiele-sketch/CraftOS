@@ -177,13 +177,13 @@ app.get('/api/ai/capabilities',async(_q,s)=>{
  s.json({enabled:enabled&&spendCap>0&&providerConfigured,providerConfigured,taskCosts,supportedTasks:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'],message:!enabled?'AI jobs are disabled by the administrator.':!(spendCap>0)?'The daily GPU spend cap is not configured.':!providerConfigured?'No AI generation provider is connected yet.':undefined});
 });
 app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60*60*1000),db,async(q,s)=>{
- const{projectId,baseRevision,taskType,prompt,requestKey,characterReferenceIds=[],sceneSettings={}}=q.body||{};
+ const{projectId,baseRevision,taskType,prompt,requestKey,characterReferenceIds=[],sceneSettings={},selection={}}=q.body||{};
  const tasks=new Set(['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard']);
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
  if(typeof projectId!=='string'||!uuid.test(projectId)||!Number.isInteger(baseRevision)||baseRevision<1||!tasks.has(taskType)||typeof prompt!=='string'||prompt.trim().length<10||prompt.length>4000||
     requestKey!==undefined&&(typeof requestKey!=='string'||requestKey.length<8||requestKey.length>100)||
     !Array.isArray(characterReferenceIds)||characterReferenceIds.length>12||characterReferenceIds.some(id=>typeof id!=='string'||!uuid.test(id))||
-    !sceneSettings||typeof sceneSettings!=='object'||Array.isArray(sceneSettings)||Object.entries(sceneSettings).some(([key,value])=>!['fps','durationFrames','width','height'].includes(key)||!Number.isInteger(value)||Number(value)<1||Number(value)>(key==='fps'?120:key==='durationFrames'?36000:8192)))return s.status(400).json({error:'invalid_ai_job_request'});
+    !sceneSettings||typeof sceneSettings!=='object'||Array.isArray(sceneSettings)||Object.entries(sceneSettings).some(([key,value])=>!['fps','durationFrames','width','height'].includes(key)||!Number.isInteger(value)||Number(value)<1||Number(value)>(key==='fps'?120:key==='durationFrames'?36000:8192))||!selection||typeof selection!=='object'||Array.isArray(selection)||selection.layerId!==null&&typeof selection.layerId!=='string'||!Number.isInteger(selection.frame)||selection.frame<0||!Array.isArray(selection.strokeIndices)||selection.strokeIndices.length>1000||selection.strokeIndices.some(index=>!Number.isInteger(index)||index<0))return s.status(400).json({error:'invalid_ai_job_request'});
  const flags=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap','ai_task_credit_costs']]);
  const config=Object.fromEntries(flags.rows.map(x=>[x.key,x.value]));
  if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true'))return s.status(503).json({error:'ai_jobs_disabled'});
@@ -213,7 +213,13 @@ app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60
   const project=await client.query('select id,document,revision from projects where id=$1 and user_id=$2 and archived_at is null for update',[projectId,q.user.sub]);
   if(!project.rowCount){await client.query('rollback');return s.status(404).json({error:'project_not_found'});}
   if(Number(project.rows[0].revision)!==baseRevision){await client.query('rollback');return s.status(409).json({error:'project_revision_conflict'});}
-  const payload={projectId,taskType,baseRevision,prompt:prompt.trim(),characterReferenceIds,sceneSettings,scene:project.rows[0].document,outputContract:'craft-motion-project-patch-v1'};
+  const document=project.rows[0].document||{};
+  const documentLayers=document.animationDocument?.layers||document.layers||[];
+  const drawings=Array.isArray(document.drawings)?document.drawings:[];
+  if(selection.layerId&&!documentLayers.some(layer=>layer.id===selection.layerId)){await client.query('rollback');return s.status(400).json({error:'ai_selection_layer_not_found'});}
+  if(selection.frame>=Number(document.durationFrames||document.animationDocument?.durationFrames||1)||selection.strokeIndices.some(index=>index>=drawings.length)){await client.query('rollback');return s.status(400).json({error:'ai_selection_out_of_range'});}
+  if(taskType==='component_edit'&&!selection.layerId){await client.query('rollback');return s.status(400).json({error:'select_a_layer_before_component_edit'});}
+  const payload={projectId,taskType,baseRevision,prompt:prompt.trim(),characterReferenceIds,sceneSettings,selection,scene:document,outputContract:'craft-motion-project-patch-v1'};
   const created=await client.query("insert into gpu_render_jobs(user_id,project_id,request_key,request_payload) values($1,$2,$3,$4) returning id,project_id,status,progress,created_at",[q.user.sub,projectId,requestKey||null,payload]);
   await reserveAIJobCredits(client,q.user.sub,created.rows[0].id,creditCost);
   await client.query('commit');
