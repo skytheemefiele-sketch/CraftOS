@@ -78,3 +78,9 @@ test('accepted AI patch is recorded as a dedicated undoable editor transaction',
   assert.ok(applyHandler.indexOf('flushHistory()') > applyHandler.indexOf('applyAIProjectPatch('));
   assert.ok(applyHandler.indexOf('flushHistory()') < applyHandler.indexOf('setAnimationDocument(next)'));
 });
+
+test('AI patch rejects raster-only output until native raster cels are supported', () => {
+  const raster = patch();
+  raster.representation = 'native-raster';
+  assert.throws(() => patches.applyAIProjectPatch(document(), raster, 3), /invalid_ai_project_patch/);
+});
