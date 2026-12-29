@@ -104,7 +104,7 @@ export function validateScenePlan(value: unknown): asserts value is AIScenePlan 
 export function validateAIProjectPatch(value: unknown): asserts value is AIProjectPatch {
   if (!isRecord(value) || value.schemaVersion !== 1 || typeof value.id !== 'string' || !value.id ||
       !Number.isInteger(value.baseRevision) || Number(value.baseRevision) < 1 ||
-      !['native-vector','native-raster','hybrid','reference-only'].includes(String(value.representation)) ||
+      value.representation !== 'native-vector' ||
       typeof value.operation !== 'string' || !value.operation ||
       !Array.isArray(value.addLayers) || !Array.isArray(value.addCels)) throw new Error('invalid_ai_project_patch');
   const addLayers = value.addLayers as unknown[];
