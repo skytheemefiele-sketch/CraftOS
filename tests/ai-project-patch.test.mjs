@@ -1,0 +1,67 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import ts from 'typescript';
+
+async function loadTs(path) {
+  const source = await readFile(new URL(path, import.meta.url), 'utf8');
+  const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+  return import('data:text/javascript;base64,' + Buffer.from(compiled.outputText).toString('base64'));
+}
+const contracts = await loadTs('../src/ai/contracts.ts');
+const patches = await loadTs('../src/ai/projectPatch.ts');
+
+const document = () => ({
+  schemaVersion: 2, id: 'scene-a', name: 'Test', width: 1080, height: 1920, fps: 24, durationFrames: 48, activeFrame: 0,
+  loop: { start: 0, end: 47, enabled: true }, bones: [], poseKeyframes: [],
+  layers: [{ id: 'ink', name: 'Ink', visible: true, locked: false, opacity: 1, blendMode: 'normal', type: 'vector', parentId: null,
+    cels: [{ id: 'artist-cel', layerId: 'ink', strokes: [], meshes: [] }],
+    exposures: [{ id: 'artist-exposure', frame: 0, sourceCelId: 'artist-cel', hold: 1 }] }]
+});
+const patch = (baseRevision = 3) => ({
+  schemaVersion: 1, id: 'patch-1', baseRevision, representation: 'native-vector', operation: 'Add generated inbetween',
+  addLayers: [], addCels: [{ layerId: 'ink', cel: { id: 'ai-cel', layerId: 'ink', strokes: [], meshes: [] }, exposure: { id: 'ai-exposure', frame: 12, sourceCelId: 'ai-cel', hold: 1 } }]
+});
+
+test('AI patch appends an editable cel without changing artist-authored content', () => {
+  const source = document();
+  const result = patches.applyAIProjectPatch(source, patch(), 3);
+  assert.equal(result.layers[0].cels.length, 2);
+  assert.equal(result.layers[0].cels[0].id, 'artist-cel');
+  assert.equal(result.layers[0].exposures.length, 2);
+  assert.equal(source.layers[0].cels.length, 1, 'source document is immutable');
+});
+
+test('AI patch rejects stale project revisions', () => {
+  assert.throws(() => patches.applyAIProjectPatch(document(), patch(2), 3), /ai_patch_stale_revision/);
+});
+
+test('AI patch rejects overlapping exposures and duplicate cel IDs', () => {
+  const source = document();
+  const overlapping = patch();
+  overlapping.addCels[0].exposure.frame = 0;
+  assert.throws(() => patches.applyAIProjectPatch(source, overlapping, 3), /ai_patch_exposure_overlap/);
+  const duplicate = patch();
+  duplicate.addCels[0].cel.id = 'artist-cel';
+  duplicate.addCels[0].exposure.sourceCelId = 'artist-cel';
+  assert.throws(() => patches.applyAIProjectPatch(source, duplicate, 3), /ai_patch_invalid_or_duplicate_cel/);
+});
+
+test('AI patch rejects locked layers and out-of-range frames', () => {
+  const locked = document(); locked.layers[0].locked = true;
+  assert.throws(() => patches.applyAIProjectPatch(locked, patch(), 3), /ai_patch_target_layer_locked/);
+  const outside = patch(); outside.addCels[0].exposure.frame = 48;
+  assert.throws(() => patches.applyAIProjectPatch(document(), outside, 3), /ai_patch_frame_out_of_range/);
+});
+
+test('scene plan validates shot bounds and duplicate IDs', () => {
+  const scene = { schemaVersion: 1, id: 'scene', title: 'Forest chase', fps: 24, durationFrames: 48, characterReferences: [], notes: [],
+    shots: [{ id: 'shot-1', title: 'Run', description: 'Boy runs', startFrame: 0, durationFrames: 24, characterIds: [], propIds: [] }] };
+  assert.doesNotThrow(() => contracts.validateScenePlan(scene));
+  scene.shots.push({ ...scene.shots[0] });
+  assert.throws(() => contracts.validateScenePlan(scene), /invalid_scene_shot/);
+});
+
+test('character reference requires explicit versioned reference assets', () => {
+  assert.throws(() => contracts.validateCharacterReference({ id: 'hero', name: 'Hero', referenceAssetIds: [], canonicalTraits: [], version: 0 }), /invalid_character_reference/);
+});
