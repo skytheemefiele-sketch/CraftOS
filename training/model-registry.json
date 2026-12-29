@@ -91,11 +91,14 @@
         "image-to-video"
       ],
       "role": "optional-video-candidate",
-      "repository": "Lightricks/LTX-Video (exact generation/version TBD)",
-      "license": "Must verify exact model version and weights before use",
-      "training": "No training commitment until benchmark and hardware review",
+      "repository": "Lightricks/LTX-2 (LTX-2.5 generation)",
+      "license": "LTX-2.x Community License for model weights; code licence is separate; review exact terms",
+      "training": "Candidate only; verify exact 2.5 checkpoint, supported fine-tuning recipe, hardware and commercial terms",
       "status": "research-required",
-      "sources": []
+      "sources": [
+        "https://github.com/Lightricks/LTX-2",
+        "https://github.com/Lightricks/LTX-Video"
+      ]
     },
     {
       "id": "motion.rife-film",
