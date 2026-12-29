@@ -84,3 +84,9 @@ test('AI patch rejects raster-only output until native raster cels are supported
   raster.representation = 'native-raster';
   assert.throws(() => patches.applyAIProjectPatch(document(), raster, 3), /invalid_ai_project_patch/);
 });
+
+test('AI patch rejects empty editable output', () => {
+  const empty = patch();
+  empty.addCels = [];
+  assert.throws(() => patches.applyAIProjectPatch(document(), empty, 3), /invalid_ai_project_patch/);
+});
