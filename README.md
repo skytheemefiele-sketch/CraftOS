@@ -80,7 +80,7 @@ npm start
 
 ### Craft Motion AI animation provider
 - AI Studio supports task requests for illustration, component edits, frame sequences, full-scene animation, continuation and storyboards. The AI gateway is provider-neutral and uses the server-side GPU job protocol; no model provider is currently configured.
-- A compatible provider must return the 'craft-motion-project-patch-v1' contract with native editable layers/cels/exposures and the exact cloud project revision. Flattened video or a preview image is not accepted as editable artwork. See [Craft Motion AI provider protocol](docs/CRAFT_MOTION_AI_PROVIDER_PROTOCOL.md) and [AI animation architecture](docs/CRAFT_MOTION_AI_ANIMATION_ARCHITECTURE.md).
+- A compatible provider must return the 'craft-motion-project-patch-v1' contract with non-empty native-vector cels/exposures and the exact cloud project revision. Raster-only, flattened video or preview-image output is not accepted as editable artwork in the current implementation. See [Craft Motion AI provider protocol](docs/CRAFT_MOTION_AI_PROVIDER_PROTOCOL.md) and [AI animation architecture](docs/CRAFT_MOTION_AI_ANIMATION_ARCHITECTURE.md).
 - Configure per-task credit costs in Admin. Credits are reserved before queueing, settled on success, and refunded on failure, queued cancellation or 24-hour timeout. The global daily GPU spend cap still applies.
 - Training-data manifest validation is available at 'node training/validate-manifest.mjs <manifest.json>'. User artwork requires explicit opt-in; personal data, revoked assets, unlicensed content and unsafe paths are rejected. No training dataset or model weights are included.
 
