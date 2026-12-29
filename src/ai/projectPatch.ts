@@ -1,4 +1,4 @@
-import type { AnimationDocument, AnimationLayer, DrawingCel } from '../animationDocument';
+import { assertValidAnimationDocument, type AnimationDocument, type AnimationLayer, type DrawingCel } from '../animationDocument';
 import { validateAIProjectPatch, type AIProjectPatch } from './contracts';
 
 /**
@@ -10,6 +10,7 @@ export function applyAIProjectPatch(
   patchValue: unknown,
   currentRevision: number
 ): AnimationDocument {
+  assertValidAnimationDocument(source);
   validateAIProjectPatch(patchValue);
   const patch = patchValue as AIProjectPatch;
   if (patch.baseRevision !== currentRevision) throw new Error('ai_patch_stale_revision');
@@ -58,5 +59,7 @@ export function applyAIProjectPatch(
     layers[layerIndex] = { ...layer, cels: [...layer.cels, cel], exposures: [...layer.exposures, exposure].sort((a,b)=>a.frame-b.frame) };
   }
 
-  return { ...source, layers };
+  const result = { ...source, layers };
+  assertValidAnimationDocument(result);
+  return result;
 }
