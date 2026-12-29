@@ -93,7 +93,7 @@ export function validateScenePlan(value: unknown): asserts value is AIScenePlan 
         !Number.isInteger(shot.startFrame) || Number(shot.startFrame) < 0 ||
         !Number.isInteger(shot.durationFrames) || Number(shot.durationFrames) < 1 ||
         Number(shot.startFrame) + Number(shot.durationFrames) > Number(value.durationFrames) ||
-        !Array.isArray(shot.characterIds) || !Array.isArray(shot.propIds)) throw new Error('invalid_scene_shot');
+        !Array.isArray(shot.characterIds) || shot.characterIds.some(id=>typeof id!=='string') || !Array.isArray(shot.propIds) || shot.propIds.some(id=>typeof id!=='string')) throw new Error('invalid_scene_shot');
     ids.add(shot.id);
   }
 }
@@ -110,7 +110,7 @@ export function validateAIProjectPatch(value: unknown): asserts value is AIProje
   for (const item of value.addCels) {
     if (!isRecord(item) || typeof item.layerId !== 'string' || !isRecord(item.cel) || !isRecord(item.exposure)) throw new Error('invalid_ai_patch_cel');
     const exposure = item.exposure;
-    if (typeof exposure.id !== 'string' || typeof exposure.sourceCelId !== 'string' ||
+    if (typeof exposure.id !== 'string' || !exposure.id || typeof exposure.sourceCelId !== 'string' ||
         !Number.isInteger(exposure.frame) || Number(exposure.frame) < 0 ||
         !Number.isInteger(exposure.hold) || Number(exposure.hold) < 1) throw new Error('invalid_ai_patch_exposure');
   }
