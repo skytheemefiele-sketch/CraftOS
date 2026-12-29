@@ -361,7 +361,10 @@ async function syncGpuRenderJobs(){
   const configRows=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);
   const config=Object.fromEntries(configRows.rows.map(x=>[x.key,x.value]));
   if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true'))return;
-  await pool.query("update gpu_render_jobs set status='failed',error_message='Provider job timed out after 24 hours',updated_at=now(),completed_at=now() where status in('submitted','running') and updated_at<now()-interval '24 hours'");
+  const timedOut=await pool.query("update gpu_render_jobs set status='failed',error_message='Provider job timed out after 24 hours',updated_at=now(),completed_at=now() where status in('submitted','running') and updated_at<now()-interval '24 hours' returning id");
+  for(const job of timedOut.rows)await finalizeAIJobCredits(job.id,'failed');
+  const pendingFinalizations=await pool.query("select j.id,j.status from gpu_render_jobs j join ai_job_credit_holds h on h.job_id=j.id where h.status='held' and j.status in('succeeded','failed','cancelled') limit 50");
+  for(const job of pendingFinalizations.rows)await finalizeAIJobCredits(job.id,job.status);
   const cap=Number(config.daily_gpu_spend_cap||0);if(!(cap>0))return;
   const spentResult=await pool.query("select coalesce(sum(actual_cost),0)::numeric spent from gpu_render_jobs where created_at>=date_trunc('day',now())");
   const spent=Number(spentResult.rows[0].spent||0),remaining=Math.max(0,cap-spent);
@@ -379,7 +382,8 @@ async function syncGpuRenderJobs(){
      const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
      const estimatedCost=Number.isFinite(Number(data.estimatedCost))?Math.max(0,Number(data.estimatedCost)):0;
      await pool.query("update gpu_render_jobs set provider_job_id=$2,status=$3,progress=$4,output_url=$5,error_message=$6,estimated_cost=$7,actual_cost=$8,provider_payload=$9,updated_at=now(),completed_at=case when $3 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,providerId||null,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(data.error||'').slice(0,500),estimatedCost,actualCost,data]);
-    }catch(error){await pool.query("update gpu_render_jobs set status='failed',error_message=$2,updated_at=now(),completed_at=now() where id=$1",[job.id,String(error.message||'provider_error').slice(0,500)]);}
+     if(['succeeded','failed','cancelled'].includes(status))await finalizeAIJobCredits(job.id,status);
+    }catch(error){await pool.query("update gpu_render_jobs set status='failed',error_message=$2,updated_at=now(),completed_at=now() where id=$1",[job.id,String(error.message||'provider_error').slice(0,500)]);await finalizeAIJobCredits(job.id,'failed');}
    }
   }
   const active=await pool.query("select id,provider_job_id from gpu_render_jobs where status in('submitted','running') and provider_job_id is not null order by updated_at limit 8");
@@ -391,6 +395,7 @@ async function syncGpuRenderJobs(){
     const outputUrl=typeof data.outputUrl==='string'&&data.outputUrl.startsWith('https://')?data.outputUrl:null;
     const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
     await pool.query("update gpu_render_jobs set status=$2,progress=$3,output_url=coalesce($4,output_url),error_message=$5,actual_cost=greatest(actual_cost,$6),provider_payload=$7,updated_at=now(),completed_at=case when $2 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(data.error||'').slice(0,500),actualCost,data]);
+    if(['succeeded','failed','cancelled'].includes(status))await finalizeAIJobCredits(job.id,status);
    }catch(error){console.warn('gpu_job_poll_failed',job.id,error.message);}
   }
  }catch(error){console.warn('gpu_worker_cycle_failed',error.message);}finally{gpuWorkerBusy=false;}
