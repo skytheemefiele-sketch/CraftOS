@@ -106,7 +106,7 @@ export function validateAIProjectPatch(value: unknown): asserts value is AIProje
       !Number.isInteger(value.baseRevision) || Number(value.baseRevision) < 1 ||
       value.representation !== 'native-vector' ||
       typeof value.operation !== 'string' || !value.operation ||
-      !Array.isArray(value.addLayers) || !Array.isArray(value.addCels)) throw new Error('invalid_ai_project_patch');
+      !Array.isArray(value.addLayers) || !Array.isArray(value.addCels) || value.addCels.length===0) throw new Error('invalid_ai_project_patch');
   const addLayers = value.addLayers as unknown[];
   const addCels = value.addCels as unknown[];
   for (const layer of addLayers) {
