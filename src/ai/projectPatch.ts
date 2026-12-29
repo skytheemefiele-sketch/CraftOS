@@ -27,7 +27,7 @@ export function applyAIProjectPatch(
         !['vector','raster','group','audio'].includes(layer.type) ||
         !['normal','multiply','screen','add','overlay'].includes(layer.blendMode)) throw new Error('ai_patch_invalid_layer');
   }
-  const parentById = new Map([...source.layers, ...newLayers].map(layer => [layer.id, layer.parentId]));
+  const parentById = new Map<string, string | null>([...source.layers, ...newLayers].map(layer => [layer.id, layer.parentId] as const));
   for (const layer of newLayers) {
     if (layer.parentId && !layerIds.has(layer.parentId)) throw new Error('ai_patch_parent_missing');
     const visited = new Set<string>([layer.id]);
