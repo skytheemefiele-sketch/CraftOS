@@ -35,7 +35,7 @@ export function validateDatasetManifest(manifest) {
     if (record.revoked === true || record.deletedAt) errors.push(at+' is revoked or deleted and cannot be used');
     if (record.containsPersonalData === true) errors.push(at+' contains personal data and is not eligible for model training');
     if (record.sourceType === 'user_opt_in' && (record.consentStatus !== 'granted' || typeof record.consentId !== 'string' || !record.consentId.trim())) errors.push(at+' user artwork requires recorded explicit opt-in consent');
-    if (record.sourceType === 'licensed' && (!record.license.trim() || !record.attribution)) errors.push(at+' licensed content requires attribution and licence terms');
+    if (record.sourceType === 'licensed' && (typeof record.license !== 'string' || !record.license.trim() || !record.attribution)) errors.push(at+' licensed content requires attribution and licence terms');
     if (record.sourceType === 'public_domain' && !/public\s*domain|cc0/i.test(record.license)) errors.push(at+' public-domain content must declare Public Domain or CC0');
     if (record.sourceType === 'synthetic' && (typeof record.generator !== 'string' || !record.generator.trim())) errors.push(at+' synthetic content requires generator provenance');
     if (!Array.isArray(record.assets) || !record.assets.length || record.assets.some(asset=>typeof asset!=='string'||!asset.trim()||path.isAbsolute(asset)||asset.split(/[\\/]/).includes('..'))) errors.push(at+' assets must be safe relative paths');
