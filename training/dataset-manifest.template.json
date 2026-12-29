@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "datasetId": "craftos-style-family-v001",
+  "tasks": [
+    "illustration"
+  ],
+  "records": [
+    {
+      "id": "replace-with-stable-id",
+      "sha256": "replace-with-64-character-sha256",
+      "split": "train",
+      "sourceType": "licensed",
+      "sourceUri": "https://example.org/source-record",
+      "license": "replace-with-exact-license-and-version",
+      "attribution": "creator and attribution text",
+      "allowedUses": [
+        "fine_tuning"
+      ],
+      "revoked": false,
+      "containsPersonalData": false,
+      "assets": [
+        "images/example.png"
+      ],
+      "tags": [
+        "western-animation",
+        "character-design"
+      ],
+      "caption": "Describe visible subject, pose, composition and style without unsupported identity claims.",
+      "evidenceUri": "https://example.org/permission-or-license-evidence",
+      "commercialTrainingApproved": false
+    }
+  ]
+}
