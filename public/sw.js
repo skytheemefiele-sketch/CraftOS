@@ -21,8 +21,8 @@ self.addEventListener('fetch',event=>{
   if(url.pathname.startsWith('/api/'))return;
 
   if(request.mode==='navigate'){
-    event.respondWith(fetch(request).then(response=>{
-      if(response.ok)caches.open(CACHE).then(cache=>cache.put('/index.html',response.clone()));
+    event.respondWith(fetch(request).then(async response=>{
+      if(response.ok)await caches.open(CACHE).then(cache=>cache.put('/index.html',response.clone()));
       return response;
     }).catch(async()=>{
       const cached=await caches.match('/index.html');
