@@ -6,6 +6,10 @@
 
 This document defines the product and engineering contract for AI-assisted illustration, traditional frame-by-frame animation, and complete scene production. It is a build plan and acceptance specification, not a claim that the AI models or end-to-end workflows are already implemented.
 
+## Current implementation snapshot
+
+The repository now implements the provider-neutral job gateway, AI Studio task UI, owner-controlled image reference selection, scoped layer/frame/stroke context, credit holds and refunds, native-vector project-patch validation, explicit apply, and undoable import. It does **not** include a trained model or configured generation provider, so live generation is not available yet. Native raster-cel import, multi-shot selective review, automated continuity scoring, and the full scene-planning pipeline remain follow-on implementation work.
+
 ## 1. Product decisions
 
 1. **Manual-first, AI-optional.** The existing drawing and animation tools remain fully usable without an AI provider, credits, network access, or AI feature flags.
