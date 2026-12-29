@@ -94,7 +94,7 @@ The provider must return a `projectPatch` matching the contract in `src/ai/contr
 
 - `schemaVersion` must be `1`.
 - `baseRevision` must equal the revision supplied at submission.
-- `representation` must be one of `native-vector`, `native-raster`, `hybrid`, or `reference-only`.
+- `representation` must be `native-vector` for an imported editable patch. Raster, hybrid and reference-only outputs are not currently accepted as editable patches.
 - `addLayers` must contain new, empty native layer definitions.
 - `addCels` contains native drawing cels and exposures to append to existing or newly created layers.
 - Cel IDs and exposure IDs must be unique.
@@ -107,11 +107,10 @@ CraftOS validates the patch again before applying it. A stale patch, invalid ID,
 ## 6. Editable representation
 
 - `native-vector`: cels contain vector strokes, points, fills and supported meshes.
-- `native-raster`: raster content is represented as native raster layer assets and remains pixel-editable.
-- `hybrid`: vector and raster components are separate native layers.
+- `native-raster` and `hybrid`: reserved for a future native raster-cel implementation; these outputs are currently rejected as editable patches.
 - `reference-only`: preview/reference material; never represented as editable artwork. CraftOS does not accept a reference-only or empty patch as a successful AI generation result; the job fails and its credit hold is refunded.
 
-A provider must not label a flattened bitmap as native-vector. Raster-to-vector conversion is best-effort and should preserve the original raster reference.
+A provider must not label a flattened bitmap as native-vector. Raster-only output may be returned as a preview/reference asset, but it is not imported as editable artwork until native raster-cel storage and editor workflows are implemented.
 
 ## 7. Frame-by-frame and scene requirements
 
