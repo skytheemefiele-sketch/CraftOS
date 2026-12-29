@@ -50,7 +50,7 @@ jobs:
           done
           node e2e/workspace-acceptance.mjs
       - name: Hub browser smoke acceptance
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         run: |
           npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-hub-vite.log 2>&1 &
           server=$!
