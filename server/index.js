@@ -193,17 +193,18 @@ app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60
  const creditCost=Number(taskCosts[taskType]);
  if(!Number.isSafeInteger(creditCost)||creditCost<=0)return s.status(503).json({error:'ai_task_credit_cost_not_configured'});
  if(characterReferenceIds.length){const refs=await pool.query("select id from assets where id=any($1::uuid[]) and user_id=$2 and upload_status='ready'",[characterReferenceIds,q.user.sub]);if(refs.rowCount!==characterReferenceIds.length)return s.status(404).json({error:'character_reference_asset_not_found'});}
+ await grantDailyCredits(q.user.sub);
  const client=await pool.connect();
  try{
   await client.query('begin');
   await client.query('select id from users where id=$1 for update',[q.user.sub]);
   if(requestKey){
-   const existing=await client.query('select id,project_id,status,progress,request_payload from gpu_render_jobs where user_id=$1 and request_key=$2',[q.user.sub,requestKey]);
+   const existing=await client.query('select j.id,j.project_id,j.status,j.progress,j.request_payload,h.credits credits_required from gpu_render_jobs j left join ai_job_credit_holds h on h.job_id=j.id where j.user_id=$1 and j.request_key=$2',[q.user.sub,requestKey]);
    if(existing.rowCount){
     const payload=existing.rows[0].request_payload||{};
     if(payload.taskType===taskType&&payload.prompt===prompt.trim()&&Number(payload.baseRevision)===baseRevision&&payload.projectId===projectId){
      await client.query('commit');
-     return s.status(200).json({job:{id:existing.rows[0].id,taskType,status:existing.rows[0].status,progress:existing.rows[0].progress,creditsRequired:creditCost},reused:true});
+     return s.status(200).json({job:{id:existing.rows[0].id,taskType,status:existing.rows[0].status,progress:existing.rows[0].progress,creditsRequired:Number(existing.rows[0].credits_required||0)},reused:true});
     }
     await client.query('rollback');
     return s.status(409).json({error:'ai_request_conflict'});
@@ -355,7 +356,7 @@ app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.st
 let gpuWorkerBusy=false;
 function hasValidAIProviderPatch(patch,revision){
  return !!patch&&typeof patch==='object'&&!Array.isArray(patch)&&patch.schemaVersion===1&&typeof patch.id==='string'&&!!patch.id&&
-  Number(patch.baseRevision)===Number(revision)&&['native-vector','native-raster','hybrid','reference-only'].includes(patch.representation)&&
+  Number.isInteger(patch.baseRevision)&&patch.baseRevision===revision&&['native-vector','native-raster','hybrid','reference-only'].includes(patch.representation)&&
   typeof patch.operation==='string'&&Array.isArray(patch.addLayers)&&Array.isArray(patch.addCels);
 }
 
