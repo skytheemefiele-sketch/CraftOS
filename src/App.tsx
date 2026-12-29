@@ -2251,6 +2251,8 @@ export default function App() {
     if(!animationDocument||cloudRevision===null){setCloudError('Save this project to the cloud before applying an AI result.');return;}
     try{
       const next=applyAIProjectPatch(animationDocument,patch,cloudRevision);
+      // Keep the entire AI import as one dedicated undo step, separate from the artist's previous gesture.
+      flushHistory();
       const scene=animationDocumentFrameToScene(next,makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),currentFrame);
       setAnimationDocument(next);setLayers(scene.layers??layers);setStrokes(scene.drawings);
       const added=(patch as {addCels?:Array<{layerId:string}>;addLayers?:Array<{id:string}>});
