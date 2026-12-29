@@ -1267,7 +1267,7 @@ try {
   await page.evaluate(()=>{if(document.activeElement instanceof HTMLElement)document.activeElement.blur();});
   await page.keyboard.press('Control+z');
   await page.waitForFunction(()=>!Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
-  await page.keyboard.press('Control+Shift+z');
+  await page.keyboard.press('Control+y');
   await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent?.trim()==='Redo')?.disabled);
   await page.getByRole('button',{name:'Help',exact:true}).click();
   await page.getByLabel('Workspace density',{exact:true}).selectOption('compact');
