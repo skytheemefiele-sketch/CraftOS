@@ -356,9 +356,9 @@ let gpuWorkerBusy=false;
 async function syncGpuRenderJobs(){
  if(gpuWorkerBusy||!pool)return;
  gpuWorkerBusy=true;
- const endpoint=process.env.GPU_ENDPOINT_URL.replace(/\/+$/,'');
  try{
-  const configRows=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);
+
+  const endpoint=String(process.env.GPU_ENDPOINT_URL||'').replace(/\\/+$/,'');  const configRows=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);
   const config=Object.fromEntries(configRows.rows.map(x=>[x.key,x.value]));
   const timedOut=await pool.query("update gpu_render_jobs set status='failed',error_message='Provider job timed out after 24 hours',updated_at=now(),completed_at=now() where status in('queued','submitted','running') and updated_at<now()-interval '24 hours' returning id");
   for(const job of timedOut.rows)await finalizeAIJobCredits(job.id,'failed');
