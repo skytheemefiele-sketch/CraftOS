@@ -35,6 +35,7 @@ CraftOS submits a JSON object with the following shape. At provider dispatch tim
     "width": 1920,
     "height": 1080
   },
+  "selection": { "layerId": "layer-uuid", "frame": 12, "strokeIndices": [0, 2] },
   "scene": {},
   "outputContract": "craft-motion-project-patch-v1",
   "budgetRemaining": 100
