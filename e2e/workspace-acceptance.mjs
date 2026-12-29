@@ -64,10 +64,12 @@ try {
   await chooseTool(page,'Zoom tool');
   const zoomReadout=page.locator('[aria-label^="Zoom "]').first();
   const beforeZoom=Number((await zoomReadout.textContent()).replace('%',''));
-  await page.mouse.click(rect.x+rect.width*.55,rect.y+rect.height*.45);
+  const zoomCanvas=page.locator('canvas.rig-canvas');
+  const zoomBounds=await zoomCanvas.boundingBox(); assert.ok(zoomBounds);
+  await zoomCanvas.click({position:{x:zoomBounds.width*.55,y:zoomBounds.height*.45}});
   await page.waitForFunction((before)=>Number(document.querySelector('[aria-label^="Zoom "]')?.textContent?.replace('%',''))>before,beforeZoom);
   const zoomedIn=Number((await zoomReadout.textContent()).replace('%',''));
-  await page.mouse.click(rect.x+rect.width*.55,rect.y+rect.height*.45,{button:'right'});
+  await zoomCanvas.click({position:{x:zoomBounds.width*.55,y:zoomBounds.height*.45},button:'right'});
   await page.waitForFunction((before)=>Number(document.querySelector('[aria-label^="Zoom "]')?.textContent?.replace('%',''))<before,zoomedIn);
   await page.getByRole('button',{name:'Zoom in',exact:true}).click();
   await page.getByRole('button',{name:'Zoom out',exact:true}).click();
