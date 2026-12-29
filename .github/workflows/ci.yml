@@ -22,7 +22,6 @@ jobs:
       - run: npm run build
       - name: Install browser acceptance runtime
         run: |
-          npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium
       - name: Studio layout visual acceptance
         run: |
