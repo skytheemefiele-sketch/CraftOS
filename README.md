@@ -11,7 +11,7 @@ CraftOS is a mobile-first creative ecosystem delivered as a PWA. Craft Motion is
 - Neon PostgreSQL schema for users, sessions, projects, assets, credit ledger and double-entry journal, payment transactions, earning claims, lessons and progress, configurable credit packs, admin configuration and audit events.
 - Render Free Frankfurt Node web service serving the PWA and API.
 - Account sign-in/registration UI with password reset, 24-hour email verification, resend controls, and Google OAuth code flow. Unverified accounts are gated from cloud writes, uploads, payments and remote rendering. Sessions are stored in the browser and hashed in the database.
-- Durable GPU render jobs with provider-neutral submission/polling worker, daily spend-cap handoff, job timeout, creator progress/output UI and admin monitoring. Provider credentials remain deferred.
+- Durable GPU render jobs with provider-neutral submission/polling worker, daily spend-cap handoff, job timeout, creator progress/output UI and admin monitoring. Craft Motion AI adds authenticated illustration/frame/scene task jobs, exact cloud revision checks, editable project-patch validation, and transactional per-task credit holds/refunds. Provider credentials remain deferred.
 - Admin earn-claim review queue with verification/rejection, review notes, risk scores and fraud flags; no automatic payout or simulated credit grant.
 
 ## Runtime configuration
@@ -37,8 +37,9 @@ Apply migrations in order:
 9. `db/migrations/009_email_verification.sql`
 10. `db/migrations/010_earn_claim_review.sql`
 11. `db/migrations/011_gpu_render_jobs.sql`
+12. `db/migrations/012_ai_job_credit_holds.sql`
 
-The dedicated CraftOS Neon database has migrations 001–011 applied, six published curriculum lessons seeded with full lesson content, per-account lesson progress enabled, expiring password-reset tokens, email-verification tokens, earn-claim review metadata, and durable GPU render jobs.
+The dedicated CraftOS Neon database currently has migrations 001–011 applied. Migration 012 adds transactional AI job credit holds and must be applied before enabling AI jobs. Six published curriculum lessons are seeded with full lesson content, per-account lesson progress is enabled, and the database includes expiring password-reset tokens, email-verification tokens, earn-claim review metadata, and durable GPU render jobs.
 
 ## Local development
 ```bash
@@ -57,9 +58,9 @@ npm start
 - MP4 export targets the current 72-frame (3-second) scene range. Browsers with the File System Access API stream chunked output directly to the selected file; other browsers use an in-memory download fallback. Actual device codec/performance acceptance is still pending.
 
 ## Safety and feature flags
-- `earn_claims_enabled=false` and `ai_jobs_enabled=false` by default.
+- `earn_claims_enabled=false` and `ai_jobs_enabled=false` by default. AI task credit costs are unconfigured (`{}`) until an administrator sets them in Admin.
 - No fake wallet credits or ad rewards are issued.
-- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials, bucket settings and bucket CORS rules are supplied. YouTube/Monetag, email and GPU integrations remain disabled until credentials and provider verification flows are configured.
+- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials, bucket settings and bucket CORS rules are supplied. YouTube/Monetag, email, GPU and AI model integrations remain disabled until credentials and provider verification flows are configured. AI generation also requires migration 012, a positive cost for each enabled task in Admin, sufficient user credits and a configured daily GPU spend cap.
 - Cloud project quota defaults to 5 active projects; free asset storage defaults to 50 MB per user.
 
 
@@ -76,6 +77,12 @@ npm start
 - Remote renders are saved to a cloud project and enter a durable Neon job queue. The worker submits `POST {GPU_ENDPOINT_URL}/jobs` with a Bearer `GPU_ENDPOINT_TOKEN`, then polls `GET {GPU_ENDPOINT_URL}/jobs/{providerJobId}`.
 - The provider response uses `id` (or `jobId`), `status` (`submitted`, `queued`, `running`, `succeeded`, `failed`, or `cancelled`), optional `progress`, `outputUrl` (HTTPS), `estimatedCost`, `actualCost`, and `error`. The submission payload includes `jobId`, `projectId`, the scene document, `outputFormat`, and `budgetRemaining`; the provider must enforce that budget. CraftOS accounts reported actual cost against the daily spend cap and stops dispatching once the cap is reached.
 - Enable `ai_jobs_enabled`, set a positive `daily_gpu_spend_cap`, and configure `GPU_ENDPOINT_URL` plus `GPU_ENDPOINT_TOKEN` only after the provider implements this contract. GPU work remains disabled by default.
+
+### Craft Motion AI animation provider
+- AI Studio supports task requests for illustration, component edits, frame sequences, full-scene animation, continuation and storyboards. The AI gateway is provider-neutral and uses the server-side GPU job protocol; no model provider is currently configured.
+- A compatible provider must return the 'craft-motion-project-patch-v1' contract with native editable layers/cels/exposures and the exact cloud project revision. Flattened video or a preview image is not accepted as editable artwork. See [Craft Motion AI provider protocol](docs/CRAFT_MOTION_AI_PROVIDER_PROTOCOL.md) and [AI animation architecture](docs/CRAFT_MOTION_AI_ANIMATION_ARCHITECTURE.md).
+- Configure per-task credit costs in Admin. Credits are reserved before queueing, settled on success, and refunded on failure, queued cancellation or 24-hour timeout. The global daily GPU spend cap still applies.
+- Training-data manifest validation is available at 'node training/validate-manifest.mjs <manifest.json>'. User artwork requires explicit opt-in; personal data, revoked assets, unlicensed content and unsafe paths are rejected. No training dataset or model weights are included.
 
 ### Account and spend safeguards
 - Unverified email accounts can use local studio work, but cloud project writes, asset uploads, payment checkout, and remote GPU render submission require a verified address.
