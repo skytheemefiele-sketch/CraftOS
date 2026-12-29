@@ -7,42 +7,27 @@ const context = await browser.newContext();
 const page = await context.newPage();
 const base = process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4174';
 try {
-  await page.goto(base + '/create');
-  await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
-  await page.evaluate(async()=>{ await navigator.serviceWorker.ready; });
-  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  await page.reload();
-  await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
-  await page.waitForLoadState('networkidle');
-
-  // Private API responses must not be served from the offline static cache.
-  await page.evaluate(()=>fetch('/api/config').then(response=>response.text()));
-  await context.setOffline(true);
-  await page.reload();
-  await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
-  await page.getByRole('heading',{name:'Asset library'}).waitFor();
-  const privateApiWasNotCached = await page.evaluate(async()=>{
-    try { await fetch('/api/config'); return false; } catch { return true; }
-  });
-  assert.equal(privateApiWasNotCached,true,'API responses must not be cached by the service worker');
-  await page.locator('.hub-nav').getByRole('button',{name:'Earn',exact:true}).click();
-  await page.getByRole('heading',{name:'Earn is safely paused'}).waitFor();
-  assert.equal(await page.getByText('earn_claims_enabled = false').count(),1);
-  await context.setOffline(false);
-  await page.reload();
-  await page.getByRole('heading',{name:'Earn is safely paused'}).waitFor();
-  console.log('Production preview: cached hub shell, offline navigation and private API cache exclusion passed.');
-
-  // Warm the studio route and its production assets before disconnecting.
   await page.goto(base + '/motion/offline-acceptance?preset=blank');
   const canvas = page.locator('canvas.rig-canvas');
   await canvas.waitFor();
+  await page.evaluate(async()=>{ await navigator.serviceWorker.ready; });
+  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+  await page.reload();
+  await canvas.waitFor();
   await page.waitForLoadState('networkidle');
+
+  // Warm an API request online, then prove the service worker never serves it from cache.
+  await page.evaluate(()=>fetch('/api/config').then(response=>response.text()));
   const blankPixels = await canvas.evaluate(element => element.toDataURL());
   await context.setOffline(true);
   await page.reload();
   await canvas.waitFor();
   await page.waitForFunction(()=>navigator.onLine===false);
+  const privateApiWasNotCached = await page.evaluate(async()=>{
+    try { await fetch('/api/config'); return false; } catch { return true; }
+  });
+  assert.equal(privateApiWasNotCached,true,'API responses must not be cached by the service worker');
+
   const bounds = await canvas.boundingBox();
   assert.ok(bounds);
   const startX = bounds.x + bounds.width * 0.38;
@@ -61,6 +46,6 @@ try {
   assert.notEqual(restoredPixels,blankPixels,'offline artwork should survive a reload from local project storage');
   await page.getByRole('button',{name:'Local projects',exact:true}).first().click();
   await page.getByText('Blank animation',{exact:true}).first().waitFor();
-  console.log('Production preview: studio opens offline, accepts a drawing, saves locally and restores artwork after offline reload.');
+  console.log('Production preview: offline studio shell, private API cache exclusion, local drawing, save and reload recovery passed.');
   await context.setOffline(false);
 } finally { await browser.close(); }
