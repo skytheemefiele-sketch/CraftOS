@@ -172,9 +172,9 @@ app.get('/healthz',async(_q,s)=>{try{if(pool)await pool.query('select 1');s.json
 app.get('/api/config',async(_q,s)=>{let flags={ai_jobs_enabled:false,earn_claims_enabled:false};if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','earn_claims_enabled']]);for(const x of r.rows)flags[x.key]=x.value===true||x.value==='true'}catch{}s.json({product:'CraftOS',version:'0.2.0',flags})});
 app.get('/api/ai/capabilities',async(_q,s)=>{
  let enabled=false,spendCap=0;
- if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);const config=Object.fromEntries(r.rows.map(x=>[x.key,x.value]));enabled=config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true';spendCap=Number(config.daily_gpu_spend_cap||0);}catch{}
+ if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap','ai_task_credit_costs']]);const config=Object.fromEntries(r.rows.map(x=>[x.key,x.value]));enabled=config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true';spendCap=Number(config.daily_gpu_spend_cap||0);}catch{}
  const providerConfigured=Boolean(process.env.GPU_ENDPOINT_URL&&process.env.GPU_ENDPOINT_TOKEN);
- s.json({enabled:enabled&&spendCap>0&&providerConfigured,providerConfigured,supportedTasks:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'],message:!enabled?'AI jobs are disabled by the administrator.':!(spendCap>0)?'The daily GPU spend cap is not configured.':!providerConfigured?'No AI generation provider is connected yet.':undefined});
+ s.json({enabled:enabled&&spendCap>0&&providerConfigured,providerConfigured,taskCosts:config.ai_task_credit_costs&&typeof config.ai_task_credit_costs==='object'?config.ai_task_credit_costs:{},supportedTasks:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'],message:!enabled?'AI jobs are disabled by the administrator.':!(spendCap>0)?'The daily GPU spend cap is not configured.':!providerConfigured?'No AI generation provider is connected yet.':undefined});
 });
 app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60*60*1000),db,async(q,s)=>{
  const{projectId,baseRevision,taskType,prompt,requestKey,characterReferenceIds=[],sceneSettings={}}=q.body||{};
@@ -184,27 +184,51 @@ app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60
     requestKey!==undefined&&(typeof requestKey!=='string'||requestKey.length<8||requestKey.length>100)||
     !Array.isArray(characterReferenceIds)||characterReferenceIds.length>12||characterReferenceIds.some(id=>typeof id!=='string'||!uuid.test(id))||
     !sceneSettings||typeof sceneSettings!=='object'||Array.isArray(sceneSettings)||Object.entries(sceneSettings).some(([key,value])=>!['fps','durationFrames','width','height'].includes(key)||!Number.isInteger(value)||Number(value)<1||Number(value)>(key==='fps'?120:key==='durationFrames'?36000:8192)))return s.status(400).json({error:'invalid_ai_job_request'});
- const flags=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap']]);
+ const flags=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap','ai_task_credit_costs']]);
  const config=Object.fromEntries(flags.rows.map(x=>[x.key,x.value]));
  if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true'))return s.status(503).json({error:'ai_jobs_disabled'});
  if(!(Number(config.daily_gpu_spend_cap)>0))return s.status(503).json({error:'gpu_spend_cap_not_configured'});
  if(!process.env.GPU_ENDPOINT_URL||!process.env.GPU_ENDPOINT_TOKEN)return s.status(503).json({error:'ai_provider_not_configured'});
+ const taskCosts=config.ai_task_credit_costs&&typeof config.ai_task_credit_costs==='object'?config.ai_task_credit_costs:{};
+ const creditCost=Number(taskCosts[taskType]);
+ if(!Number.isSafeInteger(creditCost)||creditCost<=0)return s.status(503).json({error:'ai_task_credit_cost_not_configured'});
  if(characterReferenceIds.length){const refs=await pool.query("select id from assets where id=any($1::uuid[]) and user_id=$2 and upload_status='ready'",[characterReferenceIds,q.user.sub]);if(refs.rowCount!==characterReferenceIds.length)return s.status(404).json({error:'character_reference_asset_not_found'});}
- const project=await pool.query('select id,document,revision from projects where id=$1 and user_id=$2 and archived_at is null',[projectId,q.user.sub]);
- if(!project.rowCount)return s.status(404).json({error:'project_not_found'});
- if(Number(project.rows[0].revision)!==baseRevision)return s.status(409).json({error:'project_revision_conflict'});
- const payload={taskType,baseRevision,prompt:prompt.trim(),characterReferenceIds,sceneSettings,scene:project.rows[0].document,outputContract:'craft-motion-project-patch-v1'};
- const created=await pool.query("insert into gpu_render_jobs(user_id,project_id,request_key,request_payload) values($1,$2,$3,$4) on conflict(user_id,request_key) where request_key is not null do nothing returning id,project_id,status,progress,created_at",[q.user.sub,projectId,requestKey||null,payload]);
- if(!created.rowCount&&requestKey){const existing=await pool.query('select id,project_id,status,progress,created_at,request_payload from gpu_render_jobs where user_id=$1 and request_key=$2',[q.user.sub,requestKey]);if(existing.rowCount&&existing.rows[0].request_payload?.taskType===taskType&&existing.rows[0].request_payload?.prompt===prompt.trim()&&Number(existing.rows[0].request_payload?.baseRevision)===baseRevision)return s.status(200).json({job:{id:existing.rows[0].id,taskType,status:existing.rows[0].status,progress:existing.rows[0].progress},reused:true});}
- if(!created.rowCount)return s.status(409).json({error:'ai_request_conflict'});
- s.status(202).json({job:{id:created.rows[0].id,taskType,status:created.rows[0].status,progress:created.rows[0].progress}});
+ const client=await pool.connect();
+ try{
+  await client.query('begin');
+  await client.query('select id from users where id=$1 for update',[q.user.sub]);
+  if(requestKey){
+   const existing=await client.query('select id,project_id,status,progress,request_payload from gpu_render_jobs where user_id=$1 and request_key=$2',[q.user.sub,requestKey]);
+   if(existing.rowCount){
+    const payload=existing.rows[0].request_payload||{};
+    if(payload.taskType===taskType&&payload.prompt===prompt.trim()&&Number(payload.baseRevision)===baseRevision&&payload.projectId===projectId){
+     await client.query('commit');
+     return s.status(200).json({job:{id:existing.rows[0].id,taskType,status:existing.rows[0].status,progress:existing.rows[0].progress},reused:true});
+    }
+    await client.query('rollback');
+    return s.status(409).json({error:'ai_request_conflict'});
+   }
+  }
+  const project=await client.query('select id,document,revision from projects where id=$1 and user_id=$2 and archived_at is null for update',[projectId,q.user.sub]);
+  if(!project.rowCount){await client.query('rollback');return s.status(404).json({error:'project_not_found'});}
+  if(Number(project.rows[0].revision)!==baseRevision){await client.query('rollback');return s.status(409).json({error:'project_revision_conflict'});}
+  const payload={projectId,taskType,baseRevision,prompt:prompt.trim(),characterReferenceIds,sceneSettings,scene:project.rows[0].document,outputContract:'craft-motion-project-patch-v1'};
+  const created=await client.query("insert into gpu_render_jobs(user_id,project_id,request_key,request_payload) values($1,$2,$3,$4) returning id,project_id,status,progress,created_at",[q.user.sub,projectId,requestKey||null,payload]);
+  await reserveAIJobCredits(client,q.user.sub,created.rows[0].id,creditCost);
+  await client.query('commit');
+  s.status(202).json({job:{id:created.rows[0].id,taskType,status:created.rows[0].status,progress:created.rows[0].progress,creditsRequired:creditCost}});
+ }catch(error){
+  await client.query('rollback');
+  if(error.code==='INSUFFICIENT_AI_CREDITS')return s.status(402).json({error:'insufficient_ai_credits'});
+  throw error;
+ }finally{client.release();}
 });
 app.get('/api/ai/jobs/:id',auth,db,async(q,s)=>{
- const r=await pool.query("select id,status,progress,output_url,error_message,request_payload,provider_payload from gpu_render_jobs where id=$1 and user_id=$2",[q.params.id,q.user.sub]);
+ const r=await pool.query("select j.id,j.status,j.progress,j.output_url,j.error_message,j.request_payload,j.provider_payload,h.credits credits_required from gpu_render_jobs j left join ai_job_credit_holds h on h.job_id=j.id where j.id=$1 and j.user_id=$2",[q.params.id,q.user.sub]);
  if(!r.rowCount)return s.status(404).json({error:'ai_job_not_found'});
  const row=r.rows[0],provider=row.provider_payload&&typeof row.provider_payload==='object'?row.provider_payload:{};
  const projectPatch=provider.projectPatch&&typeof provider.projectPatch==='object'?provider.projectPatch:null;
- s.json({job:{id:row.id,taskType:row.request_payload?.taskType||'illustration',status:row.status,progress:row.progress,outputUrl:row.output_url, errorMessage:row.error_message,projectPatch}});
+ s.json({job:{id:row.id,taskType:row.request_payload?.taskType||'illustration',status:row.status,progress:row.progress,outputUrl:row.output_url, errorMessage:row.error_message,projectPatch,creditsRequired:Number(row.credits_required||0)}});
 });
 app.post('/api/ai/jobs/:id/cancel',auth,db,async(q,s)=>{
  const r=await pool.query("update gpu_render_jobs set status='cancelled',error_message='Cancelled by creator',updated_at=now(),completed_at=now() where id=$1 and user_id=$2 and status='queued' returning id,status",[q.params.id,q.user.sub]);
@@ -323,7 +347,7 @@ app.get('/api/admin/overview',auth,admin,db,async(_q,s)=>{const r=await pool.que
 app.get('/api/admin/packs',auth,admin,db,async(_q,s)=>{const r=await pool.query('select id,name,amount_minor,credits,currency,enabled,sort_order from credit_packs order by sort_order,amount_minor');s.json({packs:r.rows})});
 app.put('/api/admin/packs/:id',auth,admin,db,async(q,s)=>{const{name,amountMinor,credits,currency='NGN',enabled=false,sortOrder=0}=q.body||{};if(!/^[a-z0-9_-]{2,40}$/.test(q.params.id)||!name||!Number.isSafeInteger(Number(amountMinor))||Number(amountMinor)<=0||!Number.isSafeInteger(Number(credits))||Number(credits)<=0||currency!=='NGN')return s.status(400).json({error:'invalid_credit_pack'});const r=await pool.query('insert into credit_packs(id,name,amount_minor,credits,currency,enabled,sort_order) values($1,$2,$3,$4,$5,$6,$7) on conflict(id) do update set name=excluded.name,amount_minor=excluded.amount_minor,credits=excluded.credits,currency=excluded.currency,enabled=excluded.enabled,sort_order=excluded.sort_order returning *',[q.params.id,String(name).slice(0,80),amountMinor,credits,currency,Boolean(enabled),Number(sortOrder)||0]);await pool.query('insert into admin_audit_log(actor_user_id,action,target,metadata) values($1,$2,$3,$4)',[q.user.sub,'credit_pack.upsert',q.params.id,{enabled:Boolean(enabled)}]);s.json({pack:r.rows[0]})});
 app.get('/api/admin/config',auth,admin,db,async(_q,s)=>{const r=await pool.query('select key,value,updated_at from admin_config order by key');s.json({config:r.rows})});
-app.put('/api/admin/config/:key',auth,admin,db,async(q,s)=>{const allowed=new Set(['ai_jobs_enabled','earn_claims_enabled','free_daily_credit_amount','daily_gpu_spend_cap','gpu_endpoint_url','free_project_limit','free_storage_limit_bytes']);if(!allowed.has(q.params.key))return s.status(400).json({error:'unsupported_config_key'});const r=await pool.query('insert into admin_config(key,value,updated_by) values($1,$2,$3) on conflict(key) do update set value=excluded.value,updated_by=excluded.updated_by,updated_at=now() returning key,value,updated_at',[q.params.key,q.body?.value,q.user.sub]);await pool.query('insert into admin_audit_log(actor_user_id,action,target,metadata) values($1,$2,$3,$4)',[q.user.sub,'config.update',q.params.key,{value:q.body?.value}]);s.json({config:r.rows[0]})});
+app.put('/api/admin/config/:key',auth,admin,db,async(q,s)=>{const allowed=new Set(['ai_jobs_enabled','earn_claims_enabled','free_daily_credit_amount','daily_gpu_spend_cap','gpu_endpoint_url','ai_task_credit_costs','free_project_limit','free_storage_limit_bytes']);if(!allowed.has(q.params.key))return s.status(400).json({error:'unsupported_config_key'});const r=await pool.query('insert into admin_config(key,value,updated_by) values($1,$2,$3) on conflict(key) do update set value=excluded.value,updated_by=excluded.updated_by,updated_at=now() returning key,value,updated_at',[q.params.key,q.body?.value,q.user.sub]);await pool.query('insert into admin_audit_log(actor_user_id,action,target,metadata) values($1,$2,$3,$4)',[q.user.sub,'config.update',q.params.key,{value:q.body?.value}]);s.json({config:r.rows[0]})});
 app.use(express.static(root));app.get('*',async(q,s,n)=>{if(q.path.startsWith('/api/'))return n();try{s.type('html').send(await readFile(path.join(root,'index.html'),'utf8'))}catch{s.status(503).send('CraftOS frontend is building.')}});
 app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.status(500).json({error:'internal_server_error'})});
 
