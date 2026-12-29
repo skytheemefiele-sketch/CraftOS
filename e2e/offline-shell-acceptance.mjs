@@ -16,6 +16,7 @@ try {
   await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
   await page.waitForLoadState('networkidle');
   await page.waitForFunction(async()=>!!await caches.match('/index.html'));
+  await page.waitForFunction(async()=>!!await caches.match(location.href),'exact /create route should be cached before disconnecting');
   await context.setOffline(true);
   await page.reload();
   await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
