@@ -59,6 +59,7 @@ export type AIJob = {
   outputUrl?: string | null;
   errorMessage?: string;
   projectPatch?: AIProjectPatch | null;
+  creditsRequired?: number;
 };
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
