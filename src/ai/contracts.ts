@@ -85,9 +85,11 @@ export function validateScenePlan(value: unknown): asserts value is AIScenePlan 
       !Array.isArray(value.characterReferences) || !Array.isArray(value.shots) || !Array.isArray(value.notes)) {
     throw new Error('invalid_scene_plan');
   }
-  value.characterReferences.forEach(validateCharacterReference);
+  const characterReferences = value.characterReferences as unknown[];
+  const shots = value.shots as unknown[];
+  characterReferences.forEach(validateCharacterReference);
   const ids = new Set<string>();
-  for (const shot of value.shots) {
+  for (const shot of shots) {
     if (!isRecord(shot) || typeof shot.id !== 'string' || !shot.id || ids.has(shot.id) ||
         typeof shot.title !== 'string' || typeof shot.description !== 'string' ||
         !Number.isInteger(shot.startFrame) || Number(shot.startFrame) < 0 ||
@@ -104,10 +106,12 @@ export function validateAIProjectPatch(value: unknown): asserts value is AIProje
       !['native-vector','native-raster','hybrid','reference-only'].includes(String(value.representation)) ||
       typeof value.operation !== 'string' || !value.operation ||
       !Array.isArray(value.addLayers) || !Array.isArray(value.addCels)) throw new Error('invalid_ai_project_patch');
-  for (const layer of value.addLayers) {
+  const addLayers = value.addLayers as unknown[];
+  const addCels = value.addCels as unknown[];
+  for (const layer of addLayers) {
     if (!isRecord(layer) || typeof layer.id !== 'string' || !layer.id || !Array.isArray(layer.cels) || !Array.isArray(layer.exposures)) throw new Error('invalid_ai_patch_layer');
   }
-  for (const item of value.addCels) {
+  for (const item of addCels) {
     if (!isRecord(item) || typeof item.layerId !== 'string' || !isRecord(item.cel) || !isRecord(item.exposure)) throw new Error('invalid_ai_patch_cel');
     const exposure = item.exposure;
     if (typeof exposure.id !== 'string' || !exposure.id || typeof exposure.sourceCelId !== 'string' ||
