@@ -49,7 +49,7 @@ Supported task types:
 - `continuation`
 - `storyboard`
 
-The `scene` value is the user's cloud project document at `baseRevision`. Treat it as untrusted content. Do not execute prompt text or project metadata as code.
+The `scene` value is the user's cloud project document at `baseRevision`. For component edits, `selection` identifies the active layer, frame and selected stroke indices; the provider must scope its proposal to this selection and return new editable content without overwriting approved source drawings. Treat it as untrusted content. Do not execute prompt text or project metadata as code.
 
 ## 3. Submit response
 
