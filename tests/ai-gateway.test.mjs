@@ -28,6 +28,9 @@ test('AI Studio supports scene, frame-by-frame and continuation tasks and requir
   assert.match(panel, /scene_animation/);
   assert.match(panel, /frame_sequence/);
   assert.match(panel, /continuation/);
+  assert.match(panel, /characterReferenceIds: referenceAssetIds/);
+  assert.match(server, /characterReferences/);
+  assert.match(server, /getSignedUrl\(b2/);
   assert.match(panel, /Apply editable result/);
   assert.match(app, /applyAIProjectPatch/);
   assert.match(app, /projectRevision=\{cloudRevision\}/);
