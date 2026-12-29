@@ -377,11 +377,20 @@ async function syncGpuRenderJobs(){
   const spentResult=await pool.query("select coalesce(sum(actual_cost),0)::numeric spent from gpu_render_jobs where created_at>=date_trunc('day',now())");
   const spent=Number(spentResult.rows[0].spent||0),remaining=Math.max(0,cap-spent);
   if(remaining>0){
-   const claimed=await pool.query("update gpu_render_jobs set status='submitted',started_at=coalesce(started_at,now()),updated_at=now() where id=(select id from gpu_render_jobs where status='queued' order by created_at for update skip locked limit 1) returning id,project_id,request_payload");
+   const claimed=await pool.query("update gpu_render_jobs set status='submitted',started_at=coalesce(started_at,now()),updated_at=now() where id=(select id from gpu_render_jobs where status='queued' order by created_at for update skip locked limit 1) returning id,project_id,user_id,request_payload");
    if(claimed.rowCount){
     const job=claimed.rows[0];
     try{
-     const response=await fetch(endpoint+'/jobs',{method:'POST',headers:{Authorization:'Bearer '+process.env.GPU_ENDPOINT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({jobId:job.id,projectId:job.project_id,...job.request_payload,budgetRemaining:remaining}),signal:AbortSignal.timeout(20000)});
+     let requestPayload=job.request_payload||{};
+     const referenceIds=Array.isArray(requestPayload.characterReferenceIds)?requestPayload.characterReferenceIds:[];
+     if(referenceIds.length){
+      if(!b2)throw new Error('character_reference_storage_not_configured');
+      const assets=await pool.query("select id,mime_type,storage_key from assets where id=any($1::uuid[]) and user_id=$2 and upload_status='ready' and is_temporary=false",[referenceIds,job.user_id]);
+      if(assets.rowCount!==referenceIds.length)throw new Error('character_reference_asset_not_found');
+      const characterReferences=await Promise.all(assets.rows.map(async asset=>({id:asset.id,mimeType:asset.mime_type,url:await getSignedUrl(b2,new GetObjectCommand({Bucket:b2Bucket,Key:asset.storage_key,ResponseContentType:asset.mime_type}),{expiresIn:3600})})));
+      requestPayload={...requestPayload,characterReferences};
+     }
+     const response=await fetch(endpoint+'/jobs',{method:'POST',headers:{Authorization:'Bearer '+process.env.GPU_ENDPOINT_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({jobId:job.id,projectId:job.project_id,...requestPayload,budgetRemaining:remaining}),signal:AbortSignal.timeout(20000)});
      if(!response.ok)throw new Error('gpu_provider_submit_'+response.status);
      const data=await response.json(),providerId=String(data.id||data.jobId||'');
      const allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']);
