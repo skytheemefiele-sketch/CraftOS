@@ -123,12 +123,13 @@ For `frame_sequence`, `continuation`, and `scene_animation`:
 
 ## 8. Failure and cancellation
 
-A failed job returns a terminal `failed` status and a concise `error`. A cancelled job returns `cancelled`. Providers must stop compute on cancellation where supported. CraftOS applies the global daily GPU spend cap and user action limits; providers must report actual cost accurately.
+A failed job returns a terminal `failed` status and a concise `error`. A cancelled job returns `cancelled`. Providers must stop compute on cancellation where supported. CraftOS reserves the configured per-task credit amount before queueing, settles the hold on success, and refunds it on failure, cancellation or timeout. The global daily GPU spend cap and user action limits also apply; providers must report actual cost accurately.
 
 ## 9. Current implementation boundary
 
 The CraftOS branch implements:
 - authenticated AI job creation and polling through the existing GPU job queue;
+- transactional per-task credit holds using the free-daily → promo → base spend order, with settlement/refund handling;
 - admin feature-flag, provider-configuration and spend-cap checks;
 - project ownership and exact base-revision checks;
 - a browser AI Studio panel for illustration, frame sequence, scene animation, continuation and storyboard tasks;
