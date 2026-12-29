@@ -38,7 +38,7 @@ export function validateDatasetManifest(manifest) {
     if (record.sourceType === 'licensed' && (typeof record.license !== 'string' || !record.license.trim() || !record.attribution)) errors.push(at+' licensed content requires attribution and licence terms');
     if (record.sourceType === 'public_domain' && !/public\s*domain|cc0/i.test(record.license)) errors.push(at+' public-domain content must declare Public Domain or CC0');
     if (record.sourceType === 'synthetic' && (typeof record.generator !== 'string' || !record.generator.trim())) errors.push(at+' synthetic content requires generator provenance');
-    if (!Array.isArray(record.assets) || !record.assets.length || record.assets.some(asset=>typeof asset!=='string'||!asset.trim()||path.isAbsolute(asset)||asset.split(/[\\/]/).includes('..'))) errors.push(at+' assets must be safe relative paths');
+    if (!Array.isArray(record.assets) || !record.assets.length || record.assets.some(asset=>typeof asset!=='string'||!asset.trim()||(path.isAbsolute(asset)||/^[a-z]:[\\/]/i.test(asset))||asset.split(/[\\/]/).includes('..'))) errors.push(at+' assets must be safe relative paths');
   }
   return { valid:errors.length===0, errors, recordCount:Array.isArray(manifest.records)?manifest.records.length:0 };
 }
