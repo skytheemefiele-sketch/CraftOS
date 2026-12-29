@@ -108,6 +108,66 @@ async function grantDailyCredits(userId){
  }catch(error){await client.query('rollback');throw error;}finally{client.release();}
 }
 
+
+async function reserveAIJobCredits(client,userId,jobId,credits){
+ const lots=await client.query("select bucket,expires_at,coalesce(sum(amount),0)::bigint balance from credit_ledger where user_id=$1 and (expires_at is null or expires_at>now()) group by bucket,expires_at having coalesce(sum(amount),0)>0 order by case bucket when 'free_daily' then 0 when 'promo' then 1 else 2 end,expires_at asc nulls last",[userId]);
+ let remaining=credits;const allocations=[];
+ for(const lot of lots.rows){
+  if(remaining<=0)break;
+  const amount=Math.min(remaining,Number(lot.balance));
+  if(amount>0){allocations.push({bucket:lot.bucket,amount,expiresAt:lot.expires_at});remaining-=amount;}
+ }
+ if(remaining>0)throw Object.assign(new Error('insufficient_ai_credits'),{code:'INSUFFICIENT_AI_CREDITS'});
+ const group=randomUUID(),systemAccount='system:ai';
+ await client.query("insert into credit_journal_accounts(id,user_id,bucket) values($1,null,'system') on conflict(id) do nothing",[systemAccount]);
+ const totals=new Map();
+ for(const allocation of allocations){
+  totals.set(allocation.bucket,(totals.get(allocation.bucket)||0)+allocation.amount);
+  await client.query("insert into credit_ledger(user_id,transaction_group,bucket,entry_type,amount,reference,description,expires_at) values($1,$2,$3,'HOLD',$4,$5,'AI generation credit hold',$6)",
+   [userId,group,allocation.bucket,-allocation.amount,'ai-hold:'+jobId+':'+allocations.indexOf(allocation),allocation.expiresAt]);
+ }
+ const journal=await client.query("insert into credit_journal_transactions(reference,event_type,description) values($1,'AI_HOLD','Reserved credits for AI generation') returning id",['ai-hold:'+jobId]);
+ for(const[bucket,amount]of totals){
+  const account='user:'+userId+':'+bucket;
+  await client.query("insert into credit_journal_accounts(id,user_id,bucket) values($1,$2,$3) on conflict(id) do nothing",[account,userId,bucket]);
+  await client.query("insert into credit_journal_entries(transaction_id,account_id,amount) values($1,$2,$3),($1,$4,$5)",[journal.rows[0].id,account,-amount,systemAccount,amount]);
+ }
+ await client.query("insert into ai_job_credit_holds(job_id,user_id,credits,allocations) values($1,$2,$3,$4)",[jobId,userId,credits,allocations]);
+}
+
+async function finalizeAIJobCredits(jobId,status){
+ if(!pool||!['succeeded','failed','cancelled'].includes(status))return;
+ const client=await pool.connect();
+ try{
+  await client.query('begin');
+  const found=await client.query("select user_id,credits,allocations,status from ai_job_credit_holds where job_id=$1 for update",[jobId]);
+  if(!found.rowCount||found.rows[0].status!=='held'){await client.query('commit');return;}
+  const hold=found.rows[0];
+  if(status==='succeeded'){
+   await client.query("update ai_job_credit_holds set status='settled',updated_at=now() where job_id=$1",[jobId]);
+  }else{
+   const allocations=Array.isArray(hold.allocations)?hold.allocations:[];
+   const group=randomUUID(),systemAccount='system:ai',totals=new Map();
+   await client.query("insert into credit_journal_accounts(id,user_id,bucket) values($1,null,'system') on conflict(id) do nothing",[systemAccount]);
+   const journal=await client.query("insert into credit_journal_transactions(reference,event_type,description) values($1,'AI_REFUND','Refunded failed or cancelled AI generation') on conflict(reference) do nothing returning id",['ai-refund:'+jobId]);
+   if(journal.rowCount){
+    for(const[ index,allocation ]of allocations.entries()){
+     totals.set(allocation.bucket,(totals.get(allocation.bucket)||0)+Number(allocation.amount));
+     await client.query("insert into credit_ledger(user_id,transaction_group,bucket,entry_type,amount,reference,description,expires_at) values($1,$2,$3,'REFUND_HOLD',$4,$5,'Refunded AI generation credit hold',$6) on conflict(reference) do nothing",
+      [hold.user_id,group,allocation.bucket,allocation.amount,'ai-refund:'+jobId+':'+index,allocation.expiresAt||null]);
+    }
+    for(const[bucket,amount]of totals){
+     const account='user:'+hold.user_id+':'+bucket;
+     await client.query("insert into credit_journal_accounts(id,user_id,bucket) values($1,$2,$3) on conflict(id) do nothing",[account,hold.user_id,bucket]);
+     await client.query("insert into credit_journal_entries(transaction_id,account_id,amount) values($1,$2,$3),($1,$4,$5)",[journal.rows[0].id,account,amount,systemAccount,-amount]);
+    }
+   }
+   await client.query("update ai_job_credit_holds set status='refunded',updated_at=now() where job_id=$1",[jobId]);
+  }
+  await client.query('commit');
+ }catch(error){await client.query('rollback');console.error('ai_credit_finalization_failed',jobId,error.message);}finally{client.release();}
+}
+
 app.get('/healthz',async(_q,s)=>{try{if(pool)await pool.query('select 1');s.json({status:'ok',database:pool?'connected':'not_configured'})}catch{s.status(503).json({status:'degraded',database:'unavailable'})}});
 app.get('/api/config',async(_q,s)=>{let flags={ai_jobs_enabled:false,earn_claims_enabled:false};if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','earn_claims_enabled']]);for(const x of r.rows)flags[x.key]=x.value===true||x.value==='true'}catch{}s.json({product:'CraftOS',version:'0.2.0',flags})});
 app.get('/api/ai/capabilities',async(_q,s)=>{
