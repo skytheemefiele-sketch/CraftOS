@@ -15,6 +15,7 @@ try {
   await page.reload();
   await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
   await page.waitForLoadState('networkidle');
+  await page.waitForFunction(async()=>!!await caches.match('/index.html'));
   await context.setOffline(true);
   await page.reload();
   await page.getByRole('heading',{name:'Blank canvas'}).waitFor();
