@@ -18,7 +18,7 @@ CraftOS server calls the configured provider using the existing `GPU_ENDPOINT_UR
 
 ## 2. Submit request
 
-CraftOS submits a JSON object with the following shape:
+CraftOS submits a JSON object with the following shape. At provider dispatch time, each user-owned reference asset ID is resolved to a short-lived signed HTTPS URL; raw storage keys and provider credentials are never exposed to the browser.
 
 ```json
 {
@@ -28,6 +28,7 @@ CraftOS submits a JSON object with the following shape:
   "baseRevision": 7,
   "prompt": "A hand-drawn character runs through a forest...",
   "characterReferenceIds": ["asset-uuid"],
+  "characterReferences": [{ "id": "asset-uuid", "mimeType": "image/png", "url": "https://storage.example/signed-reference-url" }],
   "sceneSettings": {
     "fps": 24,
     "durationFrames": 240,
