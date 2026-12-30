@@ -156,7 +156,8 @@ export default function App() {
   const [imageLayerVersion,setImageLayerVersion]=useState(0);
   useEffect(()=>{
     let live=true;
-    const urls=new Set(layers.map(layer=>layer.imageDataUrl).filter((url):url is string=>!!url));
+    const celRasterUrls=(animationDocument?.layers??[]).flatMap(layer=>layer.cels.map(cel=>cel.rasterDataUrl).filter((url):url is string=>!!url));
+    const urls=new Set([...layers.map(layer=>layer.imageDataUrl).filter((url):url is string=>!!url),...celRasterUrls]);
     for(const url of imageLayerCache.current.keys())if(!urls.has(url))imageLayerCache.current.delete(url);
     for(const url of urls){
       if(imageLayerCache.current.has(url))continue;
@@ -164,7 +165,7 @@ export default function App() {
       image.src=url;
     }
     return()=>{live=false;};
-  },[layers]);
+  },[layers,animationDocument?.layers]);
   const importImageLayer=async(file?:File)=>{
     if(!file)return;
     if(file.size>8*1024*1024){setCloudError('Image must be 8 MB or smaller.');return;}
@@ -585,6 +586,7 @@ export default function App() {
             if(seen.has(identity))continue;
             seen.add(identity);
             ctx.save();ctx.globalAlpha=clamp(onionSettings.drawing.opacity,0,1)/offset;
+            if(cel.rasterDataUrl){const raster=imageLayerCache.current.get(cel.rasterDataUrl);if(raster)ctx.drawImage(raster,0,0,w,h);}
             for(const stroke of cel.strokes)paintStroke(stroke.points,onionSettings.drawing.tint,stroke.width,stroke.fillColor?onionSettings.drawing.tint:undefined,meshForLayerFrame(layer.id,ghostFrame),stroke.opacity,stroke.tip,stroke.texture);
             ctx.restore();
           }
@@ -597,6 +599,16 @@ export default function App() {
         if(!layer.visible)continue;
         const exposure=exposureAtFrame(layer,currentFrame);
         const cel=exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):undefined;
+        if(cel?.rasterDataUrl){
+          const raster=imageLayerCache.current.get(cel.rasterDataUrl);
+          if(raster){
+            ctx.save();
+            ctx.globalAlpha=clamp(layer.opacity,0,1);
+            ctx.globalCompositeOperation=layer.blendMode==='multiply'?'multiply':layer.blendMode==='screen'?'screen':layer.blendMode==='add'?'lighter':layer.blendMode==='overlay'?'overlay':'source-over';
+            ctx.drawImage(raster,0,0,w,h);
+            ctx.restore();
+          }
+        }
         for(const mesh of cel?.meshes??[]){
           const posed=mesh.vertices.map(vertex=>{
             let total=0,x=0,y=0;
