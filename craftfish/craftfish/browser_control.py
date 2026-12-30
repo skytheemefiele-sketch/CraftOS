@@ -77,9 +77,9 @@ class BrowserController:
         return Image(data=await page.screenshot(full_page=False), format="png")
 
     async def click(self, profile: str, selector: str) -> dict[str, Any]:
-        locator = await self._locator(profile, selector)
+        page = await self._page(profile)
+        locator = page.locator(selector)
         await locator.first.click(timeout=10000)
-        page = locator.page
         await page.wait_for_load_state("domcontentloaded", timeout=10000)
         if page.url != "about:blank" and not _allowed(page.url, self.allowed_domains):
             raise PermissionError("Resulting page is outside the configured domain allowlist")
@@ -104,12 +104,12 @@ class BrowserController:
     async def press(self, profile: str, selector: str, key: str) -> dict[str, Any]:
         if key not in {"Enter", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"}:
             raise ValueError("Unsupported key")
-        locator = await self._locator(profile, selector)
+        page = await self._page(profile)
+        locator = page.locator(selector)
         field = await locator.first.evaluate("(el) => (el.getAttribute('type') || '').toLowerCase()")
         if field == "password":
             raise PermissionError("Password fields cannot be controlled through MCP")
         await locator.first.press(key, timeout=10000)
-        page = locator.page
         if page.url != "about:blank" and not _allowed(page.url, self.allowed_domains):
             raise PermissionError("Resulting page is outside the configured domain allowlist")
         return await self.snapshot(profile)
