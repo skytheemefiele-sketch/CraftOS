@@ -30,23 +30,23 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
   - `craftfish/state.py`: SQLite task checkpoint storage.
   - `tests/test_state.py` and `tests/test_agent_runner.py`: checkpoint and guard tests.
 - CI was extended to install CraftFish's Python package, run pytest and run Ruff before the existing Node/CraftOS acceptance pipeline.
-- First CI run `52742561578` installed dependencies and passed all 5 Python tests, then failed Ruff on two lint findings. Both findings were fixed in follow-up commits. A subsequent run `52742731016` was started for the updated head; its final result still needs verification.
+- First CI run `52742561578` installed dependencies and passed all 5 Python tests, then failed Ruff on two lint findings. Both findings were fixed. Full CraftFish/CraftOS CI run `52742829674` completed successfully: Python install/tests/Ruff, Node tests, notebook validation, TypeScript, production build, Studio layout visual acceptance, workspace acceptance, hub smoke and production offline shell acceptance all passed.
 - Current implementation is a first vertical-slice foundation, not yet a verified production-equivalent replacement for TinyFish. No live browser task, login handoff, or full end-to-end browser run has been verified.
-- Browser-Use is not yet a hard dependency. The initial planner uses an OpenAI-compatible chat-completions interface (local Ollama by default) to avoid coupling to a changing Browser-Use API. Evaluate and integrate Browser-Use behind the planner interface only after checking its current API.
+- Browser-Use 1.x was reviewed. Its current agent writes Python cells into a persistent REPL; this gives a model broad code execution over the browser and is not safe to wire into an authenticated profile before sandboxing. The current runtime therefore uses a constrained JSON action planner. A sandboxed Browser-Use adapter remains a future milestone.
 - Patchright is used as a persistent browser engine, not as a way to bypass CAPTCHAs, access controls or anti-bot protections. Human login/2FA/CAPTCHA handling must remain manual.
 - Browser navigation is disabled until `CRAFTFISH_ALLOWED_DOMAINS` is configured. Profile data, cookies and local storage must remain local and gitignored.
-- Known hardening work remains: block out-of-allowlist top-level navigation before it occurs (including link/form redirects), review web-fetch SSRF protections, protect page text from accidental disclosure to remote LLM endpoints, test task recovery after process restart, and add local-site integration tests.
+- Additional hardening committed after that CI pass: request-level browser allowlist route guard; stricter URL parsing; opt-in remote LLM endpoint with HTTPS requirement; local-only HTTP MCP transport; profile lock wait/cleanup fixes; public-IP/redirect checks in HTTP fetch; tests for SSRF and URL guard behavior. These newer commits still need a fresh CI run.
 - PR #9 is a draft and not merge-ready. Do not merge it yet.
 
 ## Immediate next steps
 
-1. Verify latest PR #9 head SHA and latest GitHub Actions result; fix any remaining CI failures.
+1. Verify latest PR #9 head SHA and latest GitHub Actions result after the recent hardening commits; fix any remaining CI failures.
 2. Review/fix CraftFish async lifecycle, profile locking, navigation allowlist enforcement (including link/form redirects), task resume after process restart, and secret-safe logs.
-3. Add integration tests with a local test website and a fake OpenAI-compatible planner; do not require paid API calls.
-4. Add a clear profile setup and status workflow, and verify manual authentication handoff/resume.
-5. Add a Browser-Use adapter only after checking its current API and licensing; keep the planner provider-neutral.
-6. Document local MCP configuration for ChatGPT/other MCP clients, plus safe HTTP transport/authentication if remote clients are supported.
-7. Run the full CraftOS Node tests, typecheck, production build and browser acceptance after Python checks pass.
+3. Run a live local acceptance test on the user's host; validate Patchright Chromium install, persistent login, and manual challenge handoff.
+4. Add a sandboxed Browser-Use adapter only if it can preserve the strict request guard and cannot execute untrusted code against the privileged profile.
+5. Provide an authenticated remote MCP deployment recipe only after token validation and TLS are implemented.
+6. Keep the HTTP transport loopback-only until built-in authentication exists; current stdio is the supported secure default.
+7. Complete full CI on the newest head and update this checkpoint with verified results.
 8. Convert PR #9 from draft only after all checks and security review pass. Keep PR #8 and #9 separate.
 9. Do not merge either PR without approval.
 
@@ -58,8 +58,14 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
 - Keep raster and vector outputs accurately distinguished. PR #8 currently expects native-vector output; layered-raster support remains a known design gap to resolve explicitly.
 - Model strategy: pretrained models + task routing + deterministic native project engine + optional targeted LoRAs. Do not attempt to train every model or pretrain foundation models from scratch in a six-hour Colab session.
 - First T4 pilot was SDXL Base LoRA, but the previous Tesla T4 run exited with code -9 and produced no checkpoint. Do not claim successful training. The master Colab notebook and dataset/model registry must be checked against live branch content before use.
-- User wants approved artifacts/checkpoints saved to Google Drive. Google is connected to TinyFish, but the most recent attempt to verify Colab was blocked by TinyFish wallet balance; Google connection itself was confirmed, Colab runtime was not.
+- User wants approved artifacts/checkpoints saved to Google Drive. Google sign-in is confirmed in the connected browser profile. Colab runtime execution has not yet been verified; do not claim training has run.
 - Dataset rights remain mandatory: no creator/character art or scraped media for training without explicit permission; separate license/consent manifests and asset-level review are required.
+
+## Latest training notebook fix
+
+- The master orchestrator notebook on `craftos-pr6-pr7-implementation` had a wiring defect: `APPROVED_MANIFEST` was referenced by the SDXL training gate but never assigned. It now initializes `APPROVED_MANIFEST=None` and assigns the result of `validate_dataset(DATASET_MANIFEST, DATASET_IMAGE_DIR)` when both paths are configured. Training remains OFF by default and requires explicit dataset/model approval.
+- `training/validate_colab_notebooks.py` now checks this wiring marker. The PR #8 branch CI workflow was updated to run on pushes to `craftos-pr6-pr7-implementation`, so the notebook change can be validated there.
+- No dataset was approved, no model weights were downloaded, and no training was started in this update.
 
 ## Operating rules
 
