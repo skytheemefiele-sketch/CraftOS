@@ -114,6 +114,8 @@ export function validateAIProjectPatch(value: unknown): asserts value is AIProje
   }
   let rasterCount = 0;
   let vectorCount = 0;
+  let rasterPayloadBytes = 0;
+  const maxRasterPayloadBytes = 11 * 1024 * 1024;
   for (const item of addCels) {
     if (!isRecord(item) || typeof item.layerId !== 'string' || !isRecord(item.cel) || !isRecord(item.exposure)) throw new Error('invalid_ai_patch_cel');
     if (!Array.isArray(item.cel.strokes) || !Array.isArray(item.cel.meshes)) throw new Error('invalid_ai_patch_cel_content');
@@ -123,6 +125,8 @@ export function validateAIProjectPatch(value: unknown): asserts value is AIProje
           !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(rasterDataUrl)) throw new Error('invalid_ai_patch_raster_data');
       if (item.cel.strokes.length || item.cel.meshes.length) throw new Error('ai_patch_raster_cel_must_not_contain_vector_content');
       rasterCount += 1;
+      rasterPayloadBytes += rasterDataUrl.length;
+      if (rasterPayloadBytes > maxRasterPayloadBytes) throw new Error('ai_patch_raster_payload_too_large');
     } else {
       vectorCount += 1;
     }
