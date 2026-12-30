@@ -55,7 +55,7 @@ For a local stdio client (Claude Desktop, Cursor, or another MCP client), use an
 }
 ```
 
-For HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy token (`python -c "import secrets; print(secrets.token_urlsafe(48))"`) and place it in `CRAFTFISH_MCP_AUTH_TOKEN`. The server requires this bearer token for HTTP requests. It binds to `127.0.0.1:8000` by default. For a remote host, additionally set `CRAFTFISH_MCP_ALLOW_REMOTE=true`, set `CRAFTFISH_MCP_PUBLIC_URL=https://your-host.example`, and put the server behind a TLS reverse proxy or private access gateway. The MCP client must send `Authorization: Bearer <token>`. The built-in static-token verifier is intended for a single-user private deployment; do not use it as a multi-tenant public authentication system. Never expose the bare MCP server to the public internet.
+For local HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy token and place it in `CRAFTFISH_MCP_AUTH_TOKEN`. The server binds to `127.0.0.1:8000`; the static bearer token is development-only. Public binding is deliberately blocked until OAuth 2.1 or OpenAI-managed mTLS is implemented. Do not expose this build to the internet.
 
 ## MCP tools
 
@@ -82,7 +82,7 @@ A paused task can resume in the same process and browser context. After a proces
 - Run on a trusted machine; protect `profiles/`, `.env`, and `state/` with OS permissions and full-disk encryption.
 - Never sync profile directories to Git.
 - Keep `CRAFTFISH_LLM_ALLOW_REMOTE=false` unless remote model data handling has been reviewed.
-- HTTP transport currently has a development-only static bearer-token option. FastMCP documents static token verification as unsuitable for production because tokens are stored in plaintext. Do not expose this build publicly. Production ChatGPT connection must use OAuth 2.1 (or OpenAI-managed mTLS where supported) with the required discovery metadata, issuer/audience checks, and TLS.
+- HTTP transport currently has a development-only static bearer-token option. FastMCP documents static token verification as unsuitable for production because tokens are stored in plaintext. Public binding is blocked. Production ChatGPT connection must use OAuth 2.1 (or OpenAI-managed mTLS where supported) with the required discovery metadata, issuer/audience checks, and TLS.
 - Start with a dedicated browser profile for CraftOS and avoid mixing personal accounts.
 - Use a human-visible browser for sign-in and challenge resolution.
 - Respect robots.txt, site terms, rate limits, and applicable law.
