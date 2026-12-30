@@ -7,6 +7,7 @@ const panel = await readFile(new URL('../src/ai/AIStudioPanel.tsx', import.meta.
 const admin = await readFile(new URL('../src/AdminPanel.tsx', import.meta.url), 'utf8');
 const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const providerDoc = await readFile(new URL('../docs/CRAFT_MOTION_AI_PROVIDER_PROTOCOL.md', import.meta.url), 'utf8');
+const providerContract = await readFile(new URL('../server/aiProviderContract.js', import.meta.url), 'utf8');
 
 test('AI job creation is authenticated, verified, rate-limited and guarded by admin spend controls', () => {
   assert.match(server, /app\.post\('\/api\/ai\/jobs',auth,requireVerifiedEmail,userActionLimit\('ai-job'/);
@@ -54,9 +55,10 @@ test('AI generation uses transactional per-task credit holds and refunds termina
   assert.match(server, /to_regclass\('public\.ai_job_credit_holds'\)/);
   assert.match(server, /insufficient_ai_credits/);
   assert.match(server, /hasValidAIProviderPatch/);
-  assert.match(server, /'native-vector','native-raster','hybrid'/);
-  assert.match(server, /data:image/);
-  assert.match(server, /patch\.addCels\.length===0/);
+  assert.match(providerContract, /native-vector.*native-raster.*hybrid/s);
+  assert.match(providerContract, /data:image/);
+  assert.match(providerContract, /patch\.addCels\.length\s*===\s*0/);
+  assert.match(providerContract, /MAX_PATCH_RASTER_BYTES/);
   assert.match(server, /provider_missing_or_invalid_editable_project_patch/);
   assert.match(server, /ai_task_credit_costs/);
   const migration = await readFile(new URL('../db/migrations/012_ai_job_credit_holds.sql', import.meta.url), 'utf8');
