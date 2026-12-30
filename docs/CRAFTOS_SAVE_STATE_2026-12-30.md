@@ -7,16 +7,18 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
 - Repository: https://github.com/skytheemefiele-sketch/CraftOS
 - Default branch: `main`
 - Existing implementation PR: [#8 — Implement offline studio hardening and editable AI animation foundation](https://github.com/skytheemefiele-sketch/CraftOS/pull/8)
-- PR #8 was verified open, not merged, mergeable, with head branch `craftos-pr6-pr7-implementation` at `e173b8865608cb5617b2b1f123b5a190520e75d4` when this checkpoint was created.
+- PR #8 was verified open, not merged, mergeable, with head branch `craftos-pr6-pr7-implementation` at `e173b8865608cb5617b2b1f123b5a190520e75d4` when the CraftFish branch was created.
 - PR #8 contains the offline studio foundation, Craft Motion AI contracts/gateway, training governance and model-orchestration documentation. It does not contain a trained model or a connected production inference provider.
 - Do not merge or deploy without the user's explicit instruction.
 
-## New CraftFish work
+## CraftFish work
 
 - Branch: `craftfish-self-hosted-browser`
-- Branch was created from PR #8 head `e173b8865608cb5617b2b1f123b5a190520e75d4`.
-- Purpose: add a self-hosted, local-first MCP browser research and automation service to CraftOS, replacing the need for paid TinyFish runs for workflows that can be safely and reliably run on the user's own machine.
-- Initial files added under `craftfish/`:
+- Draft PR: [#9 — Add CraftFish self-hosted MCP browser automation foundation](https://github.com/skytheemefiele-sketch/CraftOS/pull/9)
+- PR #9 targets `craftos-pr6-pr7-implementation` to keep it separate from PR #8 and avoid duplicating PR #8's changes against `main`.
+- The branch was created from PR #8 head `e173b8865608cb5617b2b1f123b5a190520e75d4`.
+- Purpose: add a self-hosted, local-first MCP browser research and automation service to CraftOS, reducing dependence on paid TinyFish runs for workflows that can be safely and reliably run on the user's own machine.
+- Implemented initial files under `craftfish/`:
   - `README.md`: setup, architecture, security and maturity notes.
   - `pyproject.toml`: FastMCP, Patchright, HTTPX, trafilatura, DDGS and filelock dependencies.
   - `.env.example`: local Ollama-compatible configuration and domain allowlist.
@@ -27,22 +29,26 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
   - `craftfish/fast_web.py`: lightweight public web search and HTTP extraction.
   - `craftfish/state.py`: SQLite task checkpoint storage.
   - `tests/test_state.py` and `tests/test_agent_runner.py`: checkpoint and guard tests.
-- This is a first vertical-slice foundation, not yet a verified production-equivalent replacement for TinyFish. No local test execution or end-to-end browser run is claimed in this checkpoint.
-- Browser-Use is not yet a hard dependency. The initial planner uses an OpenAI-compatible chat-completions interface (local Ollama by default) to avoid coupling to a changing Browser-Use API. The next engineering step is to evaluate and integrate Browser-Use behind the planner interface if its current API improves reliability.
+- CI was extended to install CraftFish's Python package, run pytest and run Ruff before the existing Node/CraftOS acceptance pipeline.
+- First CI run `52742561578` installed dependencies and passed all 5 Python tests, then failed Ruff on two lint findings. Both findings were fixed in follow-up commits. A subsequent run `52742731016` was started for the updated head; its final result still needs verification.
+- Current implementation is a first vertical-slice foundation, not yet a verified production-equivalent replacement for TinyFish. No live browser task, login handoff, or full end-to-end browser run has been verified.
+- Browser-Use is not yet a hard dependency. The initial planner uses an OpenAI-compatible chat-completions interface (local Ollama by default) to avoid coupling to a changing Browser-Use API. Evaluate and integrate Browser-Use behind the planner interface only after checking its current API.
 - Patchright is used as a persistent browser engine, not as a way to bypass CAPTCHAs, access controls or anti-bot protections. Human login/2FA/CAPTCHA handling must remain manual.
 - Browser navigation is disabled until `CRAFTFISH_ALLOWED_DOMAINS` is configured. Profile data, cookies and local storage must remain local and gitignored.
+- Known hardening work remains: block out-of-allowlist top-level navigation before it occurs (including link/form redirects), review web-fetch SSRF protections, protect page text from accidental disclosure to remote LLM endpoints, test task recovery after process restart, and add local-site integration tests.
+- PR #9 is a draft and not merge-ready. Do not merge it yet.
 
 ## Immediate next steps
 
-1. Inspect the exact branch head and confirm all added files are present.
-2. Review/fix the CraftFish implementation for async lifecycle, profile locking, navigation allowlist enforcement (including link/form redirects), task resume after process restart, and secret-safe logs.
-3. Add Python CI to the CraftOS workflow and run unit tests, lint and type checks. Fix all failures.
-4. Add integration tests with a local test website and a fake OpenAI-compatible planner; do not require paid API calls.
-5. Add a clear profile setup and status workflow, and verify manual authentication handoff/resume.
-6. Add a browser-Use adapter only after checking its current API and licensing; keep the planner provider-neutral.
-7. Document local MCP configuration for ChatGPT/other MCP clients, plus safe HTTP transport/authentication if remote clients are supported.
-8. Open a draft PR against `craftos-pr6-pr7-implementation` once the branch is coherent and tests pass. This avoids duplicating PR #8's changes in a PR against `main`.
-9. Keep PR #8 and the CraftFish PR separate. Do not merge either without approval.
+1. Verify latest PR #9 head SHA and latest GitHub Actions result; fix any remaining CI failures.
+2. Review/fix CraftFish async lifecycle, profile locking, navigation allowlist enforcement (including link/form redirects), task resume after process restart, and secret-safe logs.
+3. Add integration tests with a local test website and a fake OpenAI-compatible planner; do not require paid API calls.
+4. Add a clear profile setup and status workflow, and verify manual authentication handoff/resume.
+5. Add a Browser-Use adapter only after checking its current API and licensing; keep the planner provider-neutral.
+6. Document local MCP configuration for ChatGPT/other MCP clients, plus safe HTTP transport/authentication if remote clients are supported.
+7. Run the full CraftOS Node tests, typecheck, production build and browser acceptance after Python checks pass.
+8. Convert PR #9 from draft only after all checks and security review pass. Keep PR #8 and #9 separate.
+9. Do not merge either PR without approval.
 
 ## Craft Motion / AI training continuation
 
