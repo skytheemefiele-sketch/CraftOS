@@ -7,6 +7,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastmcp import FastMCP
+from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 
 from .agent_runner import AgentRunner
 from .browser_manager import BrowserManager
@@ -21,7 +22,12 @@ STATE_DB = Path(os.getenv("CRAFTFISH_STATE_DB", str(ROOT / "state" / "craftfish.
 ALLOWED = {item.strip().lower() for item in os.getenv("CRAFTFISH_ALLOWED_DOMAINS", "").split(",") if item.strip()}
 HEADLESS = os.getenv("CRAFTFISH_HEADLESS", "false").lower() in {"1", "true", "yes"}
 
-mcp = FastMCP("CraftFish")
+AUTH_TOKEN = os.getenv("CRAFTFISH_MCP_AUTH_TOKEN", "").strip()
+AUTH = (
+    StaticTokenVerifier(tokens={AUTH_TOKEN: {"client_id": "craftfish-owner", "scopes": ["craftfish:use"]}})
+    if AUTH_TOKEN else None
+)
+mcp = FastMCP("CraftFish", auth=AUTH)
 manager = BrowserManager(PROFILES, headless=HEADLESS)
 store = TaskStore(STATE_DB)
 agent = AgentRunner(manager, store, ALLOWED)
@@ -70,12 +76,17 @@ def main() -> None:
         return
     if transport == "http":
         host = os.getenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
-        if host not in {"127.0.0.1", "localhost", "::1"}:
-            raise RuntimeError(
-                "CraftFish HTTP transport binds to loopback only. Put an authenticated TLS reverse "
-                "proxy in front of it for remote clients; do not expose the unauthenticated server."
-            )
         port = int(os.getenv("CRAFTFISH_MCP_PORT", "8000"))
+        if not AUTH_TOKEN:
+            raise RuntimeError("Set CRAFTFISH_MCP_AUTH_TOKEN before starting the HTTP transport.")
+        if host not in {"127.0.0.1", "localhost", "::1"}:
+            allow_remote = os.getenv("CRAFTFISH_MCP_ALLOW_REMOTE", "false").lower() in {"1", "true", "yes"}
+            public_url = os.getenv("CRAFTFISH_MCP_PUBLIC_URL", "")
+            if not allow_remote or not public_url.startswith("https://"):
+                raise RuntimeError(
+                    "Remote HTTP requires CRAFTFISH_MCP_ALLOW_REMOTE=true and an HTTPS public URL. "
+                    "Place the server behind a TLS reverse proxy or private access gateway."
+                )
         mcp.run(transport="http", host=host, port=port)
         return
     raise ValueError("CRAFTFISH_MCP_TRANSPORT must be 'stdio' or 'http'")
