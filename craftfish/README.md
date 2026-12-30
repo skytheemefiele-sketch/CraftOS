@@ -91,3 +91,8 @@ A paused task can resume in the same process and browser context. After a proces
 ## Current maturity
 
 This is a self-hosted foundation, not a claim of full production equivalence to TinyFish. The repository CI covers static checks and unit tests, but a live local browser session, login handoff, multi-process contention, and long-running recovery still require a host-machine acceptance test. Browser Use 1.x is not wired into the privileged browser loop yet; the safer constrained planner is the current runtime.
+
+
+## Free public MCP prototype
+
+The Render free-tier prototype can run the MCP HTTP transport with `CRAFTFISH_PUBLIC_MODE=true` and an explicit `CRAFTFISH_ALLOWED_DOMAINS` list. This mode has no authentication by design: anyone who discovers the endpoint may call its tools. Do not use it with private accounts, logged-in profiles, secrets, downloads, or sensitive browser sessions. Free instances have ephemeral storage and may sleep/restart, so browser profiles and SQLite task state are disposable. The public prototype is intended for public web research and non-sensitive browser workflows only. Keep `run_browser_task` disabled operationally unless a trusted local LLM endpoint is configured; direct browser controls do not require an LLM.
