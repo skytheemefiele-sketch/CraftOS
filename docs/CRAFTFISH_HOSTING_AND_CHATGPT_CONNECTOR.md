@@ -1,6 +1,6 @@
 # CraftFish hosting and ChatGPT connection plan
 
-Status: user selected Render's free plan only. No new Render service, paid resource, disk, OAuth provider, or deployment has been created.
+Status: CraftFish has a separate Render free-tier public prototype and a connected CraftOS MCP tool. No paid resource, persistent disk, OAuth provider, or existing CraftOS service has been created or changed.
 
 ## Target architecture
 
@@ -26,10 +26,10 @@ Render free web services have an ephemeral filesystem, no persistent disk, limit
 
 ## Production blockers before any public deployment
 
-The current CraftFish runtime is not ready for public deployment:
+The current CraftFish runtime is a limited unauthenticated prototype, not ready for sensitive or production use:
 
 1. The static bearer-token verifier is development-only. FastMCP documents static token verification as unsuitable for production because tokens are stored in plaintext.
-2. Public HTTP binding is deliberately blocked in the current code.
+2. Public HTTP binding is enabled only by the explicit `CRAFTFISH_PUBLIC_MODE=true` prototype flag; it has no authentication and is restricted to non-sensitive public browsing.
 3. The CLI login handoff only works with a visible local desktop. A hosted browser needs a protected remote login surface so the user can complete sign-in without sending passwords through ChatGPT.
 4. Browser tools allow page inspection and non-password actions. Password fields are blocked from MCP fill/press operations.
 5. A production ChatGPT connection needs OAuth 2.1 or supported OpenAI-managed mTLS, with discovery metadata, PKCE, issuer/audience checks, token expiry/refresh, and TLS. Preserve CraftOS's existing identity system; do not silently replace it.
@@ -61,9 +61,14 @@ Sources:
 
 ## Current maturity
 
-The branch contains the self-hosted MCP foundation, public URL fetch hardening, browser allowlist enforcement, persistent local profiles, SQLite task checkpoints, and direct ChatGPT-driven browser tools. Latest CI run `52745664449` passed on commit `ca06135f7de8b78c3adf9232e3765d64130fec85`. The code is not yet deployed or production-authenticated and is not yet a verified TinyFish replacement.
+The branch contains the self-hosted MCP foundation, public URL fetch hardening, browser allowlist enforcement, persistent local profiles, SQLite task checkpoints, and direct ChatGPT-driven browser tools. Its Render free-tier prototype is deployed at `https://craftfish-public.onrender.com/mcp`. The public mode is unauthenticated and must be limited to public, non-sensitive browsing; login/OAuth hosts and routes are now blocked in public mode. Latest verified PR #9 CI run passed on commit `05974a98c8a64168001539dfb8356579c4205b39`. The code is not production-authenticated and is not yet a verified TinyFish replacement.
 
 
 ## Free-tier unauthenticated prototype decision (2026-12-30)
 
 CraftFish is intentionally separate from CraftOS user authentication for the first connection test. Its Render free-tier deployment uses explicit `CRAFTFISH_PUBLIC_MODE=true`, no bearer token, and a strict domain allowlist. This is a public unauthenticated endpoint: do not store credentials, log into Google, or use any private account through it. Free filesystem state is ephemeral; profiles and task state may disappear on sleep/restart/redeploy. The service is intended only for public research and non-sensitive browser workflows. The user must add the public MCP URL to ChatGPT using the account's custom MCP/app connection UI; the assistant cannot silently attach a new MCP server to the current chat. No paid resources, persistent disk, or existing CraftOS service changes are authorized.
+
+
+## Public-mode browser restrictions (2026-12-30)
+
+The unauthenticated public prototype now rejects common authentication hosts (Google Accounts, Microsoft sign-in, OpenAI auth) and login/sign-in/OAuth/authorization/checkpoint routes before navigation, including redirects and subresource requests. The same policy applies to direct browser controls and the constrained task runner. This is a defence-in-depth restriction only: it does not replace authentication, tenant isolation, or outbound network controls. Keep private-account workflows on a trusted local instance with authentication until a proper OAuth boundary is implemented.
