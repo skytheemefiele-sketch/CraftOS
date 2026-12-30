@@ -96,7 +96,7 @@ The provider must return a `projectPatch` matching the contract in `src/ai/contr
 - `baseRevision` must equal the revision supplied at submission.
 - `representation` must be `native-vector`, `native-raster`, or `hybrid` for an imported editable patch. `reference-only` remains preview-only.
 - `addLayers` must contain new, empty native layer definitions.
-- `addCels` contains native drawing cels and exposures to append to existing or newly created layers. Vector cels contain strokes/meshes; raster cels contain a bounded PNG/JPEG/WebP `rasterDataUrl` data URL (maximum 11 MiB encoded) and empty vector arrays.
+- `addCels` contains native drawing cels and exposures to append to existing or newly created layers. Vector cels contain strokes/meshes; raster cels contain a bounded PNG/JPEG/WebP `rasterDataUrl` data URL (maximum 11 MiB encoded per cel and 11 MiB aggregate across the complete patch) and empty vector arrays.
 - Cel IDs and exposure IDs must be unique.
 - Frames and holds must fit inside the document duration.
 - Exposure ranges must not overlap existing exposures.
@@ -111,7 +111,7 @@ CraftOS validates the patch again before applying it. A stale patch, invalid ID,
 - `hybrid`: a patch contains both vector cels and raster cels on separate compatible layers.
 - `reference-only`: preview/reference material; never represented as editable artwork. CraftOS does not accept a reference-only or empty patch as a successful AI generation result; the job fails and its credit hold is refunded.
 
-Raster data URLs are bounded and MIME-restricted. Raster cels cannot also contain vector strokes/meshes, and raster cels must target raster layers. A provider must not label a flattened bitmap as native-vector. Raster artwork stays editable as pixels on its own timeline layer; it is not claimed to be vector-editable.
+Raster data URLs are bounded per cel and in aggregate, and MIME-restricted. The complete encoded raster payload across all cels in one patch cannot exceed 11 MiB. Raster cels cannot also contain vector strokes/meshes, and raster cels must target raster layers. A provider must not label a flattened bitmap as native-vector. Raster artwork stays editable as pixels on its own timeline layer; it is not claimed to be vector-editable.
 
 ## 7. Frame-by-frame and scene requirements
 
