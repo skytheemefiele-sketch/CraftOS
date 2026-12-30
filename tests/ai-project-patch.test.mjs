@@ -81,7 +81,7 @@ test('accepted AI patch is recorded as a dedicated undoable editor transaction',
 
 test('AI patch appends a native raster cel to a raster layer without changing artist content', () => {
   const source = document();
-  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pT8AAAAASUVORK5CYII=';
   source.layers[0].type = 'raster';
   source.layers[0].cels[0].rasterDataUrl = png;
   const raster = patch();
@@ -96,7 +96,7 @@ test('AI patch appends a native raster cel to a raster layer without changing ar
 });
 
 test('AI patch rejects raster cels on vector layers and oversized or malformed raster data', () => {
-  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pT8AAAAASUVORK5CYII=';
   const wrongLayer = patch();
   wrongLayer.representation = 'native-raster';
   wrongLayer.addCels[0].cel.rasterDataUrl = png;
