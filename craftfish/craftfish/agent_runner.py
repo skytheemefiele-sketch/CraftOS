@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 from typing import Any
@@ -112,6 +113,7 @@ class AgentRunner:
         self.planner: Planner | None = None
         self._task_sessions: dict[str, str] = {}
         self._guarded_contexts: set[object] = set()
+        self._profile_locks: dict[str, asyncio.Lock] = {}
 
     def _get_planner(self) -> Planner:
         if self.planner is None:
@@ -119,6 +121,11 @@ class AgentRunner:
         return self.planner
 
     async def run(self, goal: str, profile: str, max_steps: int = 20, task_id: str | None = None) -> dict[str, Any]:
+        lock = self._profile_locks.setdefault(profile, asyncio.Lock())
+        async with lock:
+            return await self._run_locked(goal, profile, max_steps, task_id)
+
+    async def _run_locked(self, goal: str, profile: str, max_steps: int = 20, task_id: str | None = None) -> dict[str, Any]:
         if not goal.strip():
             raise ValueError("goal must not be empty")
         if not self.allowed_domains:
