@@ -8,7 +8,7 @@ This document defines the product and engineering contract for AI-assisted illus
 
 ## Current implementation snapshot
 
-The repository now implements the provider-neutral job gateway, AI Studio task UI, owner-controlled image reference selection, scoped layer/frame/stroke context, credit holds and refunds, native-vector project-patch validation, explicit apply, and undoable import. It does **not** include a trained model or configured generation provider, so live generation is not available yet. Native raster-cel import, multi-shot selective review, automated continuity scoring, and the full scene-planning pipeline remain follow-on implementation work.
+The repository now implements the provider-neutral job gateway, AI Studio task UI, owner-controlled image reference selection, scoped layer/frame/stroke context, credit holds and refunds, native-vector project-patch validation, explicit apply, and undoable import. It does **not** include a trained model or configured generation provider, so live generation is not available yet. Native raster-cel patch import now supports frame-addressable raster cels alongside vector cels; multi-shot selective review, automated continuity scoring, and the full scene-planning pipeline remain follow-on implementation work.
 
 ## 1. Product decisions
 
