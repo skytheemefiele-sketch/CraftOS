@@ -62,3 +62,8 @@ Sources:
 ## Current maturity
 
 The branch contains the self-hosted MCP foundation, public URL fetch hardening, browser allowlist enforcement, persistent local profiles, SQLite task checkpoints, and direct ChatGPT-driven browser tools. Latest CI run `52745664449` passed on commit `ca06135f7de8b78c3adf9232e3765d64130fec85`. The code is not yet deployed or production-authenticated and is not yet a verified TinyFish replacement.
+
+
+## Free-tier unauthenticated prototype decision (2026-12-30)
+
+CraftFish is intentionally separate from CraftOS user authentication for the first connection test. Its Render free-tier deployment uses explicit `CRAFTFISH_PUBLIC_MODE=true`, no bearer token, and a strict domain allowlist. This is a public unauthenticated endpoint: do not store credentials, log into Google, or use any private account through it. Free filesystem state is ephemeral; profiles and task state may disappear on sleep/restart/redeploy. The service is intended only for public research and non-sensitive browser workflows. The user must add the public MCP URL to ChatGPT using the account's custom MCP/app connection UI; the assistant cannot silently attach a new MCP server to the current chat. No paid resources, persistent disk, or existing CraftOS service changes are authorized.
