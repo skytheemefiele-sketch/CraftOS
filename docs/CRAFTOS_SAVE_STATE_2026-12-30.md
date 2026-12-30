@@ -18,24 +18,27 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
 - PR #9 targets `craftos-pr6-pr7-implementation` to keep it separate from PR #8 and avoid duplicating PR #8's changes against `main`.
 - The branch was created from PR #8 head `e173b8865608cb5617b2b1f123b5a190520e75d4`.
 - Purpose: add a self-hosted, local-first MCP browser research and automation service to CraftOS, reducing dependence on paid TinyFish runs for workflows that can be safely and reliably run on the user's own machine.
-- Implemented initial files under `craftfish/`:
+- Implemented files under `craftfish/`:
   - `README.md`: setup, architecture, security and maturity notes.
   - `pyproject.toml`: FastMCP, Patchright, HTTPX, trafilatura, DDGS and filelock dependencies.
   - `.env.example`: local Ollama-compatible configuration and domain allowlist.
   - `.gitignore`: excludes profiles, state, env and virtual environments.
-  - `craftfish/server.py`: MCP tools for search, fetch, run, resume, status and cancel.
+  - `craftfish/server.py`: MCP tools for search, fetch, run, resume, status, cancel and direct browser controls.
   - `craftfish/browser_manager.py`: persistent Chromium profiles and manual login CLI.
   - `craftfish/agent_runner.py`: constrained JSON planner, domain allowlist, challenge pause and resumable task loop.
   - `craftfish/fast_web.py`: lightweight public web search and HTTP extraction.
   - `craftfish/state.py`: SQLite task checkpoint storage.
+  - `craftfish/browser_control.py`: direct browser open/navigate/snapshot/screenshot/click/fill/press/scroll/close controls so ChatGPT can be the planner without a second hosted LLM.
+  - `tests/test_browser_control.py`: verifies disabled-navigation and unapproved-URL gates.
+  - `docs/CRAFTFISH_HOSTING_AND_CHATGPT_CONNECTOR.md`: hosting architecture, cost estimate, OAuth and ChatGPT connection requirements.
   - `tests/test_state.py` and `tests/test_agent_runner.py`: checkpoint and guard tests.
-- CI now installs CraftFish's Python package, runs pytest and Ruff, then runs the full Node/CraftOS acceptance pipeline. Run `52743820758` passed the full pipeline on a prior hardening head. Run `52743952187` passed. Run `52743958548` passed Python tests/Ruff and core Node/typecheck/build/studio checks but failed a later existing workspace browser acceptance timeout at `e2e/workspace-acceptance.mjs:1269`; a prior full run passed. CI was then restored to include the CraftFish Python stage and to trigger on `craftfish-self-hosted-browser`. Run `52744610152` is currently validating the latest commit including bearer auth and the new server configuration test.
+- CI now installs CraftFish's Python package, runs pytest and Ruff, then runs the full Node/CraftOS acceptance pipeline. Run `52744728151` passed the full pipeline on head `0f60d7911e72d592aa52e52e5128bb3d91f73f9d`. Run `52745268885` passed the branch-sync merge commit `6d72dc9407c38b2109ac32e9168edf3840330f33`. The direct browser-control tools, browser-control tests, and production-auth boundary were then added. Runs `52745484014` and `52745593412` are validating those newest changes; the latter was queued on the current documentation head `bf4dbff183ccd140ca41500e26653981b6d92b1f` at last check. Do not claim these latest changes passed until the current run is complete.
 - First CI run `52742561578` installed dependencies and passed all 5 Python tests, then failed Ruff on two lint findings. Both findings were fixed. Full CraftFish/CraftOS CI run `52742829674` completed successfully: Python install/tests/Ruff, Node tests, notebook validation, TypeScript, production build, Studio layout visual acceptance, workspace acceptance, hub smoke and production offline shell acceptance all passed.
 - Current implementation is a first vertical-slice foundation, not yet a verified production-equivalent replacement for TinyFish. No live browser task, login handoff, or full end-to-end browser run has been verified. The service is not running in this ChatGPT session; it must be started on the user's machine or a host before an MCP client can connect.
 - Browser-Use 1.x was reviewed. Its current agent writes Python cells into a persistent REPL; this gives a model broad code execution over the browser and is not safe to wire into an authenticated profile before sandboxing. The current runtime therefore uses a constrained JSON action planner. A sandboxed Browser-Use adapter remains a future milestone.
 - Patchright is used as a persistent browser engine, not as a way to bypass CAPTCHAs, access controls or anti-bot protections. Human login/2FA/CAPTCHA handling must remain manual.
-- Browser navigation is disabled until `CRAFTFISH_ALLOWED_DOMAINS` is configured. Profile data, cookies and local storage must remain local and gitignored. Remote MCP requires a high-entropy bearer token and a TLS/private-access proxy; static token auth is for a single-user private deployment, not multi-tenant public use.
-- Additional hardening committed after that CI pass: request-level browser allowlist route guard; stricter URL parsing; opt-in remote LLM endpoint with HTTPS requirement; local-only HTTP MCP transport; profile lock wait/cleanup fixes; public-IP/redirect checks in HTTP fetch; tests for SSRF and URL guard behavior. These newer commits still need a fresh CI run.
+- Browser navigation is disabled until `CRAFTFISH_ALLOWED_DOMAINS` is configured. Profile data, cookies and local storage must remain protected and gitignored. Direct browser tools never return form values/cookies and block password fields from MCP fill/press actions. Static bearer-token auth is development-only; FastMCP explicitly warns it is unsuitable for production because tokens are stored in plaintext. Public HTTP binding is now blocked until OAuth 2.1 or OpenAI-managed mTLS is implemented.
+- Additional hardening includes request-level browser allowlist routing, stricter URL parsing, opt-in remote LLM endpoint with HTTPS, local-only HTTP MCP, profile lock fixes, public-IP/redirect checks in HTTP fetch, direct ChatGPT browser control tools, screenshot image return, non-password field enforcement, and tests for SSRF, URL allowlists, profile serialization and public HTTP auth boundary. Latest CI is still running.
 - PR #9 is a draft and not merge-ready. Do not merge it yet.
 
 ## Immediate next steps
@@ -44,11 +47,21 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
 2. Review/fix CraftFish async lifecycle, profile locking, navigation allowlist enforcement (including link/form redirects), task resume after process restart, and secret-safe logs.
 3. Run a live local acceptance test on the user's host; validate Patchright Chromium install, persistent login, and manual challenge handoff.
 4. Add a sandboxed Browser-Use adapter only if it can preserve the strict request guard and cannot execute untrusted code against the privileged profile.
-5. Remote MCP now has bearer-token verification and a guarded remote bind; still deploy only behind TLS/private-access proxy and verify it with the intended ChatGPT MCP connector.
-6. Keep the HTTP transport loopback-only until built-in authentication exists; current stdio is the supported secure default.
+5. Implement production OAuth 2.1 or OpenAI-managed mTLS; keep public HTTP binding blocked until then. The current CraftOS app uses its own user/JWT/session system; Neon Auth is not enabled on the production branch, so do not silently switch identity providers.
+6. Implement a secure hosted-browser login handoff (manual login UI or protected VNC/noVNC) so the user can complete sign-in without sharing passwords in chat.
 7. Complete full CI on the newest head and update this checkpoint with verified results.
 8. Convert PR #9 from draft only after all checks and security review pass. Keep PR #8 and #9 separate.
 9. Do not merge either PR without approval.
+
+## Hosting and ChatGPT connector plan
+
+- Hosting design is documented in `docs/CRAFTFISH_HOSTING_AND_CHATGPT_CONNECTOR.md`.
+- Existing Render workspace has two CraftOS web services, both free plan; neither was changed. No CraftFish Render service, disk, OAuth provider or deployment has been created.
+- Proposed single-instance baseline: Render `1c-2g` (1 CPU / 2 GB) at $25/month plus 1 GB persistent disk at $0.25/month = estimated $25.25/month, excluding usage. Render persistent disks require paid compute, are single-instance, and disable zero-downtime deploys. User approval is required before creating paid infrastructure.
+- ChatGPT custom MCP connection availability is documented by OpenAI as Business and Enterprise/Edu on web, subject to workspace permissions. The user must create/approve the app in ChatGPT; the assistant cannot silently connect it. If unavailable, check whether a supported Secure MCP Tunnel is offered.
+- Production MCP auth must be OAuth 2.1 or supported OpenAI-managed mTLS. Static bearer tokens are development-only and remote HTTP is intentionally blocked.
+- The current CraftOS application already has a custom users/JWT/session system. Neon Auth is not enabled on its production branch. Preserve existing identity; design OAuth around current auth or get explicit approval before changing it.
+- Current hosted browser still needs a protected manual login handoff. ChatGPT can now directly control the browser via MCP tools, but cannot safely enter passwords; user sign-in must occur in a dedicated secure browser handoff UI.
 
 ## Craft Motion / AI training continuation
 
