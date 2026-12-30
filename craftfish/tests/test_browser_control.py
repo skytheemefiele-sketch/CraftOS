@@ -1,0 +1,51 @@
+from unittest.mock import AsyncMock
+
+import pytest
+
+from craftfish.browser_control import BrowserController
+
+
+class FakePage:
+    def __init__(self):
+        self.url = "about:blank"
+        self.title_value = "Blank"
+        self.locator = AsyncMock()
+        self.context = None
+
+    async def title(self):
+        return self.title_value
+
+
+class FakeContext:
+    def __init__(self, page):
+        self.pages = [page]
+        self.route = AsyncMock()
+        page.context = self
+
+
+class FakeSession:
+    def __init__(self, context):
+        self.context = context
+
+
+class FakeManager:
+    def __init__(self, session):
+        self.session = session
+        self.open = AsyncMock(return_value=session)
+        self.close = AsyncMock()
+
+
+@pytest.mark.asyncio
+async def test_browser_controller_refuses_empty_allowlist():
+    manager = FakeManager(FakeSession(FakeContext(FakePage())))
+    controller = BrowserController(manager, set())
+    with pytest.raises(RuntimeError, match="navigation disabled"):
+        await controller.open()
+
+
+@pytest.mark.asyncio
+async def test_browser_controller_refuses_unapproved_url_before_navigation():
+    manager = FakeManager(FakeSession(FakeContext(FakePage())))
+    controller = BrowserController(manager, {"example.com"})
+    with pytest.raises(PermissionError, match="allowlist"):
+        await controller.navigate("default", "https://attacker.invalid/")
