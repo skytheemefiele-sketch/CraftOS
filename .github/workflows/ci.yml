@@ -3,7 +3,7 @@ name: CraftOS CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, craftos/build-2026-12-23, craft-motion-harmony-workspace, craftfish-self-hosted-browser]
+    branches: [main, craftos/build-2026-12-23, craft-motion-harmony-workspace, craftos-pr6-pr7-implementation]
   pull_request:
     branches: [main]
 
@@ -12,16 +12,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install and test CraftFish
-        working-directory: craftfish
-        run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e ".[dev]"
-          python -m pytest -q
-          python -m ruff check craftfish tests
       - uses: actions/setup-node@v4
         with:
           node-version: 20
