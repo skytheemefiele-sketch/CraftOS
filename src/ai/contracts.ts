@@ -104,7 +104,7 @@ export function validateScenePlan(value: unknown): asserts value is AIScenePlan 
 export function validateAIProjectPatch(value: unknown): asserts value is AIProjectPatch {
   if (!isRecord(value) || value.schemaVersion !== 1 || typeof value.id !== 'string' || !value.id ||
       !Number.isInteger(value.baseRevision) || Number(value.baseRevision) < 1 ||
-      value.representation !== 'native-vector' ||
+      !['native-vector','native-raster','hybrid'].includes(String(value.representation)) ||
       typeof value.operation !== 'string' || !value.operation ||
       !Array.isArray(value.addLayers) || !Array.isArray(value.addCels) || value.addCels.length===0) throw new Error('invalid_ai_project_patch');
   const addLayers = value.addLayers as unknown[];
@@ -112,11 +112,26 @@ export function validateAIProjectPatch(value: unknown): asserts value is AIProje
   for (const layer of addLayers) {
     if (!isRecord(layer) || typeof layer.id !== 'string' || !layer.id || !Array.isArray(layer.cels) || !Array.isArray(layer.exposures)) throw new Error('invalid_ai_patch_layer');
   }
+  let rasterCount = 0;
+  let vectorCount = 0;
   for (const item of addCels) {
     if (!isRecord(item) || typeof item.layerId !== 'string' || !isRecord(item.cel) || !isRecord(item.exposure)) throw new Error('invalid_ai_patch_cel');
+    if (!Array.isArray(item.cel.strokes) || !Array.isArray(item.cel.meshes)) throw new Error('invalid_ai_patch_cel_content');
+    if (item.cel.rasterDataUrl !== undefined) {
+      const rasterDataUrl = item.cel.rasterDataUrl;
+      if (typeof rasterDataUrl !== 'string' || rasterDataUrl.length > 11 * 1024 * 1024 ||
+          !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(rasterDataUrl)) throw new Error('invalid_ai_patch_raster_data');
+      if (item.cel.strokes.length || item.cel.meshes.length) throw new Error('ai_patch_raster_cel_must_not_contain_vector_content');
+      rasterCount += 1;
+    } else {
+      vectorCount += 1;
+    }
     const exposure = item.exposure;
     if (typeof exposure.id !== 'string' || !exposure.id || typeof exposure.sourceCelId !== 'string' ||
         !Number.isInteger(exposure.frame) || Number(exposure.frame) < 0 ||
         !Number.isInteger(exposure.hold) || Number(exposure.hold) < 1) throw new Error('invalid_ai_patch_exposure');
   }
+  if (value.representation === 'native-vector' && rasterCount > 0) throw new Error('ai_patch_representation_mismatch');
+  if (value.representation === 'native-raster' && (rasterCount !== addCels.length || vectorCount > 0)) throw new Error('ai_patch_representation_mismatch');
+  if (value.representation === 'hybrid' && (rasterCount === 0 || vectorCount === 0)) throw new Error('ai_patch_representation_mismatch');
 }
