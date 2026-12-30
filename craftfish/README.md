@@ -55,7 +55,7 @@ For a local stdio client (Claude Desktop, Cursor, or another MCP client), use an
 }
 ```
 
-For a local HTTP MCP client, set `CRAFTFISH_MCP_TRANSPORT=http` and run `python -m craftfish.server`. It binds to `127.0.0.1:8000` by default. The HTTP endpoint is intended for local development only. The server refuses non-loopback binds because this build does not implement its own remote authentication. For remote clients, place an authenticated TLS reverse proxy in front of the loopback listener; never expose the bare MCP server to the public internet.
+For HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy token (`python -c "import secrets; print(secrets.token_urlsafe(48))"`) and place it in `CRAFTFISH_MCP_AUTH_TOKEN`. The server requires this bearer token for HTTP requests. It binds to `127.0.0.1:8000` by default. For a remote host, additionally set `CRAFTFISH_MCP_ALLOW_REMOTE=true`, set `CRAFTFISH_MCP_PUBLIC_URL=https://your-host.example`, and put the server behind a TLS reverse proxy or private access gateway. The MCP client must send `Authorization: Bearer <token>`. The built-in static-token verifier is intended for a single-user private deployment; do not use it as a multi-tenant public authentication system. Never expose the bare MCP server to the public internet.
 
 ## MCP tools
 
@@ -81,7 +81,7 @@ A paused task can resume in the same process and browser context. After a proces
 - Run on a trusted machine; protect `profiles/`, `.env`, and `state/` with OS permissions and full-disk encryption.
 - Never sync profile directories to Git.
 - Keep `CRAFTFISH_LLM_ALLOW_REMOTE=false` unless remote model data handling has been reviewed.
-- Do not expose the MCP HTTP transport publicly without authentication and TLS.
+- HTTP transport requires `CRAFTFISH_MCP_AUTH_TOKEN`; remote binding additionally requires explicit opt-in and an HTTPS public URL. Use a private access gateway/TLS reverse proxy and rotate the high-entropy bearer token. The static verifier is for a single-user private deployment, not multi-tenant public auth.
 - Start with a dedicated browser profile for CraftOS and avoid mixing personal accounts.
 - Use a human-visible browser for sign-in and challenge resolution.
 - Respect robots.txt, site terms, rate limits, and applicable law.
