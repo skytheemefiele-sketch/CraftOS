@@ -18,6 +18,8 @@ jobs:
       - run: npm install
       - run: node --check server/index.js
       - run: npm test
+      - name: Validate Colab notebook Python syntax and safeguards
+        run: python training/validate_colab_notebooks.py
       - run: npm run typecheck
       - run: npm run build
       - name: Install browser acceptance runtime
