@@ -88,3 +88,13 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
 - No paid service, model spend, deployment or merge without approval.
 - If blocked, state the exact blocker and the smallest action needed.
 - Update this save-state file whenever a substantial milestone, branch/PR change, test result, training result or blocker changes.
+
+## Update — free-tier hosting decision (30 December 2026)
+
+- User explicitly selected Render's **free plan only**. No paid instance, disk, or upgrade is authorized.
+- Latest verified CraftFish CI run `52745664449` passed on commit `ca06135f7de8b78c3adf9232e3765d64130fec85`.
+- Hosting document updated in commit `7944aace270f827c3f930b174007bf2d0f0d441f` to reflect the free-tier decision.
+- Free Render storage is ephemeral and free services sleep; there is no durable Chromium profile, Google login, cookie, or SQLite checkpoint guarantee. Free hosting is only suitable for a stateless prototype/lightweight public search and fetch, not reliable persistent browser automation.
+- The current server deliberately rejects public HTTP binding because only development static bearer-token auth exists. Do not remove this gate or deploy publicly without OAuth 2.1 / supported OpenAI-managed mTLS and a security review.
+- No CraftFish service is deployed and no live CraftFish MCP connection exists in this ChatGPT conversation. Custom MCP connection requires a production-authenticated reachable endpoint and the user's ChatGPT workspace must expose custom MCP connection support; the user must approve/add the connection in ChatGPT.
+- Current next actions: implement/test production auth while preserving CraftOS identity; add a stateless free-tier deployment profile with explicit ephemeral-mode diagnostics; keep interactive browser login local unless a secure free-compatible handoff is proven; only then deploy free service and guide the user through ChatGPT connection.
