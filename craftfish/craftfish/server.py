@@ -10,7 +10,8 @@ from fastmcp import FastMCP
 
 from .agent_runner import AgentRunner
 from .browser_manager import BrowserManager
-from .fast_web import web_fetch as fetch_page, web_search as search_web
+from .fast_web import web_fetch as fetch_page
+from .fast_web import web_search as search_web
 from .state import TaskStore
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
