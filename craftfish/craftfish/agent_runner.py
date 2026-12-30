@@ -30,6 +30,28 @@ def _allowed(url: str, allowed_domains: set[str]) -> bool:
         return False
     return any(host == domain or host.endswith("." + domain) for domain in allowed_domains)
 
+_PUBLIC_AUTH_HOSTS = {
+    "accounts.google.com",
+    "login.microsoftonline.com",
+    "login.live.com",
+    "auth.openai.com",
+}
+_PUBLIC_AUTH_PATHS = {
+    "login", "log-in", "signin", "sign-in", "oauth", "authorize",
+    "authorization", "checkpoint", "sessions", "session", "auth",
+}
+
+
+def is_url_allowed(url: str, allowed_domains: set[str], public_mode: bool = False) -> bool:
+    if not _allowed(url, allowed_domains):
+        return False
+    if not public_mode:
+        return True
+    parsed = urlparse(url)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    path_parts = {part.lower() for part in parsed.path.split("/") if part}
+    return host not in _PUBLIC_AUTH_HOSTS and not (path_parts & _PUBLIC_AUTH_PATHS)
+
 
 def _challenge(url: str, body: str) -> bool:
     path = urlparse(url).path.lower()
@@ -106,10 +128,11 @@ class Planner:
 
 
 class AgentRunner:
-    def __init__(self, manager: BrowserManager, store: TaskStore, allowed_domains: set[str]):
+    def __init__(self, manager: BrowserManager, store: TaskStore, allowed_domains: set[str], public_mode: bool = False):
         self.manager = manager
         self.store = store
         self.allowed_domains = {d.strip().lower().rstrip(".") for d in allowed_domains if d.strip()}
+        self.public_mode = public_mode
         self.planner: Planner | None = None
         self._task_sessions: dict[str, str] = {}
         self._guarded_contexts: set[object] = set()
@@ -140,7 +163,7 @@ class AgentRunner:
         if session.context not in self._guarded_contexts:
             async def guard_route(route: Any) -> None:
                 request_url = route.request.url
-                if not _allowed(request_url, self.allowed_domains):
+                if not is_url_allowed(request_url, self.allowed_domains, self.public_mode):
                     blocked_urls.append(request_url[:2000])
                     await route.abort(error_code="blockedbyclient")
                 else:
@@ -149,7 +172,7 @@ class AgentRunner:
             await session.context.route("**/*", guard_route)
             self._guarded_contexts.add(session.context)
         if task.get("current_url"):
-            if not _allowed(task["current_url"], self.allowed_domains):
+            if not is_url_allowed(task["current_url"], self.allowed_domains, self.public_mode):
                 raise PermissionError("Saved URL is outside the configured domain allowlist")
             if page.url == "about:blank":
                 await page.goto(task["current_url"], wait_until="domcontentloaded")
@@ -163,7 +186,7 @@ class AgentRunner:
                 return {"task_id": task["task_id"], "status": "blocked",
                         "url": page.url, "blocked_url": blocked_urls[-1]}
             url = page.url
-            if url != "about:blank" and not _allowed(url, self.allowed_domains):
+            if url != "about:blank" and not is_url_allowed(url, self.allowed_domains, self.public_mode):
                 self.store.update(task["task_id"], status="blocked", current_url=url, step_count=steps,
                                   error="Navigation left the configured domain allowlist")
                 return {"task_id": task["task_id"], "status": "blocked", "url": url}
@@ -187,7 +210,7 @@ class AgentRunner:
             kind = action.get("type")
             if kind == "navigate":
                 target = str(action.get("url", ""))
-                if not _allowed(target, self.allowed_domains):
+                if not is_url_allowed(target, self.allowed_domains, self.public_mode):
                     raise PermissionError("Planner requested navigation outside the domain allowlist")
                 await page.goto(target, wait_until="domcontentloaded", timeout=30000)
             elif kind == "click":
