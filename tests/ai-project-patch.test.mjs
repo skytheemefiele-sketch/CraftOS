@@ -95,6 +95,18 @@ test('AI patch appends a native raster cel to a raster layer without changing ar
   assert.equal(source.layers[0].cels.length, 1, 'source document remains immutable');
 });
 
+test('animation document validation rejects malformed raster cel data URLs', () => {
+  const source = document();
+  source.layers[0].cels[0].rasterDataUrl = 'data:image/svg+xml;base64,PHN2Zz4=';
+  assert.throws(() => patches.applyAIProjectPatch(source, patch(), 3), /rasterDataUrl/);
+});
+
+test('canvas renderer loads and draws active raster cels in layer order', () => {
+  assert.match(appSource, /celRasterUrls/);
+  assert.match(appSource, /timelineCel\?\.rasterDataUrl/);
+  assert.match(appSource, /drawRasterLayer\(\{\.\.\.stackLayer,imageDataUrl:timelineCel\.rasterDataUrl/);
+});
+
 test('AI patch rejects raster cels on vector layers and oversized or malformed raster data', () => {
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pT8AAAAASUVORK5CYII=';
   const wrongLayer = patch();
