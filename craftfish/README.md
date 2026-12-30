@@ -55,7 +55,7 @@ For a local stdio client (Claude Desktop, Cursor, or another MCP client), use an
 }
 ```
 
-For local HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy token and place it in `CRAFTFISH_MCP_AUTH_TOKEN`. The server binds to `127.0.0.1:8000`; the static bearer token is development-only. Public binding is deliberately blocked until OAuth 2.1 or OpenAI-managed mTLS is implemented. Do not expose this build to the internet.
+For local HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy token and place it in `CRAFTFISH_MCP_AUTH_TOKEN`. The server binds to `127.0.0.1:8000` by default. The explicitly enabled public prototype is unauthenticated and must only be used for public, non-sensitive pages; public mode blocks common authentication hosts and login/OAuth routes. It is not production-ready.
 
 ## MCP tools
 
