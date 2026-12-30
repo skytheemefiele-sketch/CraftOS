@@ -10,9 +10,8 @@ from fastmcp import FastMCP
 from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 from fastmcp.utilities.types import Image
 
-from .browser_control import BrowserController
-
 from .agent_runner import AgentRunner
+from .browser_control import BrowserController
 from .browser_manager import BrowserManager
 from .fast_web import web_fetch as fetch_page
 from .fast_web import web_search as search_web
