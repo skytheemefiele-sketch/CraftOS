@@ -57,3 +57,12 @@ async def test_public_browser_controller_blocks_auth_routes_before_opening_profi
     with pytest.raises(PermissionError, match="allowlist"):
         await controller.navigate("default", "https://github.com/login")
     manager.open.assert_not_awaited()
+
+@pytest.mark.asyncio
+async def test_public_browser_controller_refuses_existing_auth_page():
+    page = FakePage()
+    page.url = "https://github.com/login"
+    manager = FakeManager(FakeSession(FakeContext(page)))
+    controller = BrowserController(manager, {"github.com"}, public_mode=True)
+    with pytest.raises(PermissionError, match="Current browser page"):
+        await controller.snapshot()
