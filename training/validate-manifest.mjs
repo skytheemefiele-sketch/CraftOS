@@ -33,7 +33,7 @@ export function validateDatasetManifest(manifest) {
     if (typeof record.license !== 'string' || !record.license.trim()) errors.push(at+' license is required');
     if (record.commercialTrainingApproved !== true) errors.push(at+' commercial training approval is required for every asset');
     if (typeof record.evidenceUri !== 'string' || !record.evidenceUri.trim()) errors.push(at+' licence/permission evidenceUri is required');
-    if (typeof record.license === 'string' && /\\bNC\\b|\\bND\\b|non[- ]commercial|no[- ]derivatives?/i.test(record.license)) errors.push(at+' NC/ND or non-commercial/no-derivatives licences are excluded from commercial training');
+    if (typeof record.license === 'string' && /\bNC\b|\bND\b|non[- ]commercial|no[- ]derivatives?/i.test(record.license)) errors.push(at+' NC/ND or non-commercial/no-derivatives licences are excluded from commercial training');
     if (!Array.isArray(record.allowedUses) || !record.allowedUses.length || record.allowedUses.some(use=>!['evaluation','fine_tuning'].includes(use))) errors.push(at+' allowedUses must explicitly list evaluation and/or fine_tuning');
     if (record.revoked === true || record.deletedAt) errors.push(at+' is revoked or deleted and cannot be used');
     if (record.containsPersonalData === true) errors.push(at+' contains personal data and is not eligible for model training');
