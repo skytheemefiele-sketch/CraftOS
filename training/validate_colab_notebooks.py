@@ -18,6 +18,8 @@ required = {
         "--resume_from_checkpoint",
         "drive.mount('/content/drive')",
         "snapshot_download",
+        "APPROVED_MANIFEST = validate_dataset",
+        "APPROVED_MANIFEST=None",
     ],
     "craftos_t4_dataset_and_sdxl_lora.ipynb": [
         "CARTOONSET_RIGHTS_APPROVED = False",
