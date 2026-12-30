@@ -46,7 +46,7 @@ class BrowserController:
         return await self.snapshot(profile)
 
     async def navigate(self, profile: str, url: str) -> dict[str, Any]:
-        if not _allowed(url, self.allowed_domains):
+        if not is_url_allowed(url, self.allowed_domains, self.public_mode):
             raise PermissionError("URL is outside the configured browser domain allowlist")
         page = await self._page(profile)
         await page.goto(url, wait_until="domcontentloaded", timeout=30000)
