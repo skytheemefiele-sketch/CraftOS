@@ -73,7 +73,7 @@ class Planner:
             content = response.json()["choices"][0]["message"]["content"]
         result = json.loads(content)
         if not isinstance(result, dict) or not isinstance(result.get("done"), bool):
-            raise ValueError("Planner returned an invalid response")
+            raise TypeError("Planner returned an invalid response")
         return result
 
 
