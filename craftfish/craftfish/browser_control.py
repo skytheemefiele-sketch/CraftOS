@@ -35,6 +35,8 @@ class BrowserController:
             await context.route("**/*", guard_route)
             self._guarded_contexts.add(context)
         page = context.pages[-1] if context.pages else await context.new_page()
+        if page.url != "about:blank" and not is_url_allowed(page.url, self.allowed_domains, self.public_mode):
+            raise PermissionError("Current browser page is outside the configured domain allowlist")
         return page
 
     async def open(self, profile: str = "default", url: str = "about:blank") -> dict[str, Any]:
