@@ -54,7 +54,8 @@ test('AI generation uses transactional per-task credit holds and refunds termina
   assert.match(server, /to_regclass\('public\.ai_job_credit_holds'\)/);
   assert.match(server, /insufficient_ai_credits/);
   assert.match(server, /hasValidAIProviderPatch/);
-  assert.match(server, /patch\.representation==='native-vector'/);
+  assert.match(server, /'native-vector','native-raster','hybrid'/);
+  assert.match(server, /data:image/);
   assert.match(server, /patch\.addCels\.length>0/);
   assert.match(server, /provider_missing_or_invalid_editable_project_patch/);
   assert.match(server, /ai_task_credit_costs/);
