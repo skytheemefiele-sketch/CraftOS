@@ -9,6 +9,8 @@ from dotenv import load_dotenv
 from fastmcp import FastMCP
 from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
 
+from .browser_control import BrowserController
+
 from .agent_runner import AgentRunner
 from .browser_manager import BrowserManager
 from .fast_web import web_fetch as fetch_page
@@ -31,6 +33,7 @@ mcp = FastMCP("CraftFish", auth=AUTH)
 manager = BrowserManager(PROFILES, headless=HEADLESS)
 store = TaskStore(STATE_DB)
 agent = AgentRunner(manager, store, ALLOWED)
+browser = BrowserController(manager, ALLOWED)
 
 
 @mcp.tool()
@@ -67,6 +70,61 @@ async def browser_status(profile: str = "default") -> dict:
 async def cancel_browser_task(task_id: str) -> dict:
     """Cancel a running or paused browser task."""
     return await agent.cancel(task_id)
+
+
+
+@mcp.tool()
+async def browser_open(profile: str = "default", url: str = "about:blank") -> dict:
+    """Open a persistent browser profile, optionally navigating to an allowlisted URL."""
+    return await browser.open(profile, url)
+
+
+@mcp.tool()
+async def browser_navigate(url: str, profile: str = "default") -> dict:
+    """Navigate the persistent browser to an allowlisted HTTP(S) URL."""
+    return await browser.navigate(profile, url)
+
+
+@mcp.tool()
+async def browser_snapshot(profile: str = "default") -> dict:
+    """Read the current page's visible text and allowlisted links; never returns form values or cookies."""
+    return await browser.snapshot(profile)
+
+
+@mcp.tool()
+async def browser_screenshot(profile: str = "default") -> Image:
+    """Capture the current browser viewport as an image."""
+    return await browser.screenshot(profile)
+
+
+@mcp.tool()
+async def browser_click(selector: str, profile: str = "default") -> dict:
+    """Click a visible element by CSS or Playwright selector, then return the page snapshot."""
+    return await browser.click(profile, selector)
+
+
+@mcp.tool()
+async def browser_fill(selector: str, value: str, profile: str = "default") -> dict:
+    """Fill a visible non-password text field; password and hidden fields are blocked."""
+    return await browser.fill(profile, selector, value)
+
+
+@mcp.tool()
+async def browser_press(selector: str, key: str, profile: str = "default") -> dict:
+    """Press a safe navigation key in a selected non-password element."""
+    return await browser.press(profile, selector, key)
+
+
+@mcp.tool()
+async def browser_scroll(direction: str = "down", profile: str = "default") -> dict:
+    """Scroll the current browser page up or down."""
+    return await browser.scroll(profile, direction)
+
+
+@mcp.tool()
+async def browser_close(profile: str = "default") -> dict:
+    """Close a browser profile and release its lock."""
+    return await browser.close(profile)
 
 
 def main() -> None:
