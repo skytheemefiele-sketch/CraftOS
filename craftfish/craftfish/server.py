@@ -23,6 +23,7 @@ PROFILES = Path(os.getenv("CRAFTFISH_PROFILES_DIR", "./profiles")).expanduser()
 STATE_DB = Path(os.getenv("CRAFTFISH_STATE_DB", str(ROOT / "state" / "craftfish.sqlite3")))
 ALLOWED = {item.strip().lower() for item in os.getenv("CRAFTFISH_ALLOWED_DOMAINS", "").split(",") if item.strip()}
 HEADLESS = os.getenv("CRAFTFISH_HEADLESS", "false").lower() in {"1", "true", "yes"}
+PUBLIC_MODE = os.getenv("CRAFTFISH_PUBLIC_MODE", "false").lower() in {"1", "true", "yes"}
 
 AUTH_TOKEN = os.getenv("CRAFTFISH_MCP_AUTH_TOKEN", "").strip()
 AUTH = (
@@ -32,8 +33,8 @@ AUTH = (
 mcp = FastMCP("CraftFish", auth=AUTH)
 manager = BrowserManager(PROFILES, headless=HEADLESS)
 store = TaskStore(STATE_DB)
-agent = AgentRunner(manager, store, ALLOWED)
-browser = BrowserController(manager, ALLOWED)
+agent = AgentRunner(manager, store, ALLOWED, public_mode=PUBLIC_MODE)
+browser = BrowserController(manager, ALLOWED, public_mode=PUBLIC_MODE)
 
 
 @mcp.tool()
@@ -135,7 +136,6 @@ def main() -> None:
     if transport == "http":
         host = os.getenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
         port = int(os.getenv("CRAFTFISH_MCP_PORT", "8000"))
-        public_mode = os.getenv("CRAFTFISH_PUBLIC_MODE", "false").lower() in {"1", "true", "yes"}
         is_loopback = host in {"127.0.0.1", "localhost", "::1"}
         if not is_loopback and not public_mode:
             raise RuntimeError("Set CRAFTFISH_PUBLIC_MODE=true to explicitly enable an unauthenticated public MCP endpoint.")
