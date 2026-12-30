@@ -9,6 +9,7 @@ import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { hasValidAIProviderPatch } from './aiProviderContract.js';
 const app=express(),{Pool}=pg,PORT=Number(process.env.PORT||10000),JWT_SECRET=process.env.JWT_SECRET;
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:undefined,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:10000}):null;
 const b2Region=process.env.B2_REGION||'us-east-005';
@@ -362,20 +363,7 @@ app.use(express.static(root));app.get('*',async(q,s,n)=>{if(q.path.startsWith('/
 app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.status(500).json({error:'internal_server_error'})});
 
 let gpuWorkerBusy=false;
-function hasValidAIProviderPatch(patch,revision){
- if(!patch||typeof patch!=='object'||Array.isArray(patch)||patch.schemaVersion!==1||typeof patch.id!=='string'||!patch.id||
-  !Number.isInteger(patch.baseRevision)||patch.baseRevision!==revision||!['native-vector','native-raster','hybrid'].includes(patch.representation)||
-  typeof patch.operation!=='string'||!Array.isArray(patch.addLayers)||!Array.isArray(patch.addCels)||patch.addCels.length===0)return false;
- const isRaster=cel=>typeof cel?.rasterDataUrl==='string'&&cel.rasterDataUrl.length<=11*1024*1024&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(cel.rasterDataUrl)&&Array.isArray(cel.strokes)&&cel.strokes.length===0&&Array.isArray(cel.meshes)&&cel.meshes.length===0;
- const rasterCels=patch.addCels.filter(item=>isRaster(item?.cel));
- const rasterCount=rasterCels.length;
- const rasterPayloadBytes=rasterCels.reduce((total,item)=>total+item.cel.rasterDataUrl.length,0);
- if(rasterPayloadBytes>11*1024*1024)return false;
- const vectorCount=patch.addCels.filter(item=>item?.cel&&item.cel.rasterDataUrl===undefined&&Array.isArray(item.cel.strokes)&&Array.isArray(item.cel.meshes)).length;
- if(patch.representation==='native-vector')return rasterCount===0&&vectorCount===patch.addCels.length;
- if(patch.representation==='native-raster')return rasterCount===patch.addCels.length;
- return rasterCount>0&&vectorCount>0&&rasterCount+vectorCount===patch.addCels.length;
-}
+
 
 async function syncGpuRenderJobs(){
  if(gpuWorkerBusy||!pool)return;
