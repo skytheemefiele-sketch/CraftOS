@@ -80,7 +80,7 @@ class BrowserController:
         locator = page.locator(selector)
         await locator.first.click(timeout=10000)
         await page.wait_for_load_state("domcontentloaded", timeout=10000)
-        if page.url != "about:blank" and not _allowed(page.url, self.allowed_domains):
+        if page.url != "about:blank" and not is_url_allowed(page.url, self.allowed_domains, self.public_mode):
             raise PermissionError("Resulting page is outside the configured domain allowlist")
         return await self.snapshot(profile)
 
