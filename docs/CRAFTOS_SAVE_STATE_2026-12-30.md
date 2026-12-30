@@ -29,9 +29,9 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
   - `craftfish/fast_web.py`: lightweight public web search and HTTP extraction.
   - `craftfish/state.py`: SQLite task checkpoint storage.
   - `tests/test_state.py` and `tests/test_agent_runner.py`: checkpoint and guard tests.
-- CI was extended to install CraftFish's Python package, run pytest and run Ruff before the existing Node/CraftOS acceptance pipeline.
+- CI was extended to install CraftFish's Python package, run pytest and Ruff before the existing Node/CraftOS acceptance pipeline. Run `52743820758` passed the full pipeline on the previous hardening head. Runs `52743958548` and `52743952187` passed Python install/tests/Ruff and the Node tests, notebook validator, typecheck, build and studio visual acceptance; workspace browser acceptance was still running when last checked. Newer profile-serialization and dataset-rights-gate commits need their own final CI confirmation.
 - First CI run `52742561578` installed dependencies and passed all 5 Python tests, then failed Ruff on two lint findings. Both findings were fixed. Full CraftFish/CraftOS CI run `52742829674` completed successfully: Python install/tests/Ruff, Node tests, notebook validation, TypeScript, production build, Studio layout visual acceptance, workspace acceptance, hub smoke and production offline shell acceptance all passed.
-- Current implementation is a first vertical-slice foundation, not yet a verified production-equivalent replacement for TinyFish. No live browser task, login handoff, or full end-to-end browser run has been verified.
+- Current implementation is a first vertical-slice foundation, not yet a verified production-equivalent replacement for TinyFish. No live browser task, login handoff, or full end-to-end browser run has been verified. The service is not running in this ChatGPT session; it must be started on the user's machine or a host before an MCP client can connect.
 - Browser-Use 1.x was reviewed. Its current agent writes Python cells into a persistent REPL; this gives a model broad code execution over the browser and is not safe to wire into an authenticated profile before sandboxing. The current runtime therefore uses a constrained JSON action planner. A sandboxed Browser-Use adapter remains a future milestone.
 - Patchright is used as a persistent browser engine, not as a way to bypass CAPTCHAs, access controls or anti-bot protections. Human login/2FA/CAPTCHA handling must remain manual.
 - Browser navigation is disabled until `CRAFTFISH_ALLOWED_DOMAINS` is configured. Profile data, cookies and local storage must remain local and gitignored.
@@ -40,7 +40,7 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
 
 ## Immediate next steps
 
-1. Verify latest PR #9 head SHA and latest GitHub Actions result after the recent hardening commits; fix any remaining CI failures.
+1. Verify latest PR #9 head SHA and latest GitHub Actions result after the profile-serialization and dataset-rights commits; fix any remaining CI failures.
 2. Review/fix CraftFish async lifecycle, profile locking, navigation allowlist enforcement (including link/form redirects), task resume after process restart, and secret-safe logs.
 3. Run a live local acceptance test on the user's host; validate Patchright Chromium install, persistent login, and manual challenge handoff.
 4. Add a sandboxed Browser-Use adapter only if it can preserve the strict request guard and cannot execute untrusted code against the privileged profile.
@@ -65,7 +65,7 @@ This document is the continuation checkpoint for future CraftOS work. Read it be
 
 - The master orchestrator notebook on `craftos-pr6-pr7-implementation` had a wiring defect: `APPROVED_MANIFEST` was referenced by the SDXL training gate but never assigned. It now initializes `APPROVED_MANIFEST=None` and assigns the result of `validate_dataset(DATASET_MANIFEST, DATASET_IMAGE_DIR)` when both paths are configured. Training remains OFF by default and requires explicit dataset/model approval.
 - `training/validate_colab_notebooks.py` now checks this wiring marker. The PR #8 branch CI workflow was updated to run on pushes to `craftos-pr6-pr7-implementation`, so the notebook change can be validated there.
-- No dataset was approved, no model weights were downloaded, and no training was started in this update.
+- No dataset was approved, no model weights were downloaded, and no training was started in this update. Google sign-in is confirmed in TinyFish's saved browser profile, but no Colab runtime has been launched. Metered TinyFish browser automation was not used, to avoid charges.
 
 ## Operating rules
 
