@@ -23,7 +23,7 @@ CraftFish is CraftOS's self-hosted browser research and automation service. It e
 
 ### Why the first agent loop is constrained
 
-The initial runtime uses a strict JSON action planner (navigate, click, fill, press, scroll, wait, extract) rather than executing arbitrary model-generated Python. Browser Use 1.x is a capable option, but its agent writes Python cells into a persistent REPL and executes them; that is too much authority to give a model over a logged-in profile without a separate sandbox. Browser Use can be added behind an isolated adapter after the sandbox and permission boundary are implemented. See the [Browser Use 1.x execution model](https://docs.browser-use.com/open-source/migrating).
+The initial runtime uses a strict JSON action planner (navigate, click, fill, press, scroll, wait, extract) rather than executing arbitrary model-generated Python. The MCP server also exposes direct browser-control tools so ChatGPT can orchestrate browser actions itself; this avoids needing a second LLM service. Browser Use 1.x is a capable option, but its agent writes Python cells into a persistent REPL and executes them; that is too much authority to give a model over a logged-in profile without a separate sandbox. Browser Use can be added behind an isolated adapter after the sandbox and permission boundary are implemented. See the [Browser Use 1.x execution model](https://docs.browser-use.com/open-source/migrating).
 
 ## Quick start
 
@@ -64,6 +64,7 @@ For HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy token 
 - `run_browser_task(goal, profile, max_steps)`
 - `resume_browser_task(task_id)`
 - `browser_status(profile)`
+- `browser_open`, `browser_navigate`, `browser_snapshot`, `browser_screenshot`, `browser_click`, `browser_fill`, `browser_press`, `browser_scroll`, `browser_close` — direct browser controls so the connected MCP client can act as the planner without a second hosted LLM.
 - `cancel_browser_task(task_id)`
 
 ## Configuration
@@ -81,7 +82,7 @@ A paused task can resume in the same process and browser context. After a proces
 - Run on a trusted machine; protect `profiles/`, `.env`, and `state/` with OS permissions and full-disk encryption.
 - Never sync profile directories to Git.
 - Keep `CRAFTFISH_LLM_ALLOW_REMOTE=false` unless remote model data handling has been reviewed.
-- HTTP transport requires `CRAFTFISH_MCP_AUTH_TOKEN`; remote binding additionally requires explicit opt-in and an HTTPS public URL. Use a private access gateway/TLS reverse proxy and rotate the high-entropy bearer token. The static verifier is for a single-user private deployment, not multi-tenant public auth.
+- HTTP transport currently has a development-only static bearer-token option. FastMCP documents static token verification as unsuitable for production because tokens are stored in plaintext. Do not expose this build publicly. Production ChatGPT connection must use OAuth 2.1 (or OpenAI-managed mTLS where supported) with the required discovery metadata, issuer/audience checks, and TLS.
 - Start with a dedicated browser profile for CraftOS and avoid mixing personal accounts.
 - Use a human-visible browser for sign-in and challenge resolution.
 - Respect robots.txt, site terms, rate limits, and applicable law.
