@@ -136,13 +136,12 @@ def main() -> None:
     if transport == "http":
         host = os.getenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
         port = int(os.getenv("CRAFTFISH_MCP_PORT", "8000"))
-        if not AUTH_TOKEN:
-            raise RuntimeError("Set CRAFTFISH_MCP_AUTH_TOKEN before starting the HTTP transport.")
-        if host not in {"127.0.0.1", "localhost", "::1"}:
-            raise RuntimeError(
-                "Public CraftFish HTTP is disabled until OAuth 2.1 or OpenAI-managed mTLS is implemented. "
-                "Static bearer tokens are development-only; keep HTTP bound to loopback."
-            )
+        public_mode = os.getenv("CRAFTFISH_PUBLIC_MODE", "false").lower() in {"1", "true", "yes"}
+        is_loopback = host in {"127.0.0.1", "localhost", "::1"}
+        if not is_loopback and not public_mode:
+            raise RuntimeError("Set CRAFTFISH_PUBLIC_MODE=true to explicitly enable an unauthenticated public MCP endpoint.")
+        if public_mode and not ALLOWED:
+            raise RuntimeError("Public mode requires CRAFTFISH_ALLOWED_DOMAINS; browser navigation must be allowlisted.")
         mcp.run(transport="http", host=host, port=port)
         return
     raise ValueError("CRAFTFISH_MCP_TRANSPORT must be 'stdio' or 'http'")
