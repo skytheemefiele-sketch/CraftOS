@@ -15,6 +15,23 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Set up Python 3.11 for CraftFish
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CraftFish test dependencies
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        working-directory: craftfish
+        run: python -m pip install -e ".[dev]"
+      - name: CraftFish Python tests
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        working-directory: craftfish
+        run: pytest -q
+      - name: CraftFish lint
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        working-directory: craftfish
+        run: ruff check craftfish tests
       - run: npm install
       - run: node --check server/index.js
       - run: npm test
