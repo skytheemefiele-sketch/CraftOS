@@ -88,16 +88,42 @@ export function validateScenePlan(value: unknown): asserts value is AIScenePlan 
   }
   const characterReferences = value.characterReferences as unknown[];
   const shots = value.shots as unknown[];
+  if (characterReferences.length > 50 || shots.length > 200 ||
+      (value.notes as unknown[]).length > 100 ||
+      (value.notes as unknown[]).some(note => typeof note !== 'string' || note.length > 1000)) {
+    throw new Error('scene_plan_limits_exceeded');
+  }
   characterReferences.forEach(validateCharacterReference);
-  const ids = new Set<string>();
+  const characterIds = new Set<string>();
+  for (const reference of characterReferences) {
+    const id = (reference as AICharacterReference).id;
+    if (characterIds.has(id)) throw new Error('duplicate_scene_character_reference');
+    characterIds.add(id);
+  }
+  const shotIds = new Set<string>();
   for (const shot of shots) {
-    if (!isRecord(shot) || typeof shot.id !== 'string' || !shot.id || ids.has(shot.id) ||
-        typeof shot.title !== 'string' || typeof shot.description !== 'string' ||
+    if (!isRecord(shot) || typeof shot.id !== 'string' || !shot.id || shotIds.has(shot.id) ||
+        typeof shot.title !== 'string' || !shot.title.trim() || shot.title.length > 160 ||
+        typeof shot.description !== 'string' || !shot.description.trim() || shot.description.length > 4000 ||
         !Number.isInteger(shot.startFrame) || Number(shot.startFrame) < 0 ||
         !Number.isInteger(shot.durationFrames) || Number(shot.durationFrames) < 1 ||
         Number(shot.startFrame) + Number(shot.durationFrames) > Number(value.durationFrames) ||
-        !Array.isArray(shot.characterIds) || shot.characterIds.some(id=>typeof id!=='string') || !Array.isArray(shot.propIds) || shot.propIds.some(id=>typeof id!=='string')) throw new Error('invalid_scene_shot');
-    ids.add(shot.id);
+        !Array.isArray(shot.characterIds) || shot.characterIds.some(id => typeof id !== 'string' || !characterIds.has(id)) ||
+        new Set(shot.characterIds as string[]).size !== (shot.characterIds as string[]).length ||
+        !Array.isArray(shot.propIds) || shot.propIds.some(id => typeof id !== 'string' || !id.trim()) ||
+        new Set(shot.propIds as string[]).size !== (shot.propIds as string[]).length) {
+      throw new Error('invalid_scene_shot');
+    }
+    if (shot.camera !== undefined) {
+      const camera = shot.camera;
+      if (!isRecord(camera) || !Number.isFinite(camera.x) || !Number.isFinite(camera.y) ||
+          !Number.isFinite(camera.zoom) || Number(camera.zoom) <= 0 || Number(camera.zoom) > 100 ||
+          !Number.isFinite(camera.rotation) || Math.abs(Number(camera.x)) > 1000000 ||
+          Math.abs(Number(camera.y)) > 1000000 || Math.abs(Number(camera.rotation)) > 3600) {
+        throw new Error('invalid_scene_camera');
+      }
+    }
+    shotIds.add(shot.id);
   }
 }
 
