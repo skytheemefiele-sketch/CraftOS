@@ -7,14 +7,15 @@ from urllib.parse import urlparse
 
 from fastmcp.utilities.types import Image
 
-from .agent_runner import _allowed
+from .agent_runner import is_url_allowed
 from .browser_manager import BrowserManager
 
 
 class BrowserController:
-    def __init__(self, manager: BrowserManager, allowed_domains: set[str]):
+    def __init__(self, manager: BrowserManager, allowed_domains: set[str], public_mode: bool = False):
         self.manager = manager
         self.allowed_domains = {d.strip().lower().rstrip(".") for d in allowed_domains if d.strip()}
+        self.public_mode = public_mode
         self._guarded_contexts: set[object] = set()
 
     async def _page(self, profile: str):
@@ -26,7 +27,7 @@ class BrowserController:
             async def guard_route(route: Any) -> None:
                 target = route.request.url
                 scheme = urlparse(target).scheme.lower()
-                if scheme in {"about", "data", "blob"} or _allowed(target, self.allowed_domains):
+                if scheme in {"about", "data", "blob"} or is_url_allowed(target, self.allowed_domains, self.public_mode):
                     await route.continue_()
                 else:
                     await route.abort(error_code="blockedbyclient")
@@ -37,7 +38,7 @@ class BrowserController:
         return page
 
     async def open(self, profile: str = "default", url: str = "about:blank") -> dict[str, Any]:
-        if url != "about:blank" and not _allowed(url, self.allowed_domains):
+        if url != "about:blank" and not is_url_allowed(url, self.allowed_domains, self.public_mode):
             raise PermissionError("URL is outside the configured browser domain allowlist")
         page = await self._page(profile)
         if url != "about:blank" and page.url != url:
@@ -60,7 +61,7 @@ class BrowserController:
         ) if page.url != "about:blank" else []
         safe_links = [
             item for item in links
-            if isinstance(item, dict) and _allowed(str(item.get("href", "")), self.allowed_domains)
+            if isinstance(item, dict) and is_url_allowed(str(item.get("href", "")), self.allowed_domains, self.public_mode)
         ]
         return {
             "url": page.url,
