@@ -283,6 +283,10 @@ export function validateAnimationDocument(value: unknown): string[] {
   });
   if (Array.isArray(doc.layers)) inspectRecords(doc.layers, 'layers', (layer, path) => {
     inspectArray(layer, 'cels', path, (cels, celsPath) => inspectRecords(cels, celsPath, (cel, celPath) => {
+      if (cel.rasterDataUrl !== undefined && (typeof cel.rasterDataUrl !== 'string' || cel.rasterDataUrl.length > 11 * 1024 * 1024 ||
+          !/^data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(cel.rasterDataUrl))) {
+        shapeErrors.push(`${celPath}.rasterDataUrl: expected a bounded PNG/JPEG/WebP base64 data URL`);
+      }
       inspectArray(cel, 'meshes', celPath, (meshes, meshesPath) => inspectRecords(meshes, meshesPath, (mesh, meshPath) => {
         inspectArray(mesh, 'vertices', meshPath, (vertices, verticesPath) => inspectRecords(vertices, verticesPath, (vertex, vertexPath) => {
           inspectArray(vertex, 'influences', vertexPath, (influences, influencesPath) => inspectRecords(influences, influencesPath));
