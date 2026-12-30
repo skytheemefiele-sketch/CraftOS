@@ -1,0 +1,96 @@
+# CraftOS AI Model Routing & Licence Registry
+
+**Status:** candidate architecture and screening record; no model is approved for production solely by appearing here.  
+**Review date:** 2026-12-30  
+**Principle:** use pretrained specialist components first, route only the capabilities a task needs, and keep generation separate from deterministic editing/import. Do not train a foundation model.
+
+## 1. Runtime architecture
+
+CraftOS should not load every model for every request. The orchestrator creates a bounded task graph and dispatches only the needed capabilities:
+
+1. **Intent and scene planning:** CraftOS schema validators plus a planner produce a versioned scene/shot/frame plan. The planner may be a connected ChatGPT session or an explicitly configured local LLM; it must not invent unsupported timeline objects.
+2. **Reference preparation:** resolve only owner-authorised project assets to short-lived URLs; build a versioned character/style/prop reference bundle.
+3. **Specialist inference:** route image generation/editing, segmentation, pose, interpolation, video preview, and speech to separate adapters.
+4. **Native conversion:** deterministic geometry, mask processing, VTracer, cel construction, frame/exposure validation and patch validation.
+5. **Review and apply:** preview first; artist selects what to apply; preserve source cels and support undo.
+6. **Evaluation and lineage:** record model revision, provider, prompt/settings, input asset IDs, dataset/consent lineage, outputs, quality results and cost.
+
+A video model output is a preview/reference unless it also produces a valid **craft-motion-project-patch-v1**. Never silently convert a flattened movie into a claim of editable frame-by-frame artwork.
+
+## 2. Candidate model and tool registry
+
+| Capability | Primary candidate | Licence screening | Runtime / integration decision | Status |
+|---|---|---|---|---|
+| Illustration, image-to-image edits, multi-reference edits | [FLUX.2 Klein 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-4B) | Model card declares Apache-2.0. Check current card, acceptable-use terms, and all dependencies at pin time. | First image-generation/edit benchmark. Model card reports about 13 GB VRAM; T4 16-GB-class runtime is marginal, so preflight and benchmark inference before enabling. Do not assume T4 LoRA training is feasible. | Candidate; not downloaded or integrated |
+| Image-model LoRA / style adapter experiment | [FLUX.2 Klein Base 4B](https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B) | Model card declares Apache-2.0. | Training candidate for a larger suitable GPU after a rights-cleared dataset and reproducible training recipe exist. Not the first T4 job. | Candidate; hardware and training recipe unverified |
+| T4 diagnostic image LoRA fallback | [SDXL Base 1.0](https://huggingface.co/stabilityai/stable-diffusion-xl-base-1.0) | OpenRAIL++ model licence, not Apache; review restrictions and downstream obligations. | Keep only as a tightly bounded 20-step smoke test on a rights-cleared manifest. The previous T4 process exited -9 without a checkpoint; do not repeat blindly. | Training disabled |
+| Text/image-to-video preview | [Wan2.2 TI2V-5B](https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B) | Model card declares Apache-2.0; review repository and dependency terms. | Use as optional scene/animatic preview on a separate GPU. Official model instructions cite at least 24 GB VRAM for single-GPU generation; not a T4 target. Video remains preview-only unless converted to native editable cels. | Candidate; not downloaded |
+| Image/video segmentation and object tracking | [SAM 2.1](https://github.com/facebookresearch/sam2) | Official code, checkpoints and training code declare Apache-2.0; optional third-party components can have separate licences. Dataset SA-V terms are separate and are not cleared by the code licence. | Integrate pretrained first for masks, layer separation assistance and temporal object tracking. Benchmark VRAM, mask quality and occlusion handling. | Candidate; not integrated |
+| Whole-body pose/keypoints | [DWPose](https://github.com/IDEA-Research/DWPose) | Official repository declares Apache-2.0. Verify the exact selected checkpoint/ONNX artifact and all bundled dependencies. | Optional pose guide for blocking and pose-conditioned generation; never force a rig onto a hand-drawn character. | Candidate; checkpoint pin required |
+| Frame interpolation / inbetween proposal | [ECCV2022-RIFE](https://github.com/hzwer/ECCV2022-RIFE) | Repository code declares MIT. Verify licence/provenance for the exact downloaded weights independently. | Use only to propose intermediate frames; retain original keyframes and stage proposals for artist review. | Candidate; weights not cleared |
+| Raster-to-vector | [VTracer](https://github.com/visioncortex/vtracer) | Repository declares MIT. | Deterministic non-ML post-process for editable SVG approximation. Preserve source raster; never promise perfect topology or semantic layers. | Preferred utility candidate; integration pending |
+| Dialogue / voice scratch track | [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Model card declares Apache-2.0. Verify individual voice assets, datasets and attribution terms separately. | Lightweight TTS candidate for dialogue drafts; voice choice, pronunciation, accent and language coverage require evaluation. Not a music or sound-effects generator. | Candidate; not downloaded |
+| Character identity / continuity scoring | No production model selected | A model card alone cannot establish suitability; evaluate embedding/vision candidates against consented CraftOS character sheets and sequences. | Start with explicit character-bible constraints and human review; add a scoring model only after benchmark design and false-positive analysis. | Research required |
+| Audio transcription / alignment / SFX / music | No production model selected | Separate model, voice, music and dataset rights reviews required. | Keep separate adapters and tracks. Do not imply Kokoro covers music or SFX. | Research required |
+
+### Routing policy
+
+- Illustration/component edit: FLUX.2 Klein 4B first benchmark; SDXL only as a diagnostic fallback.
+- Scene animation: planner → shot/frame plan → per-shot image generation and specialist controls → native cel patch. Wan is optional preview only.
+- Character consistency: versioned character bible + reference-conditioned image generation + advisory continuity checks.
+- Component separation: SAM 2 masks → artist-adjustable region/layer proposal → native raster/vector import.
+- Pose guidance: DWPose keypoints → optional conditioning; no mandatory skeleton.
+- Inbetweening: RIFE may propose pixels between approved keys; preserve source keys and require review.
+- Vectorization: VTracer after raster generation; keep original raster and label the vector conversion approximate.
+- Dialogue: Kokoro draft speech only; record voice/model/asset provenance.
+- Native project integrity, frame timing, IDs, layer compatibility, exposure validation, undo and project revision checks remain deterministic CraftOS responsibilities.
+
+## 3. Dataset rights and curation registry
+
+A dataset's Hugging Face card or repository licence is not automatically proof that every underlying artwork may be used to train a commercial model. Each asset must have a record with source URI, creator, exact licence, attribution, permitted training/commercial uses, evidence URI, SHA-256, split, consent ID where applicable, deletion/revocation state and transformation history.
+
+| Dataset / source | Potential use | Screening status and restriction |
+|---|---|---|
+| [CartoonSet 10k/100k](https://huggingface.co/datasets/cgarciae/cartoonset) | Structured avatar/character variation; not animation sequences | Candidate only. Re-check the live card and source asset terms; per-asset rights evidence still required. Legacy SDXL notebook is blocked by default. |
+| [Anita Dataset](https://github.com/zhenglinpan/AnitaDataset) | Hand-drawn animation keyframes and sketch/colour pairs | Mixed CC BY and CC BY-NC-SA material. Filter asset-by-asset; exclude NC-SA assets from commercial training. |
+| [African Storybook Image Bank](https://github.com/global-asp/asp-imagebank) | African character/setting/illustration references | Mixed CC BY and CC-NC. Use only individually verified commercial-compatible CC BY assets; exclude NC material. |
+| [Art Institute of Chicago Open Access](https://www.artic.edu/open-access/open-access-images) | Palette, composition, historical art reference | CC0 images may be considered; not an animation dataset. Verify each record and image is marked open access. |
+| [Cleveland Museum of Art Open Access](https://www.clevelandart.org/open-access) | Historical visual reference | CC0 assets may be considered; verify the exact object record. |
+| [Smithsonian Open Access](https://www.si.edu/openaccess) | Historical visual reference | Use only CC0-marked assets; third-party rights may remain. |
+| [Sakuga-42M](https://github.com/KytraScript/SakugaDataset) | Potential large-scale animation frame research | Not currently an approved downloadable training source; wait for released data and inspect its provenance/licensing. |
+| Jude OC, other creators' OCs, YouTube frames, private user projects | Character/style reference only unless separately licensed | Excluded from training unless the rights holder gives explicit, recorded permission covering ML training, commercial use, adapters, retention, redistribution and withdrawal. |
+
+### Required dataset manifest rules
+
+- No auto-scraping and no inference of consent from public visibility.
+- Exclude NC, ND, unclear, revoked, deleted and personal-data records from commercial training.
+- User art requires explicit opt-in and a consent ID; opt-out must remove the asset from future training and trigger the documented deletion/retraining policy where feasible.
+- Separate Western/US cartoon style, anime, African characters in US cartoon style, African-created regional styles, character identity, backgrounds, effects and audio into distinct tagged collections.
+- Do not merge style identity and character identity into one indiscriminate adapter.
+- Keep train/validation/test splits disjoint by source work, creator and sequence where possible; detect duplicate hashes and near-duplicate leakage.
+- Preserve attribution and source metadata in release packages.
+
+## 4. Training sequence and free-runtime policy
+
+1. Run inventory, live model-card audit, rights audit and hardware preflight first. This costs no GPU training time.
+2. Do not download weights until the exact model card, licence, gated status, revision and approval flag have been reviewed.
+3. Do not start training until a non-empty manifest passes asset-by-asset commercial training rights, hash, split and consent checks.
+4. On the free T4 path, run only the bounded SDXL diagnostic smoke test if the preflight and rights gate pass. It is a feasibility test, not a production adapter.
+5. If the T4 smoke test is killed again, preserve logs and stop. Do not burn the session retrying. FLUX.2 Klein Base and Wan are separate larger-GPU experiments.
+6. Package checkpoints, model card, exact revisions, hashes, training configuration, environment, logs and evaluation report to Drive only through a secure authenticated Drive session.
+7. Promote no model until a fixed benchmark covers visual quality, identity retention, temporal stability, keyframe preservation, editable import, artist acceptance, latency, failure rate and cost.
+
+The six-hour Colab objective is one reproducible pilot and integration proof, not training every model in the stack. Most capabilities should be pretrained components plus CraftOS orchestration and deterministic editing.
+
+## 5. Evidence links
+
+- FLUX.2 Klein 4B model card and licence: https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- FLUX.2 Klein Base 4B model card: https://huggingface.co/black-forest-labs/FLUX.2-klein-base-4B
+- Wan2.2 TI2V-5B model card and hardware notes: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B
+- SAM 2 official repository and checkpoint licence: https://github.com/facebookresearch/sam2
+- DWPose official repository: https://github.com/IDEA-Research/DWPose
+- RIFE official repository: https://github.com/hzwer/ECCV2022-RIFE
+- VTracer official repository: https://github.com/visioncortex/vtracer
+- Kokoro-82M model card: https://huggingface.co/hexgrad/Kokoro-82M
+
+**No model or dataset in this registry is currently a production-approved CraftOS dependency.** The registry is a routing and audit starting point; approval requires pinned revisions, exact artifact terms, runtime benchmarks and successful CraftOS integration tests.
