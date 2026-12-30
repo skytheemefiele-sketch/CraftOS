@@ -137,9 +137,9 @@ def main() -> None:
         host = os.getenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
         port = int(os.getenv("CRAFTFISH_MCP_PORT", "8000"))
         is_loopback = host in {"127.0.0.1", "localhost", "::1"}
-        if not is_loopback and not public_mode:
+        if not is_loopback and not PUBLIC_MODE:
             raise RuntimeError("Set CRAFTFISH_PUBLIC_MODE=true to explicitly enable an unauthenticated public MCP endpoint.")
-        if public_mode and not ALLOWED:
+        if PUBLIC_MODE and not ALLOWED:
             raise RuntimeError("Public mode requires CRAFTFISH_ALLOWED_DOMAINS; browser navigation must be allowlisted.")
         mcp.run(transport="http", host=host, port=port)
         return
