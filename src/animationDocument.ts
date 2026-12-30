@@ -35,6 +35,8 @@ export type CelExposure = { id: string; frame: number; sourceCelId: string; hold
 export type DrawingCel = {
   id: string;
   layerId: string;
+  /** Optional full-canvas raster cel payload, stored as a bounded PNG/JPEG/WebP data URL. */
+  rasterDataUrl?: string;
   strokes: Array<{ id: string; points: Array<Vec2 & { pressure?: number; time?: number; handleIn?: Vec2; handleOut?: Vec2 }>; color: string; width: number; tool: 'brush' | 'eraser'; fillColor?: string; opacity?: number; tip?:'round'|'square'; texture?:number }>;
   meshes: ArtworkMesh[];
 };
