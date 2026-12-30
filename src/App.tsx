@@ -1649,7 +1649,14 @@ export default function App() {
   });
   useEffect(()=>{
     // A new gesture is a new undo step, even when it follows the last one quickly.
-    const beginGesture=()=>flushHistory();
+    const beginGesture=(event:Event)=>{
+      if(event instanceof KeyboardEvent){
+        const target=event.target;
+        if((event.ctrlKey||event.metaKey)&&['z','y'].includes(event.key.toLowerCase()))return;
+        if(target instanceof HTMLElement&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(target.tagName)))return;
+      }
+      flushHistory();
+    };
     window.addEventListener('pointerdown',beginGesture,true);
     window.addEventListener('keydown',beginGesture,true);
     return()=>{window.removeEventListener('pointerdown',beginGesture,true);window.removeEventListener('keydown',beginGesture,true);const h=historyRef.current;if(h.timer!==null)window.clearTimeout(h.timer);};
