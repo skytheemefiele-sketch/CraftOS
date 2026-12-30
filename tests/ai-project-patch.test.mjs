@@ -79,10 +79,38 @@ test('accepted AI patch is recorded as a dedicated undoable editor transaction',
   assert.ok(applyHandler.indexOf('flushHistory()') < applyHandler.indexOf('setAnimationDocument(next)'));
 });
 
-test('AI patch rejects raster-only output until native raster cels are supported', () => {
+test('AI patch appends a native raster cel to a raster layer without changing artist content', () => {
+  const source = document();
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  source.layers[0].type = 'raster';
+  source.layers[0].cels[0].rasterDataUrl = png;
   const raster = patch();
   raster.representation = 'native-raster';
-  assert.throws(() => patches.applyAIProjectPatch(document(), raster, 3), /invalid_ai_project_patch/);
+  raster.addCels[0].cel.rasterDataUrl = png;
+  const result = patches.applyAIProjectPatch(source, raster, 3);
+  assert.equal(result.layers[0].type, 'raster');
+  assert.equal(result.layers[0].cels.length, 2);
+  assert.equal(result.layers[0].cels[0].rasterDataUrl, png);
+  assert.equal(result.layers[0].cels[1].rasterDataUrl, png);
+  assert.equal(source.layers[0].cels.length, 1, 'source document remains immutable');
+});
+
+test('AI patch rejects raster cels on vector layers and oversized or malformed raster data', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo=';
+  const wrongLayer = patch();
+  wrongLayer.representation = 'native-raster';
+  wrongLayer.addCels[0].cel.rasterDataUrl = png;
+  assert.throws(() => patches.applyAIProjectPatch(document(), wrongLayer, 3), /ai_patch_representation_mismatch|ai_patch_raster_cel_requires_raster_layer/);
+  const badData = patch();
+  badData.representation = 'native-raster';
+  badData.addCels[0].cel.rasterDataUrl = 'data:image/svg+xml;base64,PHN2Zz4=';
+  assert.throws(() => patches.applyAIProjectPatch(document(), badData, 3), /invalid_ai_patch_raster_data/);
+});
+
+test('AI hybrid patches require both vector and raster cels', () => {
+  const hybrid = patch();
+  hybrid.representation = 'hybrid';
+  assert.throws(() => patches.applyAIProjectPatch(document(), hybrid, 3), /ai_patch_representation_mismatch/);
 });
 
 test('AI patch rejects empty editable output', () => {
