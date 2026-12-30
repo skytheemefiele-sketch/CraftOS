@@ -8,6 +8,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 from fastmcp import FastMCP
 from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
+from fastmcp.utilities.types import Image
 
 from .browser_control import BrowserController
 
@@ -138,13 +139,10 @@ def main() -> None:
         if not AUTH_TOKEN:
             raise RuntimeError("Set CRAFTFISH_MCP_AUTH_TOKEN before starting the HTTP transport.")
         if host not in {"127.0.0.1", "localhost", "::1"}:
-            allow_remote = os.getenv("CRAFTFISH_MCP_ALLOW_REMOTE", "false").lower() in {"1", "true", "yes"}
-            public_url = os.getenv("CRAFTFISH_MCP_PUBLIC_URL", "")
-            if not allow_remote or not public_url.startswith("https://"):
-                raise RuntimeError(
-                    "Remote HTTP requires CRAFTFISH_MCP_ALLOW_REMOTE=true and an HTTPS public URL. "
-                    "Place the server behind a TLS reverse proxy or private access gateway."
-                )
+            raise RuntimeError(
+                "Public CraftFish HTTP is disabled until OAuth 2.1 or OpenAI-managed mTLS is implemented. "
+                "Static bearer tokens are development-only; keep HTTP bound to loopback."
+            )
         mcp.run(transport="http", host=host, port=port)
         return
     raise ValueError("CRAFTFISH_MCP_TRANSPORT must be 'stdio' or 'http'")
