@@ -26,9 +26,7 @@ class BrowserController:
             async def guard_route(route: Any) -> None:
                 target = route.request.url
                 scheme = urlparse(target).scheme.lower()
-                if scheme in {"about", "data", "blob"}:
-                    await route.continue_()
-                elif _allowed(target, self.allowed_domains):
+                if scheme in {"about", "data", "blob"} or _allowed(target, self.allowed_domains):
                     await route.continue_()
                 else:
                     await route.abort(error_code="blockedbyclient")
