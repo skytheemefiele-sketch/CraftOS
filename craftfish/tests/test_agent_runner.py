@@ -57,5 +57,5 @@ def test_public_mode_blocks_authentication_hosts_and_routes():
     assert not is_url_allowed("https://accounts.google.com/signin", allowed, public_mode=True)
     assert not is_url_allowed("https://github.com/login", allowed, public_mode=True)
     assert not is_url_allowed("https://huggingface.co/oauth/authorize", allowed, public_mode=True)
-    assert not is_url_allowed("https://github.com/login", allowed, public_mode=False)
+    assert is_url_allowed("https://github.com/login", allowed, public_mode=False)
     assert is_url_allowed("https://accounts.google.com/signin", allowed, public_mode=False)
