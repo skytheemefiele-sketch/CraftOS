@@ -1,0 +1,48 @@
+#!/usr/bin/env python3
+"""Static syntax and safety checks for CraftOS Colab notebooks."""
+import ast
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NOTEBOOKS = [
+    ROOT / "training/colab/craftos_master_ai_model_orchestrator.ipynb",
+    ROOT / "training/colab/craftos_t4_dataset_and_sdxl_lora.ipynb",
+]
+required = {
+    "craftos_master_ai_model_orchestrator.ipynb": [
+        "MODEL_DOWNLOADS=[]",
+        "RUN_SDXL_SMOKE_TRAINING=False",
+        "LICENSE_APPROVED",
+        "validation/test images are excluded",
+        "--resume_from_checkpoint",
+        "drive.mount('/content/drive')",
+        "snapshot_download",
+    ],
+    "craftos_t4_dataset_and_sdxl_lora.ipynb": [
+        "CARTOONSET_RIGHTS_APPROVED = False",
+        "CARTOONSET_RIGHTS_APPROVED",
+        "--max_train_steps",
+    ],
+}
+
+for path in NOTEBOOKS:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("nbformat") != 4 or not isinstance(data.get("cells"), list):
+        raise SystemExit(f"{path.name}: invalid notebook structure")
+    all_source = []
+    for index, cell in enumerate(data["cells"]):
+        if cell.get("cell_type") != "code":
+            continue
+        source = cell.get("source", "")
+        source = "".join(source) if isinstance(source, list) else source
+        try:
+            ast.parse(source, filename=f"{path.name}:cell-{index}")
+        except SyntaxError as exc:
+            raise SystemExit(f"{path.name}:cell-{index}: Python syntax error: {exc}") from exc
+        all_source.append(source)
+    joined = "\n".join(all_source)
+    missing = [marker for marker in required[path.name] if marker not in joined]
+    if missing:
+        raise SystemExit(f"{path.name}: missing required safeguards: {missing}")
+    print(f"PASS {path.name}: {len(all_source)} Python cells parsed; safeguards present")
