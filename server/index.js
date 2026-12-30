@@ -363,9 +363,15 @@ app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.st
 
 let gpuWorkerBusy=false;
 function hasValidAIProviderPatch(patch,revision){
- return !!patch&&typeof patch==='object'&&!Array.isArray(patch)&&patch.schemaVersion===1&&typeof patch.id==='string'&&!!patch.id&&
-  Number.isInteger(patch.baseRevision)&&patch.baseRevision===revision&&patch.representation==='native-vector'&&
-  typeof patch.operation==='string'&&Array.isArray(patch.addLayers)&&Array.isArray(patch.addCels)&&patch.addCels.length>0;
+ if(!patch||typeof patch!=='object'||Array.isArray(patch)||patch.schemaVersion!==1||typeof patch.id!=='string'||!patch.id||
+  !Number.isInteger(patch.baseRevision)||patch.baseRevision!==revision||!['native-vector','native-raster','hybrid'].includes(patch.representation)||
+  typeof patch.operation!=='string'||!Array.isArray(patch.addLayers)||!Array.isArray(patch.addCels)||patch.addCels.length===0)return false;
+ const isRaster=cel=>typeof cel?.rasterDataUrl==='string'&&cel.rasterDataUrl.length<=11*1024*1024&&/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(cel.rasterDataUrl)&&Array.isArray(cel.strokes)&&cel.strokes.length===0&&Array.isArray(cel.meshes)&&cel.meshes.length===0;
+ const rasterCount=patch.addCels.filter(item=>isRaster(item?.cel)).length;
+ const vectorCount=patch.addCels.filter(item=>item?.cel&&item.cel.rasterDataUrl===undefined&&Array.isArray(item.cel.strokes)&&Array.isArray(item.cel.meshes)).length;
+ if(patch.representation==='native-vector')return rasterCount===0&&vectorCount===patch.addCels.length;
+ if(patch.representation==='native-raster')return rasterCount===patch.addCels.length;
+ return rasterCount>0&&vectorCount>0&&rasterCount+vectorCount===patch.addCels.length;
 }
 
 async function syncGpuRenderJobs(){
