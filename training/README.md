@@ -56,3 +56,6 @@ No model is trained by this repository change. A compatible provider, licensed d
 Use [craftos_master_ai_model_orchestrator.ipynb](colab/craftos_master_ai_model_orchestrator.ipynb) as the primary entry point. It inventories candidates, audits current model-card metadata, requires explicit model-licence approval before downloads, validates dataset provenance/consent/SHA-256 and train/validation/test splits, routes jobs by hardware, supports an optional small SDXL diagnostic, and packages Drive artifacts. Expensive operations default off. It does not claim that models have been trained or a production provider deployed.
 
 The earlier [craftos_t4_dataset_and_sdxl_lora.ipynb](colab/craftos_t4_dataset_and_sdxl_lora.ipynb) is a legacy experiment and is blocked by default until CartoonSet rights are reviewed. The previous run exited with code -9 and produced no checkpoint; that does not establish the root cause.
+
+
+The master notebook also requires the operator to set `DATASET_RIGHTS_APPROVED=True` after a human rights review. This is a separate gate from structural manifest validation and model licence approval. Do not enable it for datasets with unclear, NC, ND, revoked, or otherwise unapproved assets.
