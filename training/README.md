@@ -49,3 +49,10 @@ A candidate is blocked if any required provenance field is missing or any qualit
 6. Promote gradually with a rollback path and explicit per-task quality thresholds.
 
 No model is trained by this repository change. A compatible provider, licensed dataset, compute budget and evaluation review are required before training can begin.
+
+
+## Master model orchestration notebook
+
+Use [craftos_master_ai_model_orchestrator.ipynb](colab/craftos_master_ai_model_orchestrator.ipynb) as the primary entry point. It inventories candidates, audits current model-card metadata, requires explicit model-licence approval before downloads, validates dataset provenance/consent/SHA-256 and train/validation/test splits, routes jobs by hardware, supports an optional small SDXL diagnostic, and packages Drive artifacts. Expensive operations default off. It does not claim that models have been trained or a production provider deployed.
+
+The earlier [craftos_t4_dataset_and_sdxl_lora.ipynb](colab/craftos_t4_dataset_and_sdxl_lora.ipynb) is a legacy experiment and is blocked by default until CartoonSet rights are reviewed. The previous run exited with code -9 and produced no checkpoint; that does not establish the root cause.
