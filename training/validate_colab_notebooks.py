@@ -22,6 +22,9 @@ required = {
         "APPROVED_MANIFEST=None",
         "DATASET_RIGHTS_APPROVED=False",
         "Human dataset-rights approval is required before training.",
+        "commercialTrainingApproved is required for every training asset",
+        "NC/ND or non-commercial/no-derivatives licence is excluded from commercial training",
+        "licence/permission evidenceUri is required",
     ],
     "craftos_t4_dataset_and_sdxl_lora.ipynb": [
         "CARTOONSET_RIGHTS_APPROVED = False",
