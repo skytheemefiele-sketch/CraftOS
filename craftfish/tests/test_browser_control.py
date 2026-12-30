@@ -49,3 +49,11 @@ async def test_browser_controller_refuses_unapproved_url_before_navigation():
     controller = BrowserController(manager, {"example.com"})
     with pytest.raises(PermissionError, match="allowlist"):
         await controller.navigate("default", "https://attacker.invalid/")
+
+@pytest.mark.asyncio
+async def test_public_browser_controller_blocks_auth_routes_before_opening_profile():
+    manager = FakeManager(FakeSession(FakeContext(FakePage())))
+    controller = BrowserController(manager, {"github.com"}, public_mode=True)
+    with pytest.raises(PermissionError, match="allowlist"):
+        await controller.navigate("default", "https://github.com/login")
+    manager.open.assert_not_awaited()
