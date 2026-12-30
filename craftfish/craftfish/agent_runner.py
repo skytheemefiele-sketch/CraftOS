@@ -6,7 +6,7 @@ import asyncio
 import json
 import os
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 import httpx
 
@@ -49,7 +49,7 @@ def is_url_allowed(url: str, allowed_domains: set[str], public_mode: bool = Fals
         return True
     parsed = urlparse(url)
     host = (parsed.hostname or "").lower().rstrip(".")
-    path_parts = {part.lower() for part in parsed.path.split("/") if part}
+    path_parts = {part.lower() for part in unquote(parsed.path).split("/") if part}
     return host not in _PUBLIC_AUTH_HOSTS and not (path_parts & _PUBLIC_AUTH_PATHS)
 
 
