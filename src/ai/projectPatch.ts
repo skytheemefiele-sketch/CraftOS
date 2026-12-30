@@ -46,9 +46,16 @@ export function applyAIProjectPatch(
     if (layerIndex < 0) throw new Error('ai_patch_target_layer_missing');
     const layer = layers[layerIndex];
     if (layer.locked) throw new Error('ai_patch_target_layer_locked');
-    if (layer.type !== 'vector') throw new Error('ai_patch_cels_require_vector_layer');
+    if (layer.type !== 'vector' && layer.type !== 'raster') throw new Error('ai_patch_cels_require_artwork_layer');
     const cel = item.cel as unknown as DrawingCel;
     if (!Array.isArray(cel.strokes) || !Array.isArray(cel.meshes)) throw new Error('ai_patch_invalid_cel');
+    if (layer.type === 'raster') {
+      if (typeof cel.rasterDataUrl !== 'string' || cel.rasterDataUrl.length > 11 * 1024 * 1024 ||
+          !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(cel.rasterDataUrl) ||
+          cel.strokes.length || cel.meshes.length) throw new Error('ai_patch_invalid_raster_cel');
+    } else if (cel.rasterDataUrl !== undefined) {
+      throw new Error('ai_patch_raster_cel_requires_raster_layer');
+    }
     const exposure = item.exposure;
     if (typeof cel.id !== 'string' || !cel.id || cel.layerId !== item.layerId || celIds.has(cel.id)) throw new Error('ai_patch_invalid_or_duplicate_cel');
     if (!Number.isInteger(exposure.frame) || exposure.frame >= source.durationFrames || exposure.frame + exposure.hold > source.durationFrames) throw new Error('ai_patch_frame_out_of_range');
