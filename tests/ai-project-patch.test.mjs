@@ -130,3 +130,18 @@ test('AI patch rejects empty editable output', () => {
   empty.addCels = [];
   assert.throws(() => patches.applyAIProjectPatch(document(), empty, 3), /invalid_ai_project_patch/);
 });
+
+
+test('AI patch enforces an aggregate raster payload limit across cels', () => {
+  const rasterDataUrl = 'data:image/png;base64,' + 'A'.repeat(6 * 1024 * 1024);
+  const value = {
+    ...patch(),
+    representation: 'native-raster',
+    addCels: [0, 1].map(index => ({
+      layerId: 'raster',
+      cel: { id: 'raster-cel-' + index, layerId: 'raster', strokes: [], meshes: [], rasterDataUrl },
+      exposure: { id: 'raster-exposure-' + index, frame: index * 2, sourceCelId: 'raster-cel-' + index, hold: 1 }
+    }))
+  };
+  assert.throws(() => contracts.validateAIProjectPatch(value), /ai_patch_raster_payload_too_large/);
+});
