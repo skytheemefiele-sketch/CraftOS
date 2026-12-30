@@ -20,6 +20,8 @@ required = {
         "snapshot_download",
         "APPROVED_MANIFEST = validate_dataset",
         "APPROVED_MANIFEST=None",
+        "DATASET_RIGHTS_APPROVED=False",
+        "Human dataset-rights approval is required before training.",
     ],
     "craftos_t4_dataset_and_sdxl_lora.ipynb": [
         "CARTOONSET_RIGHTS_APPROVED = False",
