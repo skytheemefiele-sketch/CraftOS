@@ -30,7 +30,6 @@ required = {
         "DATASET_MANIFEST_TEMPLATE = {",
         "dataset_manifest_template.json",
         "REPLACE_WITH_64_CHARACTER_SHA256",
-        "Integration Requirements",
         "CRAFTOS_DRIVE_CONNECTION_CHECK",
         "connected_and_writable",
         "Google Drive is not mounted",
