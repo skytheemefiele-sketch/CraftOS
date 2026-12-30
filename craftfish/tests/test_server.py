@@ -1,33 +1,48 @@
 import importlib
 import sys
+from unittest.mock import Mock
 
 import pytest
 
 
-def test_server_configures_development_bearer_auth_for_http(monkeypatch, tmp_path):
+def _set_paths(monkeypatch, tmp_path):
     monkeypatch.setenv("CRAFTFISH_HOME", str(tmp_path / "state"))
     monkeypatch.setenv("CRAFTFISH_PROFILES_DIR", str(tmp_path / "profiles"))
     monkeypatch.setenv("CRAFTFISH_STATE_DB", str(tmp_path / "state" / "craftfish.sqlite3"))
-    monkeypatch.setenv("CRAFTFISH_MCP_AUTH_TOKEN", "test-token-that-is-not-a-real-secret")
-    monkeypatch.setenv("CRAFTFISH_MCP_TRANSPORT", "http")
-    monkeypatch.setenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
-    sys.modules.pop("craftfish.server", None)
-
-    server = importlib.import_module("craftfish.server")
-
-    assert server.AUTH_TOKEN == "test-token-that-is-not-a-real-secret"
-    assert server.AUTH is not None
-
-
-def test_server_refuses_public_http_until_oauth_is_ready(monkeypatch, tmp_path):
-    monkeypatch.setenv("CRAFTFISH_HOME", str(tmp_path / "state"))
-    monkeypatch.setenv("CRAFTFISH_PROFILES_DIR", str(tmp_path / "profiles"))
-    monkeypatch.setenv("CRAFTFISH_STATE_DB", str(tmp_path / "state" / "craftfish.sqlite3"))
-    monkeypatch.setenv("CRAFTFISH_MCP_AUTH_TOKEN", "development-only-token")
     monkeypatch.setenv("CRAFTFISH_MCP_TRANSPORT", "http")
     monkeypatch.setenv("CRAFTFISH_MCP_HOST", "0.0.0.0")
-    sys.modules.pop("craftfish.server", None)
+    monkeypatch.delenv("CRAFTFISH_MCP_AUTH_TOKEN", raising=False)
+    monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "true")
+    monkeypatch.setenv("CRAFTFISH_ALLOWED_DOMAINS", "google.com,colab.research.google.com,github.com")
 
+
+def test_server_allows_explicit_unauthenticated_public_mode(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
-    with pytest.raises(RuntimeError, match="OAuth 2.1"):
+    server.mcp.run = Mock()
+
+    server.main()
+
+    server.mcp.run.assert_called_once_with(transport="http", host="0.0.0.0", port=8000)
+    assert server.AUTH is None
+
+
+def test_server_refuses_public_http_without_explicit_opt_in(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "false")
+    sys.modules.pop("craftfish.server", None)
+    server = importlib.import_module("craftfish.server")
+
+    with pytest.raises(RuntimeError, match="CRAFTFISH_PUBLIC_MODE"):
+        server.main()
+
+
+def test_server_refuses_public_http_without_domain_allowlist(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    monkeypatch.setenv("CRAFTFISH_ALLOWED_DOMAINS", "")
+    sys.modules.pop("craftfish.server", None)
+    server = importlib.import_module("craftfish.server")
+
+    with pytest.raises(RuntimeError, match="CRAFTFISH_ALLOWED_DOMAINS"):
         server.main()
