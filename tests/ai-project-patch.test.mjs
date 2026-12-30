@@ -67,6 +67,32 @@ test('scene plan validates shot bounds and duplicate IDs', () => {
   assert.throws(() => contracts.validateScenePlan(scene), /invalid_scene_shot/);
 });
 
+test('scene plan rejects unknown character references and invalid camera transforms', () => {
+  const scene = { schemaVersion: 1, id: 'scene', title: 'Forest chase', fps: 24, durationFrames: 48,
+    characterReferences: [], notes: [],
+    shots: [{ id: 'shot-1', title: 'Run', description: 'Boy runs', startFrame: 0, durationFrames: 24,
+      characterIds: ['missing-character'], propIds: [] }] };
+  assert.throws(() => contracts.validateScenePlan(scene), /invalid_scene_shot/);
+  scene.shots[0].characterIds = [];
+  scene.shots[0].camera = { x: 0, y: 0, zoom: 0, rotation: 0 };
+  assert.throws(() => contracts.validateScenePlan(scene), /invalid_scene_camera/);
+});
+
+test('scene plan rejects duplicate character IDs and oversized plans', () => {
+  const character = { id: 'hero', name: 'Hero', referenceAssetIds: [], canonicalTraits: ['blue jacket'], version: 1 };
+  const scene = { schemaVersion: 1, id: 'scene', title: 'Forest chase', fps: 24, durationFrames: 48,
+    characterReferences: [character, { ...character }], notes: [],
+    shots: [{ id: 'shot-1', title: 'Run', description: 'Hero runs', startFrame: 0, durationFrames: 24,
+      characterIds: ['hero'], propIds: [] }] };
+  assert.throws(() => contracts.validateScenePlan(scene), /duplicate_scene_character_reference/);
+  scene.characterReferences = [];
+  scene.shots = Array.from({ length: 201 }, (_, index) => ({
+    id: 'shot-' + index, title: 'Shot', description: 'A bounded shot', startFrame: 0, durationFrames: 1,
+    characterIds: [], propIds: []
+  }));
+  assert.throws(() => contracts.validateScenePlan(scene), /scene_plan_limits_exceeded/);
+});
+
 test('character reference requires explicit versioned reference assets', () => {
   assert.throws(() => contracts.validateCharacterReference({ id: 'hero', name: 'Hero', referenceAssetIds: [], canonicalTraits: [], version: 0 }), /invalid_character_reference/);
 });
