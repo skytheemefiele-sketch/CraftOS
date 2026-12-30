@@ -599,16 +599,6 @@ export default function App() {
         if(!layer.visible)continue;
         const exposure=exposureAtFrame(layer,currentFrame);
         const cel=exposure?layer.cels.find(item=>item.id===exposure.sourceCelId):undefined;
-        if(cel?.rasterDataUrl){
-          const raster=imageLayerCache.current.get(cel.rasterDataUrl);
-          if(raster){
-            ctx.save();
-            ctx.globalAlpha=clamp(layer.opacity,0,1);
-            ctx.globalCompositeOperation=layer.blendMode==='multiply'?'multiply':layer.blendMode==='screen'?'screen':layer.blendMode==='add'?'lighter':layer.blendMode==='overlay'?'overlay':'source-over';
-            ctx.drawImage(raster,0,0,w,h);
-            ctx.restore();
-          }
-        }
         for(const mesh of cel?.meshes??[]){
           const posed=mesh.vertices.map(vertex=>{
             let total=0,x=0,y=0;
@@ -651,6 +641,10 @@ export default function App() {
       const stackLayer=sampleLayer(studioKeys,currentFrame,rawLayer);
       ctx.save();if(cameraPreview||exporting){const camera=cameraAt(currentFrame),depth=1-(stackLayer.parallax??1);ctx.translate((camera.x-.5)*depth*w,(camera.y-.5)*depth*h);}const tr=stackLayer.layerTransform??identityLayerTransform();ctx.translate(tr.x*w,tr.y*h);ctx.rotate(tr.rotation*Math.PI/180);ctx.scale(tr.scale,tr.scale);ctx.translate(-w/2,-h/2);applyLayerClip(stackLayer);
       drawRasterLayer(stackLayer);
+      const timelineLayer=animationDocument?.layers.find(item=>item.id===stackLayer.id);
+      const timelineExposure=timelineLayer?exposureAtFrame(timelineLayer,currentFrame):null;
+      const timelineCel=timelineLayer&&timelineExposure?timelineLayer.cels.find(item=>item.id===timelineExposure.sourceCelId):undefined;
+      if(timelineCel?.rasterDataUrl)drawRasterLayer({...stackLayer,imageDataUrl:timelineCel.rasterDataUrl,imageTransform:{x:.5,y:.5,scale:1,rotation:0}});
       strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
       const layerId=stroke.layerId??layers[0]?.id;
       const layer=stackLayer;
