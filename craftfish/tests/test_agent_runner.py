@@ -1,6 +1,6 @@
 import asyncio
 
-from craftfish.agent_runner import AgentRunner, _allowed, _challenge
+from craftfish.agent_runner import AgentRunner, _allowed, _challenge, is_url_allowed
 
 
 def test_domain_allowlist_accepts_exact_and_subdomains():
@@ -49,3 +49,13 @@ def test_browser_tasks_on_same_profile_are_serialized():
     results = asyncio.run(execute())
     assert len(results) == 2
     assert peak == 1
+
+def test_public_mode_blocks_authentication_hosts_and_routes():
+    allowed = {"google.com", "github.com", "huggingface.co"}
+    assert is_url_allowed("https://github.com/owner/repo", allowed, public_mode=True)
+    assert is_url_allowed("https://huggingface.co/models", allowed, public_mode=True)
+    assert not is_url_allowed("https://accounts.google.com/signin", allowed, public_mode=True)
+    assert not is_url_allowed("https://github.com/login", allowed, public_mode=True)
+    assert not is_url_allowed("https://huggingface.co/oauth/authorize", allowed, public_mode=True)
+    assert not is_url_allowed("https://github.com/login", allowed, public_mode=False)
+    assert is_url_allowed("https://accounts.google.com/signin", allowed, public_mode=False)
