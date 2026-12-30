@@ -11,6 +11,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     CRAFTFISH_PROFILES_DIR=/tmp/craftfish/profiles \
     CRAFTFISH_STATE_DB=/tmp/craftfish/state/craftfish.sqlite3
 
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libatomic1 \
+    && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 COPY pyproject.toml README.md ./
 COPY craftfish ./craftfish
