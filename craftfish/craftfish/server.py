@@ -64,7 +64,21 @@ async def cancel_browser_task(task_id: str) -> dict:
 
 
 def main() -> None:
-    mcp.run()
+    transport = os.getenv("CRAFTFISH_MCP_TRANSPORT", "stdio").lower()
+    if transport == "stdio":
+        mcp.run()
+        return
+    if transport == "http":
+        host = os.getenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
+        if host not in {"127.0.0.1", "localhost", "::1"}:
+            raise RuntimeError(
+                "CraftFish HTTP transport binds to loopback only. Put an authenticated TLS reverse "
+                "proxy in front of it for remote clients; do not expose the unauthenticated server."
+            )
+        port = int(os.getenv("CRAFTFISH_MCP_PORT", "8000"))
+        mcp.run(transport="http", host=host, port=port)
+        return
+    raise ValueError("CRAFTFISH_MCP_TRANSPORT must be 'stdio' or 'http'")
 
 
 if __name__ == "__main__":
