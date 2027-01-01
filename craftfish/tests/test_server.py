@@ -67,3 +67,16 @@ def test_local_mode_registers_browser_automation_tools(monkeypatch, tmp_path):
     assert {"web_search", "web_fetch", "run_browser_task", "browser_open", "browser_navigate"}.issubset(
         set(server.mcp._tool_manager._tools)
     )
+
+
+def test_public_mode_applies_a_shared_rate_limit(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    sys.modules.pop("craftfish.server", None)
+    server = importlib.import_module("craftfish.server")
+    server._PUBLIC_RATE_TIMES.clear()
+    monkeypatch.setattr(server, "_PUBLIC_RATE_LIMIT", 2)
+
+    server._enforce_public_rate_limit()
+    server._enforce_public_rate_limit()
+    with pytest.raises(RuntimeError, match="rate limit"):
+        server._enforce_public_rate_limit()
