@@ -116,12 +116,13 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
       <label className="ai-field-label" htmlFor="ai-prompt">Creative brief</label>
       <textarea id="ai-prompt" rows={6} maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe the characters, action, setting, art style, camera and timing. For animation, ask for individual editable drawings rather than a flattened video."/>
       <div className="ai-panel-note"><Clapperboard size={16}/><span>Frame-by-frame output is the target. Character rigs are optional; generated frames must remain reviewable and manually editable.</span></div>
-      {capabilities?.enabled && taskCost<=0 && <p className="ai-panel-warning"><AlertCircle size={15}/> An administrator must configure the credit cost for this task before generation can be enabled.</p>}
-      {taskCost>0 && <p className="ai-task-hint">Credit hold for this task: <strong>{taskCost} credits</strong>. Failed or cancelled jobs are refunded.</p>}
+      {capabilities?.enabled && capabilities.creditsRequired !== false && taskCost<=0 && <p className="ai-panel-warning"><AlertCircle size={15}/> An administrator must configure the credit cost for this task before generation can be enabled.</p>}
+      {capabilities?.creditsRequired !== false && taskCost>0 && <p className="ai-task-hint">Credit hold for this task: <strong>{taskCost} credits</strong>. Failed or cancelled jobs are refunded.</p>}
+      {capabilities?.creditsRequired === false && <p className="ai-task-hint">Free inference: no CraftOS credits are charged. The public service's rate limits apply.</p>}
       {!projectId && <p className="ai-panel-warning"><AlertCircle size={15}/> Save this project to the cloud to submit an AI job.</p>}
       {capabilities && (!capabilities.enabled || !capabilities.providerConfigured) && <p className="ai-panel-warning"><AlertCircle size={15}/>{capabilities.message || (!capabilities.enabled ? 'AI jobs are disabled by the administrator.' : 'No AI generation provider is connected yet.')}</p>}
       {error && <p className="ai-panel-error" role="alert">{error}</p>}{notice && <p className="ai-job-success" role="status">{notice}</p>}
-      <button type="button" className="ai-generate-button" disabled={busy || !capabilities?.enabled || !capabilities.providerConfigured || !projectId || projectRevision===null || taskCost<=0} onClick={() => void submit()}>
+      <button type="button" className="ai-generate-button" disabled={busy || !capabilities?.enabled || !capabilities.providerConfigured || !projectId || projectRevision===null || (capabilities?.creditsRequired !== false && taskCost<=0)} onClick={() => void submit()}>
         {busy ? <LoaderCircle className="ai-spin" size={16}/> : <Sparkles size={16}/>} Start AI task
       </button>
       {job && <section className="ai-job-card" aria-live="polite">
