@@ -45,6 +45,14 @@ test('production rejects insecure and malformed provider URLs', () => {
   }).error, 'ai_provider_url_invalid');
 });
 
+test('Pollinations built-in mode requires no endpoint URL or token', () => {
+  const config = resolveAIProviderConfig({ AI_PROVIDER_MODE: 'pollinations' });
+  assert.equal(config.configured, true);
+  assert.equal(config.isFree, true);
+  assert.equal(config.endpoint, 'https://image.pollinations.ai');
+  assert.equal(config.token, null);
+});
+
 test('unknown provider modes fail closed', () => {
   const config = resolveAIProviderConfig({
     AI_PROVIDER_MODE: 'automatic-paid-fallback',
