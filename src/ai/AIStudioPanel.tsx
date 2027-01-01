@@ -273,7 +273,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
         </select>
         <label className="ai-field-label" htmlFor="ai-kokoro-dialogue">Character dialogue</label>
         <textarea id="ai-kokoro-dialogue" rows={4} maxLength={1200} value={voiceText} onChange={event=>setVoiceText(event.target.value)} placeholder="Write the line you want the character to speak…"/>
-        {hasExistingAudio && <label className="ai-task-hint ai-voice-replace"><input type="checkbox" checked={replaceExistingAudio} onChange={event=>setReplaceExistingAudio(event.target.checked)}/> Replace the existing audio track. Its current audio will be overwritten.</label>}
+        {hasExistingAudio && <label className="ai-task-hint ai-voice-replace"><input type="checkbox" checked={replaceExistingAudio} onChange={event=>setReplaceExistingAudio(event.target.checked)}/> Replace the existing audio track and its sync markers. Current audio and markers will be overwritten.</label>}
         <p className="ai-task-hint">About 90 MB of quantized model weights plus runtime/voice files on first use. English presets are American and British only; no Nigerian/African English voice is included yet. This uses preset voices, not voice cloning.</p>
         {voiceStatus && <p className="ai-task-hint" role="status">{voiceStatus}</p>}
         <button type="button" className="ai-secondary-button" disabled={voiceBusy || voiceText.trim().length<10 || (hasExistingAudio && !replaceExistingAudio)} onClick={()=>void generateVoice()}>
