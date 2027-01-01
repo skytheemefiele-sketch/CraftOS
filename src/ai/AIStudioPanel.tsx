@@ -58,6 +58,10 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
   }, [open]);
 
   useEffect(() => {
+    if (capabilities?.supportedTasks.length && !capabilities.supportedTasks.includes(taskType)) setTaskType(capabilities.supportedTasks[0]);
+  }, [capabilities, taskType]);
+
+  useEffect(() => {
     if (!open || !job || !['queued','submitted','running'].includes(job.status)) return;
     let active = true;
     const timer = window.setInterval(() => {
@@ -69,7 +73,8 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
   }, [open, job?.id, job?.status]);
 
   if (!open) return null;
-  const selected = taskOptions.find(item => item.value === taskType)!;
+  const availableTaskOptions = taskOptions.filter(item => !capabilities?.supportedTasks?.length || capabilities.supportedTasks.includes(item.value));
+  const selected = availableTaskOptions.find(item => item.value === taskType) || taskOptions[0];
   const taskCost = capabilities?.taskCosts?.[taskType] ?? 0;
   const projectPatch = job?.projectPatch;
   const editablePatch = !!projectPatch && ['native-vector','native-raster','hybrid'].includes(projectPatch.representation) && projectPatch.addCels.length > 0;
@@ -92,9 +97,10 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
     <div className="ai-panel-body">
       <label className="ai-field-label" htmlFor="ai-task-type">What are you creating?</label>
       <select id="ai-task-type" value={taskType} onChange={event => setTaskType(event.target.value as AITaskType)}>
-        {taskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {availableTaskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <p className="ai-task-hint">{selected.hint}</p>
+      {capabilities?.providerMode === 'pollinations' ? <p className="ai-task-hint">Free image generation is enabled. This public endpoint does not support uploaded references or image editing and adds a watermark.</p> : <>
       <div className="ai-reference-heading"><label className="ai-field-label">Character and style references</label><span>{referenceAssetIds.length}/12 selected</span></div>
       {referenceAssets.length ? <div className="ai-reference-grid" aria-label="Uploaded image references">
         {referenceAssets.map((asset,index)=><button key={asset.id} type="button" className={'ai-reference-tile'+(referenceAssetIds.includes(asset.id)?' selected':'')} aria-pressed={referenceAssetIds.includes(asset.id)} aria-label={'Reference image '+(index+1)} onClick={()=>setReferenceAssetIds(current=>current.includes(asset.id)?current.filter(id=>id!==asset.id):current.length<12?[...current,asset.id]:current)}>
@@ -103,6 +109,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
         </button>)}
       </div> : <p className="ai-task-hint">No uploaded image references are available yet. You can still ask AI to create new characters from your brief.</p>}
       <p className="ai-task-hint">Choose up to 12 images. The provider receives short-lived secure links; your original assets remain unchanged.</p>
+      </>}
       {taskType==='component_edit' && <p className="ai-panel-note"><Sparkles size={15}/><span>Target: frame {selectionContext.frame+1}, layer {selectionContext.layerId||'none'}, {selectionContext.strokeIndices.length} selected strokes. The provider must return a separate editable result; the original stays intact.</span></p>}
       <label className="ai-field-label" htmlFor="ai-prompt">Creative brief</label>
       <textarea id="ai-prompt" rows={6} maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe the characters, action, setting, art style, camera and timing. For animation, ask for individual editable drawings rather than a flattened video."/>
