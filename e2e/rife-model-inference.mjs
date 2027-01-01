@@ -8,7 +8,7 @@ try {
   await page.goto((process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173') + '/motion/rife-model-smoke');
   const result = await page.evaluate(async () => Promise.race([ (async () => {
     const { interpolateRifeFrames } = await import('/src/ai/frameInterpolation.ts');
-    const makeFrame = (offset) => new Promise<Blob>((resolve, reject) => {
+    const makeFrame = (offset) => new Promise((resolve, reject) => {
       const canvas = document.createElement('canvas');
       canvas.width = 64; canvas.height = 64;
       const context = canvas.getContext('2d');
