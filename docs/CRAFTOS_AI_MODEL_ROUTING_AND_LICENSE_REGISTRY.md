@@ -133,3 +133,13 @@ This is a useful character cutout helper, not a replacement for SAM/SAM2 interac
 - **Licence:** the model repository identifies the bundle as Apache-2.0 and links the upstream Google model card. Preserve the model and upstream notices when redistributing; verify the exact artifact and notice files at release time.
 - **Limits:** this is an approximate mask proposal, not semantic object naming or production rotoscoping. Users should add positive and negative points and inspect boundaries. Source artwork is retained; the output is a separate transparent layer.
 - **Status:** implemented in the interactive-object-segmentation feature branch; do not mark production-ready until CI and browser acceptance pass.
+
+
+## 5. Reusable character identity profiles
+
+- **Purpose:** save a named character's visual description, fixed palette, body proportions, clothing, accessories and distinguishing features for reuse in AI task briefs.
+- **References:** profiles can retain up to 12 IDs from the user's existing uploaded image assets. The AI task combines profile references with currently selected references, respecting the 12-reference limit.
+- **Consistency mechanism:** the profile contributes explicit identity constraints to the task prompt. It does not fine-tune, train, or guarantee pixel-identical character generation. Model/provider reference-image support still determines how strongly the visual references are followed.
+- **Storage:** versioned browser-local storage on the current device. Profiles are not yet account-synced or available automatically on another browser/device. The data contains profile text and asset IDs; it does not duplicate uploaded image files.
+- **Privacy and control:** users can edit or delete local profiles. Asset access remains governed by the existing authenticated CraftOS asset service.
+- **Status:** implemented on the character-identity-profiles feature branch; run CI and browser acceptance before merging.
