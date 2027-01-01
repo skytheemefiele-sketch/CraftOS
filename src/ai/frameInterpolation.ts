@@ -60,6 +60,7 @@ function loadRuntime(): Promise<OrtRuntime> {
     document.head.appendChild(script);
   }).catch(error => {
     runtimePromise = null;
+    document.querySelector('script[data-craftos-ort]')?.remove();
     throw error;
   });
   return runtimePromise;
@@ -71,7 +72,7 @@ async function loadModelBytes(): Promise<Uint8Array> {
       const response = await fetch(MODEL_URL, { credentials: 'omit', cache: 'force-cache' });
       if (!response.ok) throw new Error('rife_model_download_failed');
       const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength !== 21_500_000 && bytes.byteLength > 40_000_000) throw new Error('rife_model_size_invalid');
+      if (bytes.byteLength < 1_000_000 || bytes.byteLength > 40_000_000) throw new Error('rife_model_size_invalid');
       const digest = await crypto.subtle.digest('SHA-256', bytes);
       const hash = Array.from(new Uint8Array(digest), value => value.toString(16).padStart(2, '0')).join('');
       if (hash !== MODEL_SHA256) throw new Error('rife_model_integrity_failed');
