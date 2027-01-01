@@ -50,3 +50,13 @@ test('Kokoro sentence chunks are joined with pauses and timeline markers', () =>
   assert.equal(result.markers[0].label, 'First sentence.');
   assert.ok(result.markers[1].timeSeconds > 0.12);
 });
+
+
+test('Kokoro sentence markers export valid SRT cue boundaries', () => {
+  const srt = kokoro.sentenceMarkersToSrt([
+    {timeSeconds:0,label:'Hello there.'},
+    {timeSeconds:1.25,label:'Welcome to CraftOS.'}
+  ], 2.5);
+  assert.match(srt, /1\\n00:00:00,000 --> 00:00:01,250\\nHello there\\./);
+  assert.match(srt, /2\\n00:00:01,250 --> 00:00:02,500\\nWelcome to CraftOS\\./);
+});
