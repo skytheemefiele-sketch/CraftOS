@@ -50,3 +50,13 @@ def test_fetch_size_limit_rejects_invalid_content_length():
 def test_public_search_bounds_query_length():
     with pytest.raises(ValueError, match="500 characters"):
         fast_web.web_search("x" * 501)
+
+
+@pytest.mark.asyncio
+async def test_public_web_fetch_rejects_host_outside_allowlist(monkeypatch):
+    async def skip_dns_check(_url):
+        return None
+
+    monkeypatch.setattr(fast_web, "_validate_public_url", skip_dns_check)
+    with pytest.raises(ValueError, match="allowlist"):
+        await fast_web.web_fetch("https://attacker.invalid/", allowed_domains={"example.com"})
