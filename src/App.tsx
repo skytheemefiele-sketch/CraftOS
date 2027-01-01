@@ -16,7 +16,7 @@ import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from '.
 import { archiveCloudProject, createCloudProject, createGpuRenderJob, getCloudProject, getGpuRenderJob, listCloudProjects, updateCloudProject, type CloudProject, type GpuRenderJob } from './api';
 import AIStudioPanel from './ai/AIStudioPanel';
 import { applyAIProjectPatch } from './ai/projectPatch';
-import { interpolateRifeFrames } from './ai/frameInterpolation';
+import { buildRifeInterpolationPatch, interpolateRifeFrames } from './ai/frameInterpolation';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -2304,12 +2304,11 @@ export default function App() {
         const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(result.blob);
       });
       if(dataUrl.length>11*1024*1024)throw new Error('Interpolated frame exceeds the 11 MB project-patch limit. Reduce the document dimensions and retry.');
-      const layerId='ai-rife-layer-'+crypto.randomUUID(),celId='ai-rife-cel-'+crypto.randomUUID(),exposureId='ai-rife-exposure-'+crypto.randomUUID();
-      const patch={
-        schemaVersion:1,id:'ai-rife-'+crypto.randomUUID(),baseRevision:revision,representation:'native-raster',operation:'rife-frame-interpolation',
-        addLayers:[{id:layerId,name:'AI Inbetween '+String(frame+1),visible:true,locked:false,opacity:1,blendMode:'normal',type:'raster',parentId:null,cels:[],exposures:[]}],
-        addCels:[{layerId,cel:{id:celId,layerId,rasterDataUrl:dataUrl,strokes:[],meshes:[]},exposure:{id:exposureId,frame,sourceCelId:celId,hold:1}}]
-      };
+      const layerId='ai-rife-layer-'+crypto.randomUUID();
+      const patch=buildRifeInterpolationPatch({
+        frame,durationFrames:source.durationFrames,baseRevision:revision,rasterDataUrl:dataUrl,layerId,
+        celId:'ai-rife-cel-'+crypto.randomUUID(),exposureId:'ai-rife-exposure-'+crypto.randomUUID(),patchId:'ai-rife-'+crypto.randomUUID()
+      });
       applyAiProjectPatch(patch,source);
       return {backend:result.backend,modelWidth:result.modelWidth,modelHeight:result.modelHeight};
     }finally{
