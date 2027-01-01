@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import os
+import threading
+import time
+from collections import deque
 from pathlib import Path
 
 from dotenv import load_dotenv
@@ -31,6 +34,23 @@ AUTH = (
     if AUTH_TOKEN else None
 )
 mcp = FastMCP("CraftFish", auth=AUTH)
+
+_PUBLIC_RATE_LIMIT = 60
+_PUBLIC_RATE_WINDOW_SECONDS = 60.0
+_PUBLIC_RATE_TIMES: deque[float] = deque()
+_PUBLIC_RATE_LOCK = threading.Lock()
+
+
+def _enforce_public_rate_limit() -> None:
+    if not PUBLIC_MODE:
+        return
+    now = time.monotonic()
+    with _PUBLIC_RATE_LOCK:
+        while _PUBLIC_RATE_TIMES and now - _PUBLIC_RATE_TIMES[0] >= _PUBLIC_RATE_WINDOW_SECONDS:
+            _PUBLIC_RATE_TIMES.popleft()
+        if len(_PUBLIC_RATE_TIMES) >= _PUBLIC_RATE_LIMIT:
+            raise RuntimeError("CraftFish public rate limit exceeded; retry after a short wait.")
+        _PUBLIC_RATE_TIMES.append(now)
 if not PUBLIC_MODE:
     manager = BrowserManager(PROFILES, headless=HEADLESS)
     store = TaskStore(STATE_DB)
@@ -41,6 +61,7 @@ if not PUBLIC_MODE:
 @mcp.tool()
 def web_search(query: str, max_results: int = 5) -> list[dict[str, str]]:
     """Search the public web without opening a browser."""
+    _enforce_public_rate_limit()
     return search_web(query, max_results)
 
 
