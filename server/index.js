@@ -64,6 +64,7 @@ async function auth(q,s,n){
  }catch{return s.status(401).json({error:'invalid_session'})}
 }
 async function requireVerifiedEmail(q,s,n){const r=await pool.query('select email_verified from users where id=$1 and status=\'active\'',[q.user.sub]);if(!r.rowCount)return s.status(401).json({error:'account_not_active'});if(!r.rows[0].email_verified)return s.status(403).json({error:'email_verification_required'});n();}
+async function requireAIProviderVerification(q,s,n){if(resolveAIProviderConfig().isFree)return n();return requireVerifiedEmail(q,s,n);}
 const admin=(q,s,n)=>q.user?.role==='admin'?n():s.status(403).json({error:'admin_required'});
 async function enforceProjectStorage(userId,document,excludeProjectId){
  const usage=await pool.query("select (coalesce((select sum(octet_length(document::text)) from projects where user_id=$1 and archived_at is null and ($2::uuid is null or id<>$2)),0)+coalesce((select sum(size_bytes) from assets where user_id=$1),0))::bigint used,coalesce((select (value#>>'{}')::bigint from admin_config where key='free_storage_limit_bytes'),52428800)::bigint quota",[userId,excludeProjectId||null]);
@@ -183,7 +184,7 @@ app.get('/api/ai/capabilities',async(_q,s)=>{
  const supportedTasks=provider.mode==='pollinations'?['illustration']:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'];
  s.json({enabled:enabled&&spendReady&&providerConfigured&&billingReady,providerConfigured,providerMode:provider.mode,freeInference:provider.isFree===true,creditsRequired:provider.isFree?false:true,creditsReady:billingReady,taskCosts:provider.isFree?{}:taskCosts,supportedTasks,message:!enabled?'AI jobs are disabled by the administrator.':!providerConfigured?(provider.error||'No AI generation provider is connected yet.'):!billingReady?'AI credit migration 012 must be applied before metered jobs can run.':!spendReady?'The daily GPU spend cap is not configured.':undefined});
 });
-app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60*60*1000),db,async(q,s)=>{
+app.post('/api/ai/jobs',auth,requireAIProviderVerification,userActionLimit('ai-job',12,60*60*1000),db,async(q,s)=>{
  const{projectId,baseRevision,taskType,prompt,requestKey,characterReferenceIds=[],sceneSettings={},selection={}}=q.body||{};
  const tasks=new Set(['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard']);
  const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
