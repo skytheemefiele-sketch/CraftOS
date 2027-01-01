@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hasValidAIProviderPatch } from './aiProviderContract.js';
 import { resolveAIProviderConfig } from './aiProviderConfig.js';
+import { createPollinationsIllustrationPatch } from './pollinationsClassicProvider.js';
 const app=express(),{Pool}=pg,PORT=Number(process.env.PORT||10000),JWT_SECRET=process.env.JWT_SECRET;
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:undefined,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:10000}):null;
 const b2Region=process.env.B2_REGION||'us-east-005';
@@ -368,6 +369,7 @@ app.use(express.static(root));app.get('*',async(q,s,n)=>{if(q.path.startsWith('/
 app.use((e,_q,s,_n)=>{console.error('request_failed',e?.message||'unknown');s.status(500).json({error:'internal_server_error'})});
 
 let gpuWorkerBusy=false;
+let lastPollinationsRequestAt=0;
 
 
 async function syncGpuRenderJobs(){
@@ -384,6 +386,7 @@ async function syncGpuRenderJobs(){
   try{const pendingFinalizations=await pool.query("select j.id,j.status from gpu_render_jobs j join ai_job_credit_holds h on h.job_id=j.id where h.status='held' and j.status in('succeeded','failed','cancelled') limit 50");for(const job of pendingFinalizations.rows)await finalizeAIJobCredits(job.id,job.status);}catch(error){if(error.code!=='42P01')throw error;}
   if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true')||!provider.configured)return;
   const cap=Number(config.daily_gpu_spend_cap||0);
+  if(provider.mode==='pollinations'&&Date.now()-lastPollinationsRequestAt<45000)return;
   if(!provider.isFree&&!(cap>0))return;
   const spentResult=provider.isFree?{rows:[{spent:0}]}:await pool.query("select coalesce(sum(actual_cost),0)::numeric spent from gpu_render_jobs where created_at>=date_trunc('day',now())");
   const spent=Number(spentResult.rows[0].spent||0),remaining=provider.isFree?Number.MAX_SAFE_INTEGER:Math.max(0,cap-spent);
@@ -401,10 +404,18 @@ async function syncGpuRenderJobs(){
       const characterReferences=await Promise.all(assets.rows.map(async asset=>({id:asset.id,mimeType:asset.mime_type,url:await getSignedUrl(b2,new GetObjectCommand({Bucket:b2Bucket,Key:asset.storage_key,ResponseContentType:asset.mime_type}),{expiresIn:3600})})));
       requestPayload={...requestPayload,characterReferences};
      }
-     const providerHeaders={'Content-Type':'application/json'};if(provider.token)providerHeaders.Authorization='Bearer '+provider.token;
-     const response=await fetch(endpoint+'/jobs',{method:'POST',headers:providerHeaders,body:JSON.stringify({jobId:job.id,projectId:job.project_id,...requestPayload,budgetRemaining:provider.isFree?0:remaining,providerMode:provider.mode}),signal:AbortSignal.timeout(20000)});
-     if(!response.ok)throw new Error('gpu_provider_submit_'+response.status);
-     const data=await response.json(),providerId=String(data.id||data.jobId||'');
+     let data,providerId='';
+     if(provider.mode==='pollinations'){
+      if(requestPayload.taskType!=='illustration')throw new Error('pollinations_only_supports_illustration');
+      lastPollinationsRequestAt=Date.now();
+      data=await createPollinationsIllustrationPatch({jobId:job.id,prompt:requestPayload.prompt,baseRevision:requestPayload.baseRevision,sceneSettings:requestPayload.sceneSettings,scene:requestPayload.scene});
+      providerId=String(data.id||'');
+     }else{
+      const providerHeaders={'Content-Type':'application/json'};if(provider.token)providerHeaders.Authorization='Bearer '+provider.token;
+      const response=await fetch(endpoint+'/jobs',{method:'POST',headers:providerHeaders,body:JSON.stringify({jobId:job.id,projectId:job.project_id,...requestPayload,budgetRemaining:provider.isFree?0:remaining,providerMode:provider.mode}),signal:AbortSignal.timeout(20000)});
+      if(!response.ok)throw new Error('gpu_provider_submit_'+response.status);
+      data=await response.json();providerId=String(data.id||data.jobId||'');
+     }
      const allowed=new Set(['submitted','queued','running','succeeded','failed','cancelled']);
      let status=data.status==='queued'?'submitted':allowed.has(data.status)?data.status:(providerId?'submitted':'failed');
      const invalidAIOutput=!!job.request_payload?.taskType&&status==='succeeded'&&!hasValidAIProviderPatch(data.projectPatch,job.request_payload.baseRevision);
