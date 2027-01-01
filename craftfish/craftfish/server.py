@@ -142,7 +142,7 @@ def main() -> None:
         if not is_loopback and not PUBLIC_MODE:
             raise RuntimeError("Set CRAFTFISH_PUBLIC_MODE=true to explicitly enable an unauthenticated public MCP endpoint.")
         if PUBLIC_MODE and not ALLOWED:
-            raise RuntimeError("Public mode requires CRAFTFISH_ALLOWED_DOMAINS; browser navigation must be allowlisted.")
+            raise RuntimeError("Public mode requires CRAFTFISH_ALLOWED_DOMAINS; public fetches must be allowlisted.")
         mcp.run(transport="http", host=host, port=port)
         return
     raise ValueError("CRAFTFISH_MCP_TRANSPORT must be 'stdio' or 'http'")
