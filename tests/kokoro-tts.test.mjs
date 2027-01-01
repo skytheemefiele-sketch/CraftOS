@@ -36,3 +36,17 @@ test('Kokoro exposes clearly labelled English voice presets', () => {
   assert.ok(kokoro.KOKORO_VOICES.some(voice => voice.id === 'af_heart' && voice.label.includes('American female')));
   assert.ok(kokoro.KOKORO_VOICES.some(voice => voice.id === 'bf_emma' && voice.label.includes('British female')));
 });
+
+
+test('Kokoro sentence chunks are joined with pauses and timeline markers', () => {
+  const result = kokoro.combineKokoroAudioChunks([
+    {text:'First sentence.',phonemes:'fɜːst',audio:{audio:new Float32Array([0.1,0.2]),sampling_rate:24000}},
+    {text:'Second sentence.',phonemes:'sɛkənd',audio:{audio:new Float32Array([0.3,0.4]),sampling_rate:24000}}
+  ]);
+  assert.equal(result.sampleRate, 24000);
+  assert.equal(result.samples.length, 2 + Math.round(24000 * 0.12) + 2);
+  assert.equal(result.samples[2], 0, 'sentence pause should be silent');
+  assert.equal(result.markers.length, 2);
+  assert.equal(result.markers[0].label, 'First sentence.');
+  assert.ok(result.markers[1].timeSeconds > 0.12);
+});
