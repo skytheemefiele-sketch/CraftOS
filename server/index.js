@@ -180,7 +180,8 @@ app.get('/api/ai/capabilities',async(_q,s)=>{
  const providerConfigured=provider.configured;
  const billingReady=provider.isFree||creditsReady;
  const spendReady=provider.isFree||spendCap>0;
- s.json({enabled:enabled&&spendReady&&providerConfigured&&billingReady,providerConfigured,providerMode:provider.mode,freeInference:provider.isFree===true,creditsRequired:provider.isFree?false:true,creditsReady:billingReady,taskCosts:provider.isFree?{}:taskCosts,supportedTasks:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'],message:!enabled?'AI jobs are disabled by the administrator.':!providerConfigured?(provider.error||'No AI generation provider is connected yet.'):!billingReady?'AI credit migration 012 must be applied before metered jobs can run.':!spendReady?'The daily GPU spend cap is not configured.':undefined});
+ const supportedTasks=provider.mode==='pollinations'?['illustration']:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'];
+ s.json({enabled:enabled&&spendReady&&providerConfigured&&billingReady,providerConfigured,providerMode:provider.mode,freeInference:provider.isFree===true,creditsRequired:provider.isFree?false:true,creditsReady:billingReady,taskCosts:provider.isFree?{}:taskCosts,supportedTasks,message:!enabled?'AI jobs are disabled by the administrator.':!providerConfigured?(provider.error||'No AI generation provider is connected yet.'):!billingReady?'AI credit migration 012 must be applied before metered jobs can run.':!spendReady?'The daily GPU spend cap is not configured.':undefined});
 });
 app.post('/api/ai/jobs',auth,requireVerifiedEmail,userActionLimit('ai-job',12,60*60*1000),db,async(q,s)=>{
  const{projectId,baseRevision,taskType,prompt,requestKey,characterReferenceIds=[],sceneSettings={},selection={}}=q.body||{};
