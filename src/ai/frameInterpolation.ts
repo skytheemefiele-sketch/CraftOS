@@ -1,3 +1,5 @@
+import type { AIProjectPatch } from './contracts';
+
 /**
  * Browser-local RIFE v4.9 frame interpolation.
  *
@@ -108,17 +110,32 @@ async function loadSession(): Promise<{ session: OrtSession; runtime: OrtRuntime
   return sessionPromise;
 }
 
+export function paddedFrameDimensions(sourceWidth:number,sourceHeight:number,maxSide=MODEL_MAX_SIDE):{width:number;height:number;contentWidth:number;contentHeight:number} {
+  if(!Number.isFinite(sourceWidth)||!Number.isFinite(sourceHeight)||sourceWidth<1||sourceHeight<1||!Number.isFinite(maxSide)||maxSide<PAD_MULTIPLE)throw new Error('invalid_interpolation_frame');
+  const scale=Math.min(1,maxSide/Math.max(sourceWidth,sourceHeight));
+  const contentWidth=Math.max(1,Math.round(sourceWidth*scale));
+  const contentHeight=Math.max(1,Math.round(sourceHeight*scale));
+  return {contentWidth,contentHeight,width:Math.ceil(contentWidth/PAD_MULTIPLE)*PAD_MULTIPLE,height:Math.ceil(contentHeight/PAD_MULTIPLE)*PAD_MULTIPLE};
+}
+
+export function buildRifeInterpolationPatch(input:{frame:number;durationFrames:number;baseRevision:number;rasterDataUrl:string;layerId:string;celId:string;exposureId:string;patchId:string}):AIProjectPatch {
+  if(!Number.isInteger(input.frame)||input.frame<=0||input.frame>=input.durationFrames-1||!Number.isInteger(input.baseRevision)||input.baseRevision<1||
+     !/^data:image\\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(input.rasterDataUrl)||input.rasterDataUrl.length>11*1024*1024||
+     [input.layerId,input.celId,input.exposureId,input.patchId].some(id=>typeof id!=='string'||!id.trim()))throw new Error('invalid_interpolation_patch');
+  return {
+    schemaVersion:1,id:input.patchId,baseRevision:input.baseRevision,representation:'native-raster',operation:'rife-frame-interpolation',
+    addLayers:[{id:input.layerId,name:'AI Inbetween '+String(input.frame+1),visible:true,locked:false,opacity:1,blendMode:'normal',type:'raster',parentId:null,cels:[],exposures:[]}],
+    addCels:[{layerId:input.layerId,cel:{id:input.celId,layerId:input.layerId,rasterDataUrl:input.rasterDataUrl,strokes:[],meshes:[]},exposure:{id:input.exposureId,frame:input.frame,sourceCelId:input.celId,hold:1}}]
+  };
+}
+
 type PreparedFrame = { tensor: Float32Array; width: number; height: number; contentWidth: number; contentHeight: number };
 
 async function prepareFrame(blob: Blob): Promise<PreparedFrame> {
   const bitmap = await createImageBitmap(blob);
   try {
     if (!bitmap.width || !bitmap.height) throw new Error('invalid_interpolation_frame');
-    const scale = Math.min(1, MODEL_MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-    const contentWidth = Math.max(1, Math.round(bitmap.width * scale));
-    const contentHeight = Math.max(1, Math.round(bitmap.height * scale));
-    const width = Math.ceil(contentWidth / PAD_MULTIPLE) * PAD_MULTIPLE;
-    const height = Math.ceil(contentHeight / PAD_MULTIPLE) * PAD_MULTIPLE;
+    const {width,height,contentWidth,contentHeight}=paddedFrameDimensions(bitmap.width,bitmap.height);
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
