@@ -120,7 +120,7 @@ export function paddedFrameDimensions(sourceWidth:number,sourceHeight:number,max
 
 export function buildRifeInterpolationPatch(input:{frame:number;durationFrames:number;baseRevision:number;rasterDataUrl:string;layerId:string;celId:string;exposureId:string;patchId:string}):AIProjectPatch {
   if(!Number.isInteger(input.frame)||input.frame<=0||input.frame>=input.durationFrames-1||!Number.isInteger(input.baseRevision)||input.baseRevision<1||
-     !/^data:image\\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(input.rasterDataUrl)||input.rasterDataUrl.length>11*1024*1024||
+     !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(input.rasterDataUrl)||input.rasterDataUrl.length>11*1024*1024||
      [input.layerId,input.celId,input.exposureId,input.patchId].some(id=>typeof id!=='string'||!id.trim()))throw new Error('invalid_interpolation_patch');
   return {
     schemaVersion:1,id:input.patchId,baseRevision:input.baseRevision,representation:'native-raster',operation:'rife-frame-interpolation',
