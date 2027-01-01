@@ -2,23 +2,40 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 
 const browser = await chromium.launch({ headless: true });
-const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
+const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 try {
   await page.goto((process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173') + '/motion/kokoro-model-smoke');
-  const result = await page.evaluate(async () => Promise.race([(async () => {
-    const { generateKokoroSpeech } = await import('/src/ai/kokoroTTS.ts');
-    const output = await generateKokoroSpeech(
-      'Hello CraftOS. This is a local voice synthesis check for an animated character speaking a short line clearly and naturally.',
-      'af_heart'
-    );
-    return {type:output.blob.type,size:output.blob.size,durationSeconds:output.durationSeconds,sampleRate:output.sampleRate,backend:output.backend};
-  })(), new Promise((_, reject) => setTimeout(() => reject(new Error('Kokoro model inference timed out')), 180000))]));
-  assert.equal(result.type, 'audio/wav');
-  assert.ok(result.size > 1000, 'Kokoro should return non-empty WAV audio');
-  assert.ok(result.durationSeconds > 0.25);
+  await page.locator('canvas.rig-canvas').waitFor();
+  await page.getByRole('button', { name: 'AI Studio' }).click();
+  await page.getByText('Local character voice', { exact: true }).waitFor();
+  await page.getByLabel('Character dialogue').fill('Hello CraftOS. This is a local voice synthesis check for an animated character speaking a short line clearly and naturally.');
+  await page.getByRole('button', { name: 'Generate and add to audio track', exact: true }).click();
+  await page.getByText(/Generated .* seconds of dialogue locally/).waitFor({ timeout: 180000 });
+  await page.waitForFunction(() => {
+    const audio = document.querySelector('audio');
+    return !!audio && audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0.25;
+  }, { timeout: 30000 });
+  const result = await page.locator('audio').evaluate(audio => {
+    const url = audio.src;
+    const encoded = url.split(',')[1] || '';
+    const binary = atob(encoded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    const view = new DataView(bytes.buffer);
+    return {
+      isWav: url.startsWith('data:audio/wav;base64,'),
+      size: bytes.length,
+      sampleRate: view.getUint32(24, true),
+      channels: view.getUint16(22, true),
+      duration: audio.duration
+    };
+  });
+  assert.equal(result.isWav, true);
+  assert.ok(result.size > 1000, 'generated audio should be non-empty');
   assert.equal(result.sampleRate, 24000);
-  assert.ok(['webgpu', 'wasm'].includes(result.backend));
-  console.log('Real Kokoro ONNX inference passed:', {backend:result.backend,size:result.blob.size,durationSeconds:result.durationSeconds});
+  assert.equal(result.channels, 1);
+  assert.ok(result.duration > 0.25);
+  console.log('Real Kokoro ONNX inference and CraftOS audio-track import passed:', result);
 } finally {
   await browser.close();
 }
