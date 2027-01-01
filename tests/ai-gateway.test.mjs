@@ -25,6 +25,9 @@ test('AI job creation is authenticated and rate-limited; metered jobs retain ver
   assert.match(server, /Number\(config\.daily_gpu_spend_cap\)>0/);
   assert.match(server, /resolveAIProviderConfig\(\)/);
   assert.match(server, /requireAIProviderVerification/);
+  assert.match(server, /requireFreeWorkspaceVerification/);
+  assert.match(server, /app\\.post\\('\\/api\\/projects',auth,requireFreeWorkspaceVerification,db/);
+  assert.match(server, /app\\.put\\('\\/api\\/projects\\/:id',auth,requireFreeWorkspaceVerification,db/);
   assert.match(server, /resolveAIProviderConfig\(\)\.isFree\)return n\(\)/);
   assert.match(server, /project_revision_conflict/);
   assert.match(server, /where id=\$1 and user_id=\$2 and archived_at is null/);
