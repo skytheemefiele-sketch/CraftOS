@@ -79,6 +79,28 @@ jobs:
             sleep 1
           done
           node e2e/hub-acceptance.mjs
+      - name: Frame interpolation browser smoke acceptance
+        if: ${{ success() }}
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-rife-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/frame-interpolation-ui.mjs
+      - name: RIFE model inference smoke acceptance
+        if: ${{ success() }}
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-rife-model-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/rife-model-inference.mjs
       - name: Production offline shell acceptance
         if: ${{ success() }}
         run: |

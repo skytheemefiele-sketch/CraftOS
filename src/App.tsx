@@ -16,6 +16,7 @@ import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from '.
 import { archiveCloudProject, createCloudProject, createGpuRenderJob, getCloudProject, getGpuRenderJob, listCloudProjects, updateCloudProject, type CloudProject, type GpuRenderJob } from './api';
 import AIStudioPanel from './ai/AIStudioPanel';
 import { applyAIProjectPatch } from './ai/projectPatch';
+import { buildRifeInterpolationPatch, interpolateRifeFrames } from './ai/frameInterpolation';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -2260,10 +2261,11 @@ export default function App() {
     setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
   };
 
-  const applyAiProjectPatch=(patch:unknown)=>{
-    if(!animationDocument||cloudRevision===null){setCloudError('Save this project to the cloud before applying an AI result.');return;}
+  const applyAiProjectPatch=(patch:unknown,sourceOverride?:AnimationDocument)=>{
+    const source=sourceOverride??animationDocument;
+    if(!source||cloudRevision===null){setCloudError('Save this project to the cloud before applying an AI result.');return;}
     try{
-      const next=applyAIProjectPatch(animationDocument,patch,cloudRevision);
+      const next=applyAIProjectPatch(source,patch,cloudRevision);
       // Keep the entire AI import as one dedicated undo step, separate from the artist's previous gesture.
       flushHistory();
       const scene=animationDocumentFrameToScene(next,makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),currentFrame);
@@ -2274,6 +2276,47 @@ export default function App() {
       setCloudError('AI result applied as editable project content. Review it, then use Cloud save to persist the revision.');
       setSaved('local');
     }catch(error){setCloudError(error instanceof Error?error.message:'Could not apply the AI project patch.');throw error;}
+  };
+
+  const interpolateTimelineFrame=async(frame:number):Promise<{backend:'webgpu'|'wasm';modelWidth:number;modelHeight:number}>=>{
+    if(!animationDocument||cloudRevision===null)throw new Error('Save this project to the cloud before applying an interpolated frame.');
+    if(!Number.isInteger(frame)||frame<=0||frame>=animationDocument.durationFrames-1)throw new Error('Choose a frame with a previous and next frame in the timeline.');
+    const canvas=canvasRef.current;if(!canvas)throw new Error('Animation canvas is unavailable.');
+    const revision=cloudRevision,source=snapshotCurrentDocument(),originalFrame=currentFrame,originalSelection=[...selectedStrokeIndices];
+    const waitForPaint=()=>new Promise<void>(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve())));
+    const capture=async(targetFrame:number):Promise<Blob>=>{
+      seekFrame(targetFrame,false,source);
+      await waitForPaint();
+      return new Promise<Blob>((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('Could not capture a source frame.')),'image/png'));
+    };
+    let restored=false;
+    setPlaying(false);setPngExport(true);setExporting(true);
+    try{
+      await waitForPaint();
+      const first=await capture(frame-1);
+      const second=await capture(frame+1);
+      seekFrame(originalFrame,false,source);
+      setSelectedStrokeIndices(originalSelection);
+      await waitForPaint();
+      setPngExport(false);setExporting(false);restored=true;
+      const result=await interpolateRifeFrames(first,second,documentWidth,documentHeight);
+      const dataUrl=await new Promise<string>((resolve,reject)=>{
+        const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(result.blob);
+      });
+      if(dataUrl.length>11*1024*1024)throw new Error('Interpolated frame exceeds the 11 MB project-patch limit. Reduce the document dimensions and retry.');
+      const layerId='ai-rife-layer-'+crypto.randomUUID();
+      const patch=buildRifeInterpolationPatch({
+        frame,durationFrames:source.durationFrames,baseRevision:revision,rasterDataUrl:dataUrl,layerId,
+        celId:'ai-rife-cel-'+crypto.randomUUID(),exposureId:'ai-rife-exposure-'+crypto.randomUUID(),patchId:'ai-rife-'+crypto.randomUUID()
+      });
+      applyAiProjectPatch(patch,source);
+      return {backend:result.backend,modelWidth:result.modelWidth,modelHeight:result.modelHeight};
+    }finally{
+      if(!restored){
+        try{seekFrame(originalFrame,false,source);setSelectedStrokeIndices(originalSelection);}catch{/* Preserve the original error. */}
+      }
+      setPngExport(false);setExporting(false);
+    }
   };
 
   return (
@@ -2294,7 +2337,7 @@ export default function App() {
 
       {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><label>Workspace density <select aria-label="Workspace density" value={compactWorkspace?"compact":"comfortable"} onChange={e=>changeWorkspaceDensity(e.target.value==="compact")}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Object Select moves artwork; Rig Select selects bones; Nodes edit vector points; Pose manipulates the selected rig. Setup creates bones. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · K play/pause · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
       {cloudError&&<div className="studio-status-error" role="alert" style={{position:"fixed",bottom:12,left:12,zIndex:1200,background:"#351d26",color:"#ffe2e8",padding:"10px 14px",borderRadius:8,maxWidth:"min(560px,90vw)"}}>{cloudError} <button className="small-action" onClick={()=>setCloudError("")}>Dismiss</button></div>}
-      <AIStudioPanel open={aiPanelOpen} projectId={cloudProjectId} projectRevision={cloudRevision} documentWidth={documentWidth} documentHeight={documentHeight} selectionContext={{layerId:activeLayerId,frame:currentFrame,strokeIndices:selectedStrokeIndices}} onPatch={applyAiProjectPatch} onClose={()=>setAiPanelOpen(false)}/><section className="workspace">
+      <AIStudioPanel open={aiPanelOpen} projectId={cloudProjectId} projectRevision={cloudRevision} documentWidth={documentWidth} documentHeight={documentHeight} durationFrames={animationDocument?.durationFrames??73} selectionContext={{layerId:activeLayerId,frame:currentFrame,strokeIndices:selectedStrokeIndices}} onPatch={applyAiProjectPatch} onInterpolateFrames={interpolateTimelineFrame} onClose={()=>setAiPanelOpen(false)}/><section className="workspace">
         <aside className="left-rail" aria-label="Animation tools">
 <details className="rail-family" onToggle={event=>{const current=event.currentTarget;if(current.open) current.parentElement?.querySelectorAll<HTMLDetailsElement>("details.rail-family[open]").forEach(other=>{if(other!==current) other.open=false;});}} onKeyDown={event=>{if(event.key==="Escape"){event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();}}}><summary title="Selection tools" aria-label="Selection tools"><Hand size={19}/></summary><div className="rail-flyout" onClick={event=>{if((event.target as HTMLElement).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');}}><strong>Selection</strong>
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} title="Select tool (V)" aria-label="Select tool"><MousePointer2 size={19}/><small>Object</small></button>
