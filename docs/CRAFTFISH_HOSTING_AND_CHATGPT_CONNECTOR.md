@@ -26,6 +26,7 @@ Public `web_fetch`:
 - validates every redirect;
 - accepts HTML/plain text only;
 - caps response bodies at 5 MB and extracted text at 30,000 characters;
+- applies a shared 60-requests-per-minute process limit;
 - disables environment proxy inheritance.
 
 DNS preflight alone cannot completely prevent DNS rebinding. A production deployment still needs outbound network egress controls. Public users must not send private URLs, account links, credentials, tokens, or sensitive content.
