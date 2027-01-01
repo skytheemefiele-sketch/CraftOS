@@ -36,7 +36,6 @@ export async function createPollinationsIllustrationPatch({
   const bytes = Buffer.from(await response.arrayBuffer());
   if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) throw new Error('pollinations_image_size_invalid');
 
-  const documentLayers = Array.isArray(scene.layers) ? scene.layers : [];
   const layerId = randomUUID();
   const celId = randomUUID();
   const exposureId = randomUUID();
