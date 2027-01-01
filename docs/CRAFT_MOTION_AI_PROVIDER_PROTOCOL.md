@@ -6,17 +6,17 @@
 
 ## 1. Transport and security
 
-CraftOS server calls the configured provider using the existing `GPU_ENDPOINT_URL` and `GPU_ENDPOINT_TOKEN` secrets. The provider endpoint must be HTTPS in production. The browser only calls authenticated CraftOS routes.
+CraftOS server calls the configured provider using `GPU_ENDPOINT_URL`. Set `AI_PROVIDER_MODE=free` for a no-token, zero-CraftOS-credit integration, or `AI_PROVIDER_MODE=metered` for the existing token-protected, credit- and spend-cap-controlled path. The provider endpoint must be HTTPS in production. The browser only calls authenticated CraftOS routes.
 
 - Submit: `POST {GPU_ENDPOINT_URL}/jobs`
 - Poll: `GET {GPU_ENDPOINT_URL}/jobs/{providerJobId}`
-- Authorization: `Bearer {GPU_ENDPOINT_TOKEN}`
+- Authorization: `Bearer {GPU_ENDPOINT_TOKEN}` when a token is configured (required in metered mode; optional in free mode).
 - Requests have a 20-second submission timeout; polling has a 15-second timeout.
 - Provider IDs are opaque strings. Never accept arbitrary provider credentials from clients.
 - Output URLs must be HTTPS. The server ignores non-HTTPS output URLs.
 - Provider error text is truncated before storage and display.
 
-## 2. Submit request
+### Free-mode boundary\n\nIn `free` mode CraftOS does not reserve or settle user AI credits, does not require the credit-hold migration, bypasses the daily GPU spend cap, and sends no Authorization header unless a token was explicitly configured. It records provider-reported inference cost as zero. This is a CraftOS billing policy, **not proof that the external host is free**. Only point it at a service whose owner and published terms guarantee no billing, no paid fallback and no automatic upgrade. Free hosts may impose quotas, queue delays, sleep, or discontinue GPU access. CraftOS cannot enforce an external host's billing policy.\n\nIn `metered` mode (the default when `AI_PROVIDER_MODE` is unset), a server-side token, positive daily spend cap, task credit prices and credit-hold migration are required.\n\n## 2. Submit request
 
 CraftOS submits a JSON object with the following shape. At provider dispatch time, each user-owned reference asset ID is resolved to a short-lived signed HTTPS URL; raw storage keys and provider credentials are never exposed to the browser.
 
@@ -137,4 +137,4 @@ The CraftOS branch implements:
 - a browser AI Studio panel for illustration, frame sequence, scene animation, continuation and storyboard tasks;
 - structured patch validation and non-destructive append of native cels/layers.
 
-The repository does **not** yet include a production model provider, a trained animation model, a licensed training dataset, or a provider conformance result. Until a compatible provider is configured, the AI Studio correctly reports that generation is unavailable. A successful provider job that returns no project patch is not imported as editable artwork.
+The repository does **not** yet include a production model provider, a trained animation model, a licensed training dataset, or a provider conformance result. Free mode is now supported by the gateway, but it remains unavailable until an actually free, compatible inference endpoint is deployed and configured. Until a compatible provider is configured, the AI Studio correctly reports that generation is unavailable. A successful provider job that returns no project patch is not imported as editable artwork.
