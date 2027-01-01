@@ -61,11 +61,9 @@ For local HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy 
 
 - `web_search(query, max_results)`
 - `web_fetch(url)`
-- `run_browser_task(goal, profile, max_steps)`
-- `resume_browser_task(task_id)`
-- `browser_status(profile)`
-- `browser_open`, `browser_navigate`, `browser_snapshot`, `browser_screenshot`, `browser_click`, `browser_fill`, `browser_press`, `browser_scroll`, `browser_close` — direct browser controls so the connected MCP client can act as the planner without a second hosted LLM.
-- `cancel_browser_task(task_id)`
+- In **local/private mode** only: `run_browser_task`, `resume_browser_task`, `browser_status`, `cancel_browser_task`, and direct `browser_*` controls.
+
+The unauthenticated **public mode registers only `web_search` and `web_fetch`**. Browser profiles, browser control, and the LLM planner are not exposed by the public MCP endpoint.
 
 ## Configuration
 
@@ -95,4 +93,4 @@ This is a self-hosted foundation, not a claim of full production equivalence to 
 
 ## Free public MCP prototype
 
-The Render free-tier prototype can run the MCP HTTP transport with `CRAFTFISH_PUBLIC_MODE=true` and an explicit `CRAFTFISH_ALLOWED_DOMAINS` list. This mode has no authentication by design: anyone who discovers the endpoint may call its tools. Do not use it with private accounts, logged-in profiles, secrets, downloads, or sensitive browser sessions. Free instances have ephemeral storage and may sleep/restart, so browser profiles and SQLite task state are disposable. The public prototype is intended for public web research and non-sensitive browser workflows only. Keep `run_browser_task` disabled operationally unless a trusted local LLM endpoint is configured; direct browser controls do not require an LLM.
+The Render free-tier prototype runs the MCP HTTP transport with `CRAFTFISH_PUBLIC_MODE=true` and an explicit `CRAFTFISH_ALLOWED_DOMAINS` list. This mode is unauthenticated: anyone who discovers the endpoint can call its **read-only public research tools** (`web_search` and `web_fetch`). In public mode, browser controls, browser profiles, task execution, and the LLM planner are not registered. Public `web_fetch` is restricted to the configured domain allowlist, rejects private/loopback/link-local destinations and redirects, accepts only HTML/plain text, and caps each response at 5 MB. Do not use it for private accounts, credentials, secrets, downloads, or sensitive content. Free instances have ephemeral storage and may sleep/restart. The public prototype is for public web research only; it is not a secure multi-user browser automation service. Use local stdio mode for interactive browser automation until authenticated remote access and tenant isolation are implemented.
