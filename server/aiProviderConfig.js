@@ -1,10 +1,12 @@
-const VALID_MODES = new Set(['free', 'metered']);
+const VALID_MODES = new Set(['free', 'metered', 'pollinations']);
 
 export function resolveAIProviderConfig(env = process.env) {
   const mode = String(env.AI_PROVIDER_MODE || 'metered').trim().toLowerCase();
   if (!VALID_MODES.has(mode)) {
     return { mode, configured: false, error: 'ai_provider_mode_invalid' };
   }
+
+  if (mode === 'pollinations') return { mode, configured: true, endpoint: 'https://image.pollinations.ai', token: null, isFree: true, providerKind: 'pollinations-classic' };
 
   const rawEndpoint = String(env.GPU_ENDPOINT_URL || '').trim();
   if (!rawEndpoint) {
