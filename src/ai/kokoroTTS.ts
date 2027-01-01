@@ -1,4 +1,4 @@
-export type KokoroBackend = 'webgpu' | 'wasm';
+export type KokoroBackend = 'wasm';
 export type KokoroVoice = 'af_heart' | 'af_bella' | 'af_nicole' | 'am_michael' | 'am_fenrir' | 'bf_emma' | 'bm_george';
 
 export const KOKORO_VOICES: Array<{id:KokoroVoice;label:string}> = [
@@ -72,13 +72,6 @@ async function loadInstance(backend:KokoroBackend):Promise<KokoroInstance>{
   return pending;
 }
 
-async function supportsWebGPU():Promise<boolean>{
-  if(typeof navigator==='undefined')return false;
-  const gpu=(navigator as Navigator & {gpu?:{requestAdapter:()=>Promise<unknown>}}).gpu;
-  if(!gpu)return false;
-  try{return !!(await gpu.requestAdapter());}catch{return false;}
-}
-
 async function generateWithBackend(text:string,voice:KokoroVoice,backend:KokoroBackend){
   const tts=await loadInstance(backend);
   const result=await tts.generate(text,{voice,speed:1});
@@ -91,18 +84,5 @@ export async function generateKokoroSpeech(text:string,voice:KokoroVoice):Promis
   blob:Blob;durationSeconds:number;sampleRate:number;backend:KokoroBackend
 }> {
   validateDialogue(text,voice);
-  const preferred=await supportsWebGPU()?'webgpu':'wasm';
-  try{
-    return await generateWithBackend(text.trim(),voice,preferred);
-  }catch(error){
-    if(preferred==='webgpu'){
-      instancePromises.delete('webgpu');
-      try{return await generateWithBackend(text.trim(),voice,'wasm');}catch(fallbackError){
-        throw new Error('kokoro_synthesis_failed',{cause:fallbackError});
-      }
-    }
-    const code=error instanceof Error?error.message:'kokoro_synthesis_failed';
-    if(code.startsWith('kokoro_'))throw error;
-    throw new Error('kokoro_synthesis_failed',{cause:error});
-  }
+  return generateWithBackend(text.trim(),voice,'wasm');
 }
