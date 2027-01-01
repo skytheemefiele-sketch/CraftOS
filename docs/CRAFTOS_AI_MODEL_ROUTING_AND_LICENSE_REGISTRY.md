@@ -156,3 +156,16 @@ This is a useful character cutout helper, not a replacement for SAM/SAM2 interac
 - **Integrity:** expected model SHA-256 is `76e4cef9ab42fa7dd4e8f6e4aba47462051e3faa969e4bca6479784fbab0ac6f`.
 - **References:** [RIFE v4.9 ONNX model card and provenance](https://huggingface.co/edgetools/rife), [Practical-RIFE upstream licence and model notes](https://github.com/hzwer/Practical-RIFE), [ONNX Runtime WebGPU documentation](https://onnxruntime.ai/docs/tutorials/web/ep-webgpu.html).
 - **Status:** implementation branch only; do not claim production availability until CI, browser acceptance and a real model inference test pass.
+
+
+## 9. Browser-local Kokoro character voice
+
+- **Model:** `onnx-community/Kokoro-82M-v1.0-ONNX`, revision `468588286ebb2dd77c25b9771e5d165896538cce`, using the q8 quantized path (about 90 MB of model weights).
+- **Runtime:** `kokoro-js` 1.2.1 loaded from a version-pinned ESM CDN URL; it uses Transformers.js and ONNX Runtime Web. The adapter prefers WebGPU when an adapter is available and falls back to WASM if WebGPU setup or synthesis fails.
+- **Licences:** `kokoro-js` is Apache-2.0; the ONNX model and original Kokoro-82M weights are Apache-2.0. Keep the upstream attribution and licence links in this registry.
+- **Privacy and cost:** synthesis runs in the user's browser. The model, voice assets and runtime are downloaded on first use, but dialogue text and generated audio are not sent to CraftOS or a hosted inference provider.
+- **Workflow:** generated PCM is encoded as a WAV file and placed on the current scene's single audio track at the selected timeline frame. A start marker is added. Replacing existing audio requires explicit confirmation.
+- **Voices and language:** the integrated ONNX model is English-only. Presets are American English (`af_*`, `am_*`) and British English (`bf_*`, `bm_*`). It does not provide a Nigerian/African English preset. This feature uses preset voices only; it does not clone a person's voice.
+- **Quality limits:** the model card notes best results around 100–200 tokens; very short utterances can sound less natural and very long utterances can rush. The UI caps each dialogue block at 1,200 characters. Preview the result and adjust the dialogue before production use.
+- **References:** [kokoro-js npm package and browser API](https://www.npmjs.com/package/kokoro-js), [ONNX model card and Apache-2.0 licence](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), [upstream Kokoro model licence](https://huggingface.co/hexgrad/Kokoro-82M), [voice catalogue and quality notes](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md).
+- **Status:** implementation branch only; do not mark complete until the browser UI test, real ONNX inference smoke test, full CI and production verification pass.
