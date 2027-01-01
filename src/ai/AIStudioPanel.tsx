@@ -50,7 +50,7 @@ const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
   { value: 'storyboard', label: 'Storyboard', hint: 'Break a scene brief into editable shots and action beats.' }
 ];
 
-export default function AIStudioPanel({ open, projectId, projectRevision, documentWidth, documentHeight, durationFrames, selectionContext, onPatch, onInterpolateFrames, onGeneratedAudio, hasExistingAudio, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; documentWidth: number; documentHeight: number; durationFrames: number; hasExistingAudio: boolean; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onInterpolateFrames: (frame: number) => Promise<{ backend: 'webgpu' | 'wasm'; modelWidth: number; modelHeight: number }>; onGeneratedAudio: (blob: Blob, filename: string, markerLabel: string) => Promise<void>; onClose: () => void }) {
+export default function AIStudioPanel({ open, projectId, projectRevision, documentWidth, documentHeight, durationFrames, selectionContext, onPatch, onInterpolateFrames, onGeneratedAudio, hasExistingAudio, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; documentWidth: number; documentHeight: number; durationFrames: number; hasExistingAudio: boolean; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onInterpolateFrames: (frame: number) => Promise<{ backend: 'webgpu' | 'wasm'; modelWidth: number; modelHeight: number }>; onGeneratedAudio: (blob: Blob, filename: string, markerLabel: string, markers: Array<{timeSeconds:number;label:string}>, durationSeconds:number) => Promise<void>; onClose: () => void }) {
   const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
   const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
   const [prompt, setPrompt] = useState('');
@@ -188,7 +188,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     setVoiceBusy(true); setError(''); setNotice(''); setVoiceStatus('Loading the local voice runtime and model (about 90 MB of model weights on first use)…');
     try {
       const result = await generateKokoroSpeech(voiceText, voiceId);
-      await onGeneratedAudio(result.blob, `CraftOS-${voiceId}.wav`, `Voice · ${voiceId}`);
+      await onGeneratedAudio(result.blob, `CraftOS-${voiceId}.wav`, `Voice · ${voiceId}`, result.markers, result.durationSeconds);
       setNotice(`Generated ${result.durationSeconds.toFixed(1)} seconds of dialogue locally using ${'CPU/WASM'} and added it to the audio track at frame ${selectionContext.frame+1}.`);
       setVoiceStatus(''); setReplaceExistingAudio(false);
     } catch (reason) { setError(friendlyAIError(reason)); setVoiceStatus(''); }
