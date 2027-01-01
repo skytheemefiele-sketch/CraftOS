@@ -6,9 +6,9 @@ const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
 page.setDefaultTimeout(120000);
 try {
   await page.goto((process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173') + '/motion/rife-model-smoke');
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async () => Promise.race([ (async () => {
     const { interpolateRifeFrames } = await import('/src/ai/frameInterpolation.ts');
-    const makeFrame = (offset: number) => new Promise<Blob>((resolve, reject) => {
+    const makeFrame = (offset) => new Promise<Blob>((resolve, reject) => {
       const canvas = document.createElement('canvas');
       canvas.width = 64; canvas.height = 64;
       const context = canvas.getContext('2d');
@@ -21,7 +21,7 @@ try {
     const second = await makeFrame(16);
     const output = await interpolateRifeFrames(first, second, 64, 64);
     return { backend: output.backend, width: output.modelWidth, height: output.modelHeight, size: output.blob.size, type: output.blob.type };
-  }, { timeout: 120000 });
+  })(), new Promise((_, reject) => setTimeout(() => reject(new Error('RIFE model inference timed out')), 120000)) ]));
   assert.ok(result.size > 100, 'RIFE should return a non-empty PNG');
   assert.equal(result.type, 'image/png');
   assert.equal(result.width, 64);
