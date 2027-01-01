@@ -1,5 +1,7 @@
 import pytest
 
+from craftfish import fast_web
+
 from craftfish.fast_web import _host_resolves_publicly, _validate_public_url
 
 
@@ -21,8 +23,6 @@ async def test_fetch_url_rejects_private_networks_and_credentials():
     with pytest.raises(ValueError):
         await _validate_public_url("https://example.com:8080/")
 
-
-from craftfish import fast_web
 
 
 def test_public_fetch_allowlist_accepts_exact_and_subdomains():
