@@ -27,7 +27,7 @@ test('point-prompted object mask becomes a separate transparent raster layer', (
   assert.equal(patch.representation, 'native-raster');
   assert.equal(patch.addLayers[0].name, 'Object cutout');
   assert.equal(patch.addCels[0].exposure.frame, 7);
-  assert.match(patch.addCels[0].cel.rasterDataUrl, /^data:image\\/png;base64,/);
+  assert.match(patch.addCels[0].cel.rasterDataUrl, /^data:image\/png;base64,/);
   assert.deepEqual(patch.warnings?.length, 1);
 });
 
