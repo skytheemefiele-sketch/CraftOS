@@ -1,4 +1,4 @@
-"""Lightweight search and extraction with public-address checks for URL fetches."""
+"""Lightweight public search and bounded text extraction with SSRF checks."""
 
 from __future__ import annotations
 
@@ -10,6 +10,9 @@ from urllib.parse import urljoin, urlparse
 import httpx
 import trafilatura
 from ddgs import DDGS
+
+MAX_FETCH_BYTES = 5 * 1024 * 1024
+MAX_EXTRACT_CHARS = 30_000
 
 
 def _host_resolves_publicly(host: str) -> bool:
@@ -41,23 +44,32 @@ async def _validate_public_url(url: str) -> None:
         raise ValueError("URL host does not resolve exclusively to public IP addresses")
 
 
+def _host_is_allowed(host: str, allowed_domains: set[str] | None) -> bool:
+    if allowed_domains is None:
+        return True
+    normalized = host.lower().rstrip(".")
+    return any(normalized == domain or normalized.endswith("." + domain) for domain in allowed_domains)
+
+
 def web_search(query: str, max_results: int = 5) -> list[dict[str, str]]:
     if not query.strip():
         raise ValueError("query must not be empty")
+    if len(query) > 500:
+        raise ValueError("query exceeds 500 characters")
     limit = max(1, min(int(max_results), 10))
     with DDGS() as ddgs:
         rows = list(ddgs.text(query, max_results=limit))
     return [
         {
-            "title": str(row.get("title", "")),
-            "url": str(row.get("href", "")),
-            "snippet": str(row.get("body", "")),
+            "title": str(row.get("title", ""))[:300],
+            "url": str(row.get("href", ""))[:2000],
+            "snippet": str(row.get("body", ""))[:1000],
         }
         for row in rows
     ]
 
 
-async def web_fetch(url: str) -> dict[str, str]:
+async def web_fetch(url: str, allowed_domains: set[str] | None = None) -> dict[str, str]:
     current = url
     async with httpx.AsyncClient(
         follow_redirects=False,
@@ -67,24 +79,45 @@ async def web_fetch(url: str) -> dict[str, str]:
     ) as client:
         for redirect_count in range(6):
             await _validate_public_url(current)
-            response = await client.get(current)
-            if response.is_redirect:
-                location = response.headers.get("location")
-                if not location:
-                    raise ValueError("Redirect response did not include a Location header")
-                if redirect_count == 5:
-                    raise ValueError("Too many redirects")
-                current = urljoin(str(response.url), location)
-                continue
-            response.raise_for_status()
-            content_type = response.headers.get("content-type", "")
-            if "text/html" not in content_type and "text/plain" not in content_type:
-                raise ValueError(f"Unsupported content type: {content_type}")
-            metadata = trafilatura.extract_metadata(response.text) if "text/html" in content_type else None
-            text = trafilatura.extract(response.text, include_links=True, include_tables=True)
-            return {
-                "url": str(response.url),
-                "title": str(metadata.title or "") if metadata else "",
-                "markdown": text or response.text[:30000],
-            }
+            parsed = urlparse(current)
+            if not _host_is_allowed(parsed.hostname or "", allowed_domains):
+                raise ValueError("URL host is outside the configured public fetch allowlist")
+            async with client.stream("GET", current) as response:
+                if response.is_redirect:
+                    location = response.headers.get("location")
+                    if not location:
+                        raise ValueError("Redirect response did not include a Location header")
+                    if redirect_count == 5:
+                        raise ValueError("Too many redirects")
+                    current = urljoin(str(response.url), location)
+                    continue
+                response.raise_for_status()
+                content_type = response.headers.get("content-type", "").lower()
+                is_html = "text/html" in content_type or "application/xhtml+xml" in content_type
+                if not is_html and "text/plain" not in content_type:
+                    raise ValueError(f"Unsupported content type: {content_type}")
+                declared_size = response.headers.get("content-length")
+                if declared_size:
+                    try:
+                        if int(declared_size) > MAX_FETCH_BYTES:
+                            raise ValueError("Response exceeds the 5 MB fetch limit")
+                    except ValueError as exc:
+                        if str(exc) == "Response exceeds the 5 MB fetch limit":
+                            raise
+                        raise ValueError("Invalid response Content-Length") from exc
+                chunks: list[bytes] = []
+                total_bytes = 0
+                async for chunk in response.aiter_bytes():
+                    total_bytes += len(chunk)
+                    if total_bytes > MAX_FETCH_BYTES:
+                        raise ValueError("Response exceeds the 5 MB fetch limit")
+                    chunks.append(chunk)
+                body = b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
+                metadata = trafilatura.extract_metadata(body) if is_html else None
+                extracted = trafilatura.extract(body, include_links=True, include_tables=True)
+                return {
+                    "url": str(response.url)[:2000],
+                    "title": str(metadata.title or "")[:300] if metadata else "",
+                    "markdown": (extracted or body)[:MAX_EXTRACT_CHARS],
+                }
     raise ValueError("Too many redirects")
