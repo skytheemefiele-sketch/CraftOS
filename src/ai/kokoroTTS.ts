@@ -54,7 +54,7 @@ export function combineKokoroAudioChunks(chunks:KokoroStreamChunk[]):{
   for(let index=0;index<chunks.length;index++){
     const chunk=chunks[index];
     if(!(chunk.audio.audio instanceof Float32Array)||chunk.audio.sampling_rate!==sampleRate)throw new Error('invalid_kokoro_audio');
-    markers.push({timeSeconds:totalSamples/sampleRate,label:chunk.text.trim().slice(0,64)||'Dialogue'});
+    markers.push({timeSeconds:totalSamples/sampleRate,label:chunk.text.trim()||'Dialogue'});
     totalSamples+=chunk.audio.audio.length+(index<chunks.length-1?pauseSamples:0);
   }
   if(totalSamples===0||totalSamples>sampleRate*180)throw new Error('kokoro_audio_too_long');
@@ -66,6 +66,25 @@ export function combineKokoroAudioChunks(chunks:KokoroStreamChunk[]):{
     if(index<chunks.length-1)offset+=pauseSamples;
   }
   return {samples,sampleRate,markers};
+}
+
+export function sentenceMarkersToSrt(markers:Array<{timeSeconds:number;label:string}>,durationSeconds:number):string {
+  const pad=(value:number,width=2)=>String(value).padStart(width,'0');
+  const timestamp=(seconds:number)=>{
+    const totalMs=Math.max(0,Math.round(seconds*1000));
+    const hours=Math.floor(totalMs/3600000);
+    const minutes=Math.floor((totalMs%3600000)/60000);
+    const wholeSeconds=Math.floor((totalMs%60000)/1000);
+    const milliseconds=totalMs%1000;
+    return `${pad(hours)}:${pad(minutes)}:${pad(wholeSeconds)},${pad(milliseconds,3)}`;
+  };
+  return markers.map((marker,index)=>{
+    const start=Math.max(0,marker.timeSeconds);
+    const nextStart=markers[index+1]?.timeSeconds??durationSeconds;
+    const end=Math.min(durationSeconds,Math.max(start+0.2,nextStart));
+    const text=marker.label.replace(/\\r\\n/g,'\\n').trim();
+    return `${index+1}\\n${timestamp(start)} --> ${timestamp(end)}\\n${text}\\n`;
+  }).filter(Boolean).join('\\n');
 }
 
 function validateDialogue(text:string,voice:string):void {
