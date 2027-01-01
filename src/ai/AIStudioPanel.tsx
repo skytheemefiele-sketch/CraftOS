@@ -76,6 +76,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('');
   const [replaceExistingAudio, setReplaceExistingAudio] = useState(false);
+  useEffect(()=>{if(!hasExistingAudio)setReplaceExistingAudio(false)},[hasExistingAudio]);
   const [objectPromptMode, setObjectPromptMode] = useState<'positive'|'negative'>('positive');
   const [objectPrompts, setObjectPrompts] = useState<ObjectPrompt[]>([]);
   const [busy, setBusy] = useState(false);
