@@ -18,7 +18,7 @@ const MAX_DIALOGUE_CHARACTERS=1200;
 
 type KokoroAudio={audio:Float32Array; sampling_rate:number};
 type KokoroStreamChunk={text:string;phonemes:string;audio:KokoroAudio};
-type KokoroInstance={stream:(text:string)=>AsyncIterable<KokoroStreamChunk>};
+type KokoroInstance={stream:(text:string,options:{voice:string;speed:number})=>AsyncIterable<KokoroStreamChunk>};
 type KokoroModule={KokoroTTS:{from_pretrained:(model:string,options:Record<string,unknown>)=>Promise<KokoroInstance>}};
 
 let modulePromise:Promise<KokoroModule>|null=null;
@@ -49,16 +49,22 @@ export function combineKokoroAudioChunks(chunks:KokoroStreamChunk[]):{
   const sampleRate=chunks[0].audio.sampling_rate;
   if(!Number.isFinite(sampleRate)||sampleRate<8000||sampleRate>96000)throw new Error('invalid_kokoro_audio');
   let totalSamples=0;
+  const pauseSamples=Math.round(sampleRate*0.12);
   const markers:Array<{timeSeconds:number;label:string}>=[];
-  for(const chunk of chunks){
+  for(let index=0;index<chunks.length;index++){
+    const chunk=chunks[index];
     if(!(chunk.audio.audio instanceof Float32Array)||chunk.audio.sampling_rate!==sampleRate)throw new Error('invalid_kokoro_audio');
     markers.push({timeSeconds:totalSamples/sampleRate,label:chunk.text.trim().slice(0,64)||'Dialogue'});
-    totalSamples+=chunk.audio.audio.length;
+    totalSamples+=chunk.audio.audio.length+(index<chunks.length-1?pauseSamples:0);
   }
   if(totalSamples===0||totalSamples>sampleRate*180)throw new Error('kokoro_audio_too_long');
   const samples=new Float32Array(totalSamples);
   let offset=0;
-  for(const chunk of chunks){samples.set(chunk.audio.audio,offset);offset+=chunk.audio.audio.length;}
+  for(let index=0;index<chunks.length;index++){
+    const chunk=chunks[index];
+    samples.set(chunk.audio.audio,offset);offset+=chunk.audio.audio.length;
+    if(index<chunks.length-1)offset+=pauseSamples;
+  }
   return {samples,sampleRate,markers};
 }
 
@@ -96,7 +102,7 @@ async function loadInstance(backend:KokoroBackend):Promise<KokoroInstance>{
 async function generateWithBackend(text:string,voice:KokoroVoice,backend:KokoroBackend){
   const tts=await loadInstance(backend);
   const chunks:KokoroStreamChunk[]=[];
-  for await(const chunk of tts.stream(text,{voice,speed:1} as never))chunks.push(chunk);
+  for await(const chunk of tts.stream(text,{voice,speed:1}))chunks.push(chunk);
   const combined=combineKokoroAudioChunks(chunks);
   const blob=encodePcm16Wav(combined.samples,combined.sampleRate);
   return {blob,durationSeconds:combined.samples.length/combined.sampleRate,sampleRate:combined.sampleRate,markers:combined.markers,backend};
