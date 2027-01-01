@@ -143,3 +143,16 @@ This is a useful character cutout helper, not a replacement for SAM/SAM2 interac
 - **Storage:** versioned browser-local storage on the current device. Profiles are not yet account-synced or available automatically on another browser/device. The data contains profile text and asset IDs; it does not duplicate uploaded image files.
 - **Privacy and control:** users can edit or delete local profiles. Asset access remains governed by the existing authenticated CraftOS asset service.
 - **Status:** implemented on the character-identity-profiles feature branch; run CI and browser acceptance before merging.
+
+
+## 8. Browser-local RIFE frame interpolation
+
+- **Model:** RIFE v4.9 exported to ONNX, mirrored as `edgetools/rife/rife49.onnx` (21.5 MB). The model card documents RGB inputs `img0` and `img1`, a `timestep` input, and a single interpolated RGB output.
+- **Weights and licence:** the mirror records MIT licensing and attributes the weights to `hzwer/Practical-RIFE`; the upstream Practical-RIFE README states model downloads use the project's MIT licence. Preserve the upstream notices and the mirror's licence. Verify the pinned model hash before every load.
+- **Runtime:** ONNX Runtime Web 1.21.0, loaded from the pinned jsDelivr package version. Prefer WebGPU where the browser exposes it; fall back to the single-thread WASM execution provider if WebGPU is unavailable or session creation fails.
+- **Privacy and cost:** both source frames are captured from the local Craft Motion canvas and processed in the browser. No frame pixels are sent to CraftOS or an inference provider. Only the public runtime and model binaries are downloaded.
+- **Workflow:** choose an inbetween frame that has a previous and next frame. CraftOS renders the full composite at each adjacent frame, interpolates the midpoint, then adds it as a separate raster layer/cel at the selected frame. Original cels remain unchanged. A saved cloud project is required by the existing staged-patch import contract.
+- **Limits:** model input is capped at a 768-pixel longest side and padded to multiples of 32; output is upscaled to the document dimensions. Output is opaque RGB, so transparency/alpha is not preserved. WebGPU availability varies by browser/device; WASM fallback may be slow on low-end phones. Inspect the result for occlusion, fast motion, scene cuts and motion blur.
+- **Integrity:** expected model SHA-256 is `76e4cef9ab42fa7dd4e8f6e4aba47462051e3faa969e4bca6479784fbab0ac6f`.
+- **References:** [RIFE v4.9 ONNX model card and provenance](https://huggingface.co/edgetools/rife), [Practical-RIFE upstream licence and model notes](https://github.com/hzwer/Practical-RIFE), [ONNX Runtime WebGPU documentation](https://onnxruntime.ai/docs/tutorials/web/ep-webgpu.html).
+- **Status:** implementation branch only; do not claim production availability until CI, browser acceptance and a real model inference test pass.
