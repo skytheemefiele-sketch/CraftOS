@@ -15,3 +15,6 @@
 .ai-character-profile textarea { resize: vertical; }
 .ai-character-profile .ai-object-actions { margin-top: 4px; }
 .ai-character-profile .ai-object-actions button { flex: 1 1 140px; }
+
+.ai-frame-interpolation { border-color: rgba(90, 180, 255, .32); }
+.ai-frame-interpolation .ai-secondary-button { width: 100%; }
