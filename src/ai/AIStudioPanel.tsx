@@ -5,6 +5,7 @@ import { getAssetUrl, listAssets, type CraftAsset } from '../api';
 import { createLocalPoseGuidePatch } from './localPoseGuide';
 import { createLocalPersonCutoutPatch } from './localPersonCutout';
 import { createLocalObjectCutoutPatch, type ObjectPrompt } from './localObjectCutout';
+import { characterProfilePrompt, parseCharacterIdentityProfiles, serializeCharacterIdentityProfiles, type CharacterIdentityProfile } from './characterIdentityProfiles';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
@@ -43,6 +44,14 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   const [referenceAssets, setReferenceAssets] = useState<CraftAsset[]>([]);
   const [referenceAssetUrls, setReferenceAssetUrls] = useState<Record<string,string>>({});
   const [referenceAssetIds, setReferenceAssetIds] = useState<string[]>([]);
+  const [characterProfiles, setCharacterProfiles] = useState<CharacterIdentityProfile[]>([]);
+  const [activeProfileId, setActiveProfileId] = useState('');
+  const [profileName, setProfileName] = useState('');
+  const [profileVisualDescription, setProfileVisualDescription] = useState('');
+  const [profilePalette, setProfilePalette] = useState('');
+  const [profileProportions, setProfileProportions] = useState('');
+  const [profileOutfit, setProfileOutfit] = useState('');
+  const [profileFeatures, setProfileFeatures] = useState('');
   const [poseReferenceId, setPoseReferenceId] = useState('');
   const [poseBusy, setPoseBusy] = useState(false);
   const [cutoutBusy, setCutoutBusy] = useState(false);
@@ -57,6 +66,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   useEffect(() => {
     if (!open) return;
     let active = true;
+    try { if (active) setCharacterProfiles(parseCharacterIdentityProfiles(window.localStorage.getItem('craftos.character-identity-profiles.v1'))); } catch { if (active) setCharacterProfiles([]); }
     listAssets().then(async items=>{
       const images=items.filter(item=>item.upload_status==='ready'&&item.mime_type.startsWith('image/')).slice(0,24);
       const urls=await Promise.all(images.map(async item=>{try{return [item.id,await getAssetUrl(item.id)] as const;}catch{return [item.id,''] as const;}}));
@@ -95,7 +105,13 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     if (!projectId || projectRevision === null) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
     if (prompt.trim().length < 10) { setError('Describe the artwork or action in at least 10 characters.'); return; }
     setBusy(true); setError(''); setNotice(''); setJob(null); setAppliedJobId(null);
-    try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim(), characterReferenceIds: referenceAssetIds, selection: selectionContext })); }
+    try {
+      const profile = characterProfiles.find(item => item.id === activeProfileId);
+      const profileRefs = profile?.referenceAssetIds || [];
+      const refs = [...new Set([...profileRefs, ...referenceAssetIds])].slice(0, 12);
+      const anchoredPrompt = [profile ? characterProfilePrompt(profile) : '', prompt.trim()].filter(Boolean).join('\\n\\n');
+      setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: anchoredPrompt, characterReferenceIds: refs, selection: selectionContext }));
+    }
     catch (reason) { setError(friendlyAIError(reason)); }
     finally { setBusy(false); }
   };
@@ -111,6 +127,51 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     } catch (reason) { setError(friendlyAIError(reason)); setNotice(''); }
     finally { setPoseBusy(false); }
   };
+
+  const loadCharacterProfile = (id: string) => {
+    const profile = characterProfiles.find(item => item.id === id);
+    setActiveProfileId(profile?.id || '');
+    setProfileName(profile?.name || '');
+    setProfileVisualDescription(profile?.visualDescription || '');
+    setProfilePalette(profile?.palette || '');
+    setProfileProportions(profile?.proportions || '');
+    setProfileOutfit(profile?.outfit || '');
+    setProfileFeatures(profile?.distinguishingFeatures || '');
+    if (profile) setReferenceAssetIds(current => [...new Set([...profile.referenceAssetIds, ...current])].slice(0, 12));
+  };
+  const saveCharacterProfile = () => {
+    try {
+      const existing = characterProfiles.find(item => item.id === activeProfileId);
+      const profile: CharacterIdentityProfile = {
+        id: existing?.id || (globalThis.crypto?.randomUUID?.() || 'character-' + Date.now().toString(36)),
+        name: profileName.trim(),
+        visualDescription: profileVisualDescription,
+        palette: profilePalette,
+        proportions: profileProportions,
+        outfit: profileOutfit,
+        distinguishingFeatures: profileFeatures,
+        referenceAssetIds: referenceAssetIds.slice(0, 12),
+        updatedAt: Date.now()
+      };
+      const next = [...characterProfiles.filter(item => item.id !== profile.id), profile].sort((a,b) => a.name.localeCompare(b.name));
+      window.localStorage.setItem('craftos.character-identity-profiles.v1', serializeCharacterIdentityProfiles(next));
+      setCharacterProfiles(next);
+      setActiveProfileId(profile.id);
+      setNotice('Character profile saved on this device. Its visual rules and selected references will be included in future AI briefs.');
+      setError('');
+    } catch (reason) { setError(friendlyAIError(reason)); }
+  };
+  const deleteCharacterProfile = () => {
+    if (!activeProfileId) return;
+    const next = characterProfiles.filter(item => item.id !== activeProfileId);
+    try {
+      window.localStorage.setItem('craftos.character-identity-profiles.v1', serializeCharacterIdentityProfiles(next));
+      setCharacterProfiles(next);
+      loadCharacterProfile('');
+      setNotice('Character profile deleted from this device.');
+    } catch (reason) { setError(friendlyAIError(reason)); }
+  };
+
   const addObjectPrompt = (event: MouseEvent<HTMLImageElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
@@ -168,6 +229,33 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
       </div> : <p className="ai-task-hint">No uploaded image references are available yet. You can still ask AI to create new characters from your brief.</p>}
       <p className="ai-task-hint">Choose up to 12 images. The provider receives short-lived secure links; your original assets remain unchanged.</p>
       </>}
+
+      <section className="ai-job-card ai-character-profile">
+        <div className="ai-job-title"><strong>Character identity profiles</strong><span>{characterProfiles.length} saved</span></div>
+        <p className="ai-task-hint">Save a character's defining appearance and reference images, then reuse the same identity rules in later AI tasks. Profiles are stored locally in this browser; they are not synced to other devices yet.</p>
+        <label className="ai-field-label" htmlFor="ai-character-profile-select">Load a saved character</label>
+        <select id="ai-character-profile-select" value={activeProfileId} onChange={event=>loadCharacterProfile(event.target.value)}>
+          <option value="">New character profile</option>
+          {characterProfiles.map(profile=><option key={profile.id} value={profile.id}>{profile.name}</option>)}
+        </select>
+        <label className="ai-field-label" htmlFor="ai-character-profile-name">Character name</label>
+        <input id="ai-character-profile-name" maxLength={80} value={profileName} onChange={event=>setProfileName(event.target.value)} placeholder="e.g. Amara"/>
+        <label className="ai-field-label" htmlFor="ai-character-profile-visual">Face, hair and overall appearance</label>
+        <textarea id="ai-character-profile-visual" rows={2} maxLength={1200} value={profileVisualDescription} onChange={event=>setProfileVisualDescription(event.target.value)} placeholder="Describe face shape, skin/fur tone, hair, eyes and silhouette."/>
+        <label className="ai-field-label" htmlFor="ai-character-profile-palette">Fixed colour palette</label>
+        <input id="ai-character-profile-palette" maxLength={1200} value={profilePalette} onChange={event=>setProfilePalette(event.target.value)} placeholder="Main colours and accent colours"/>
+        <label className="ai-field-label" htmlFor="ai-character-profile-proportions">Body proportions and silhouette</label>
+        <textarea id="ai-character-profile-proportions" rows={2} maxLength={1200} value={profileProportions} onChange={event=>setProfileProportions(event.target.value)} placeholder="Height, build, head-to-body ratio and distinctive silhouette."/>
+        <label className="ai-field-label" htmlFor="ai-character-profile-outfit">Clothing and accessories</label>
+        <textarea id="ai-character-profile-outfit" rows={2} maxLength={1200} value={profileOutfit} onChange={event=>setProfileOutfit(event.target.value)} placeholder="Clothing, footwear, jewellery and recurring accessories."/>
+        <label className="ai-field-label" htmlFor="ai-character-profile-features">Distinctive identifying details</label>
+        <textarea id="ai-character-profile-features" rows={2} maxLength={1200} value={profileFeatures} onChange={event=>setProfileFeatures(event.target.value)} placeholder="Scars, markings, patterns, birthmarks or signature details."/>
+        <div className="ai-object-actions">
+          <button type="button" className="ai-secondary-button" disabled={!profileName.trim()} onClick={saveCharacterProfile}>Save character profile</button>
+          <button type="button" className="ai-secondary-button" disabled={!activeProfileId} onClick={deleteCharacterProfile}>Delete</button>
+        </div>
+        {activeProfileId && <p className="ai-task-hint">Active profile is included in the next AI brief with its selected reference images. This is a prompt-based consistency aid, not a trained identity model.</p>}
+      </section>
       {taskType==='component_edit' && <p className="ai-panel-note"><Sparkles size={15}/><span>Target: frame {selectionContext.frame+1}, layer {selectionContext.layerId||'none'}, {selectionContext.strokeIndices.length} selected strokes. The provider must return a separate editable result; the original stays intact.</span></p>}
       <label className="ai-field-label" htmlFor="ai-prompt">Creative brief</label>
       <textarea id="ai-prompt" rows={6} maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe the characters, action, setting, art style, camera and timing. For animation, ask for individual editable drawings rather than a flattened video."/>
