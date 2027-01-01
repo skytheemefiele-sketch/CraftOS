@@ -50,7 +50,7 @@ const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
   { value: 'storyboard', label: 'Storyboard', hint: 'Break a scene brief into editable shots and action beats.' }
 ];
 
-export default function AIStudioPanel({ open, projectId, projectRevision, documentWidth, documentHeight, durationFrames, selectionContext, onPatch, onInterpolateFrames, onGeneratedAudio, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; documentWidth: number; documentHeight: number; durationFrames: number; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onInterpolateFrames: (frame: number) => Promise<{ backend: 'webgpu' | 'wasm'; modelWidth: number; modelHeight: number }>; onGeneratedAudio: (blob: Blob, filename: string, markerLabel: string) => Promise<void>; onClose: () => void }) {
+export default function AIStudioPanel({ open, projectId, projectRevision, documentWidth, documentHeight, durationFrames, selectionContext, onPatch, onInterpolateFrames, onGeneratedAudio, hasExistingAudio, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; documentWidth: number; documentHeight: number; durationFrames: number; hasExistingAudio: boolean; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onInterpolateFrames: (frame: number) => Promise<{ backend: 'webgpu' | 'wasm'; modelWidth: number; modelHeight: number }>; onGeneratedAudio: (blob: Blob, filename: string, markerLabel: string) => Promise<void>; onClose: () => void }) {
   const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
   const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
   const [prompt, setPrompt] = useState('');
@@ -75,6 +75,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   const [voiceId, setVoiceId] = useState<KokoroVoice>('af_heart');
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('');
+  const [replaceExistingAudio, setReplaceExistingAudio] = useState(false);
   const [objectPromptMode, setObjectPromptMode] = useState<'positive'|'negative'>('positive');
   const [objectPrompts, setObjectPrompts] = useState<ObjectPrompt[]>([]);
   const [busy, setBusy] = useState(false);
@@ -181,6 +182,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     } catch (reason) { setError(friendlyAIError(reason)); }
   };
   const generateVoice = async () => {
+    if (hasExistingAudio && !replaceExistingAudio) { setError('This scene already has an audio track. Confirm replacement before generating a new voice track.'); return; }
     if (voiceText.trim().length < 10) { setError('Add at least 10 characters of dialogue.'); return; }
     setVoiceBusy(true); setError(''); setNotice(''); setVoiceStatus('Loading the local voice runtime and model (about 90 MB of model weights on first use)…');
     try {
@@ -263,16 +265,17 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
       <p className="ai-task-hint">{selected.hint}</p>
       <section className="ai-job-card ai-kokoro-voice">
         <div className="ai-job-title"><strong>Local character voice</strong><span>On-device TTS</span></div>
-        <p className="ai-task-hint">Generate dialogue audio in this browser and add it to the current scene's audio track. The model and runtime download on first use; your dialogue text is not sent to a hosted inference provider.</p>
+        <p className="ai-task-hint">Generate dialogue audio in this browser and place it on the current scene's single audio track at the selected frame. The model and runtime download on first use; your dialogue text is not sent to a hosted inference provider.</p>
         <label className="ai-field-label" htmlFor="ai-kokoro-voice">English voice preset</label>
         <select id="ai-kokoro-voice" value={voiceId} onChange={event=>setVoiceId(event.target.value as KokoroVoice)}>
           {KOKORO_VOICES.map(voice=><option key={voice.id} value={voice.id}>{voice.label}</option>)}
         </select>
         <label className="ai-field-label" htmlFor="ai-kokoro-dialogue">Character dialogue</label>
         <textarea id="ai-kokoro-dialogue" rows={4} maxLength={1200} value={voiceText} onChange={event=>setVoiceText(event.target.value)} placeholder="Write the line you want the character to speak…"/>
+        {hasExistingAudio && <label className="ai-task-hint ai-voice-replace"><input type="checkbox" checked={replaceExistingAudio} onChange={event=>setReplaceExistingAudio(event.target.checked)}/> Replace the existing audio track. Its current audio will be overwritten.</label>}
         <p className="ai-task-hint">About 90 MB of quantized model weights plus runtime/voice files on first use. English presets are American and British only; no Nigerian/African English voice is included yet. This uses preset voices, not voice cloning.</p>
         {voiceStatus && <p className="ai-task-hint" role="status">{voiceStatus}</p>}
-        <button type="button" className="ai-secondary-button" disabled={voiceBusy || voiceText.trim().length<10} onClick={()=>void generateVoice()}>
+        <button type="button" className="ai-secondary-button" disabled={voiceBusy || voiceText.trim().length<10 || (hasExistingAudio && !replaceExistingAudio)} onClick={()=>void generateVoice()}>
           {voiceBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Generate and add to audio track
         </button>
       </section>
