@@ -10,7 +10,6 @@ export type CharacterIdentityProfile = {
   updatedAt: number;
 };
 
-const STORAGE_KEY = 'craftos.character-identity-profiles.v1';
 const MAX_PROFILES = 50;
 const MAX_TEXT = 1200;
 
