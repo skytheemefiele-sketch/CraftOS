@@ -160,8 +160,8 @@ This is a useful character cutout helper, not a replacement for SAM/SAM2 interac
 
 ## 9. Browser-local Kokoro character voice
 
-- **Model:** `onnx-community/Kokoro-82M-v1.0-ONNX`, revision `468588286ebb2dd77c25b9771e5d165896538cce`, using the q8 quantized path (about 90 MB of model weights).
-- **Runtime:** `kokoro-js` 1.2.1 loaded from a version-pinned ESM CDN URL; it uses Transformers.js and ONNX Runtime Web. The adapter prefers WebGPU when an adapter is available and falls back to WASM if WebGPU setup or synthesis fails.
+- **Model:** `onnx-community/Kokoro-82M-v1.0-ONNX`, revision `468588286ebb2dd77c25b9771e5d165896538cce`, using the q8 quantized path (92.4 MB; SHA-256 `fbae9257e1e05ffc727e951ef9b9c98418e6d79f1c9b6b13bd59f5c9028a1478`).
+- **Runtime:** `kokoro-js` 1.2.1 loaded from a version-pinned ESM CDN URL; it uses Transformers.js and ONNX Runtime Web. The adapter uses q8 WASM for predictable memory and download size. The upstream library recommends fp32 for WebGPU, but the fp32 ONNX weights are 326 MB versus 92.4 MB for q8, so WebGPU fp32 is intentionally not selected on the free-first path.
 - **Licences:** `kokoro-js` is Apache-2.0; the ONNX model and original Kokoro-82M weights are Apache-2.0. Keep the upstream attribution and licence links in this registry.
 - **Privacy and cost:** synthesis runs in the user's browser. The model, voice assets and runtime are downloaded on first use, but dialogue text and generated audio are not sent to CraftOS or a hosted inference provider.
 - **Workflow:** generated PCM is encoded as a WAV file and placed on the current scene's single audio track at the selected timeline frame. A start marker is added. Replacing existing audio requires explicit confirmation.
