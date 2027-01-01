@@ -3,6 +3,7 @@ import type { AIProjectPatch } from './contracts';
 
 const MODEL_URL = 'https://huggingface.co/litert-community/MediaPipe-InteractiveSegmenter-MagicTouch/resolve/main/interactive_segmentation.task';
 type InteractiveMask = { width: number; height: number; getAsFloat32Array(): Float32Array; close?: () => void };
+type InteractiveResult = { confidenceMasks?: InteractiveMask[]; categoryMask?: InteractiveMask };
 export type ObjectPrompt = { x: number; y: number; mode: 'positive' | 'negative' };
 
 function makeId(prefix: string): string { return prefix + '-' + crypto.randomUUID(); }
@@ -89,17 +90,31 @@ export async function createLocalObjectCutoutPatch(
   if (image.naturalWidth * image.naturalHeight > 24_000_000) throw new Error('object_cutout_source_image_too_large');
   const vision = await FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm');
   const segmenter = await InteractiveSegmenter.createFromOptions(vision, {
-    baseOptions: { modelAssetPath: MODEL_URL, delegate: 'CPU' }
+    baseOptions: { modelAssetPath: MODEL_URL, delegate: 'CPU' },
+    outputConfidenceMasks: true,
+    outputCategoryMask: false
   });
   try {
-    segmenter.setImage(image);
-    const mask = segmenter.segment(prompts.map(prompt => ({
-      brushMode: prompt.mode === 'positive' ? 1 : 2,
-      point: [{ x: prompt.x, y: prompt.y }],
-      isCompleted: true
-    }))) as unknown as InteractiveMask;
-    try {
-      return interactiveMaskToPatch(image, mask, width, height, baseRevision, frame);
-    } finally { mask.close?.(); }
+    let maskWidth = 0;
+    let maskHeight = 0;
+    let positiveMask: Float32Array | null = null;
+    let negativeMask: Float32Array | null = null;
+    for (const prompt of prompts) {
+      const result = segmenter.segment(image, { keypoint: { x: prompt.x, y: prompt.y } }) as InteractiveResult;
+      const mask = result.confidenceMasks?.[0] || result.categoryMask;
+      if (!mask) throw new Error('interactive_object_mask_unavailable');
+      try {
+        if (!maskWidth) { maskWidth = mask.width; maskHeight = mask.height; }
+        if (mask.width !== maskWidth || mask.height !== maskHeight) throw new Error('inconsistent_interactive_mask_dimensions');
+        const values = Float32Array.from(mask.getAsFloat32Array());
+        const target = prompt.mode === 'positive' ? (positiveMask ||= new Float32Array(values.length)) : (negativeMask ||= new Float32Array(values.length));
+        for (let i = 0; i < values.length; i += 1) target[i] = Math.max(target[i], values[i]);
+      } finally { mask.close?.(); }
+    }
+    if (!positiveMask) throw new Error('object_segmentation_positive_prompt_required');
+    const combined = negativeMask
+      ? Float32Array.from(positiveMask, (value, index) => value * (1 - negativeMask![index]))
+      : positiveMask;
+    return interactiveMaskToPatch(image, { width: maskWidth, height: maskHeight, getAsFloat32Array: () => combined }, documentWidth, documentHeight, baseRevision, frame);
   } finally { segmenter.close(); }
 }
