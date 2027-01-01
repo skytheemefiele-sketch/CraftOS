@@ -24,6 +24,8 @@ test('AI job creation is authenticated, verified, rate-limited and guarded by ad
   assert.match(server, /config\.ai_jobs_enabled===true\|\|config\.ai_jobs_enabled==='true'/);
   assert.match(server, /Number\(config\.daily_gpu_spend_cap\)>0/);
   assert.match(server, /resolveAIProviderConfig\(\)/);
+  assert.match(server, /requireAIProviderVerification/);
+  assert.match(server, /resolveAIProviderConfig\(\)\.isFree\)return n\(\)/);
   assert.match(server, /project_revision_conflict/);
   assert.match(server, /where id=\$1 and user_id=\$2 and archived_at is null/);
 });
