@@ -36,7 +36,10 @@ function friendlyAIError(reason: unknown): string {
     kokoro_synthesis_failed: 'The local voice model could not generate this dialogue. Try a shorter line or another voice.',
     kokoro_text_too_short: 'Add a little more dialogue. The voice model is less natural on very short lines.',
     kokoro_text_too_long: 'Keep each generated dialogue block under 1,200 characters.',
-    kokoro_voice_not_supported: 'Choose one of the available English voice presets.'
+    kokoro_voice_not_supported: 'Choose one of the available English voice presets.',
+    kokoro_audio_output_invalid: 'The local voice model returned an invalid audio result.',
+    invalid_kokoro_audio: 'The local voice model returned an unsupported audio format.',
+    kokoro_audio_too_long: 'The generated dialogue exceeds the three-minute safety limit.'
   };
   return messages[code] || code.replaceAll('_',' ');
 }
