@@ -13,6 +13,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error('cutout_reference_image_load_failed'));
+    image.crossOrigin = 'anonymous';
     image.src = url;
   });
 }
