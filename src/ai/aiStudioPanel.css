@@ -18,3 +18,6 @@
 
 .ai-frame-interpolation { border-color: rgba(90, 180, 255, .32); }
 .ai-frame-interpolation .ai-secondary-button { width: 100%; }
+
+.ai-kokoro-voice .ai-voice-replace { display: flex; align-items: flex-start; gap: 8px; }
+.ai-kokoro-voice .ai-voice-replace input { width: auto; margin-top: 2px; }
