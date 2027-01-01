@@ -1,74 +1,72 @@
-# CraftFish hosting and ChatGPT connection plan
+# CraftFish hosting and ChatGPT connection
 
-Status: CraftFish has a separate Render free-tier public prototype and a connected CraftOS MCP tool. No paid resource, persistent disk, OAuth provider, or existing CraftOS service has been created or changed.
+## Current deployment
 
-## Target architecture
+- Render service: `craftfish-public` (free web service).
+- MCP endpoint: `https://craftfish-public.onrender.com/mcp`.
+- Deployment source: the CraftOS repository's `craftfish/` directory.
+- Transport: FastMCP Streamable HTTP.
+- Public mode is unauthenticated by design. Treat the endpoint as public.
+- Free Render instances sleep while idle and use ephemeral storage. Do not rely on browser profiles, cookies, SQLite checkpoints, or local files surviving sleep, restart, or redeploy.
 
-CraftFish should be a dedicated CraftOS service, not a process bolted into the existing CraftOS web server.
+A plain GET to `/mcp` may return HTTP 406 because Streamable HTTP expects MCP negotiation headers and an initialize request. That response alone is not an MCP connection test.
 
-- **CraftFish MCP web service:** FastMCP streamable HTTP at `/mcp`, in its own Render web service.
-- **Browser runtime:** Patchright Chromium with one active service instance.
-- **ChatGPT orchestration:** ChatGPT supplies the reasoning and action plan and uses CraftFish's direct browser tools; a second hosted LLM is not required.
-- **CraftOS integration:** Other CraftOS services can call the same restricted service API after service-to-service authentication is added.
+## Public-mode tool boundary
 
-Keep existing CraftOS Render services unchanged.
+When `CRAFTFISH_PUBLIC_MODE=true`, CraftFish registers only:
 
-## Free-plan decision and limitations
+- `web_search(query, max_results)`
+- `web_fetch(url)`
 
-The user explicitly chose to keep CraftFish on Render's free plan. Do not create or upgrade to a paid service or add a paid disk.
+The public endpoint does **not** register browser controls, browser profiles, task execution, resume/cancel operations, or the LLM planner. This keeps the unauthenticated endpoint limited to public research.
 
-Render free web services have an ephemeral filesystem, no persistent disk, limited memory, and sleep when idle. Therefore:
-- Chromium profiles, Google sign-in sessions, cookies, and SQLite task checkpoints cannot be relied on to survive restarts, redeploys, or service suspension.
-- A free instance is not a reliable persistent browser host and may run out of memory on Chromium pages.
-- Free hosting can be used for a stateless MCP/API prototype or lightweight public search/fetch after production authentication is implemented. It must not be presented as a durable TinyFish replacement.
-- Do not store user credentials, browser profiles, or session cookies in ephemeral service storage as if they were durable.
-- The service must report its degraded/ephemeral mode clearly and avoid promising session persistence.
+Public `web_fetch`:
+- is restricted to `CRAFTFISH_ALLOWED_DOMAINS` (exact hosts and subdomains);
+- rejects private, loopback, link-local, credential-bearing and nonstandard-port URLs;
+- validates every redirect;
+- accepts HTML/plain text only;
+- caps response bodies at 5 MB and extracted text at 30,000 characters;
+- disables environment proxy inheritance.
 
-## Production blockers before any public deployment
+DNS preflight alone cannot completely prevent DNS rebinding. A production deployment still needs outbound network egress controls. Public users must not send private URLs, account links, credentials, tokens, or sensitive content.
 
-The current CraftFish runtime is a limited unauthenticated prototype, not ready for sensitive or production use:
+## Local browser automation
 
-1. The static bearer-token verifier is development-only. FastMCP documents static token verification as unsuitable for production because tokens are stored in plaintext.
-2. Public HTTP binding is enabled only by the explicit `CRAFTFISH_PUBLIC_MODE=true` prototype flag; it has no authentication and is restricted to non-sensitive public browsing.
-3. The CLI login handoff only works with a visible local desktop. A hosted browser needs a protected remote login surface so the user can complete sign-in without sending passwords through ChatGPT.
-4. Browser tools allow page inspection and non-password actions. Password fields are blocked from MCP fill/press operations.
-5. A production ChatGPT connection needs OAuth 2.1 or supported OpenAI-managed mTLS, with discovery metadata, PKCE, issuer/audience checks, token expiry/refresh, and TLS. Preserve CraftOS's existing identity system; do not silently replace it.
-6. The browser domain allowlist must be explicitly configured. Leave it empty until approved sites are chosen.
+Run CraftFish in local/private mode (`CRAFTFISH_PUBLIC_MODE=false`) with a local stdio MCP client to use the constrained planner and direct Patchright browser controls. The local mode supports persistent profiles and human-visible login handoff. Keep profiles, cookies, and the SQLite database on a trusted machine with appropriate OS permissions and disk encryption.
 
-No deployment should bypass these controls simply to make a free URL available.
+Do not expose local browser controls on the unauthenticated public endpoint. Hosted multi-user browser automation requires authentication, per-user profile isolation, audit trails, request limits, and a protected human login handoff.
 
-## ChatGPT connection requirements
+## ChatGPT connection
 
-OpenAI documents custom MCP connections for supported ChatGPT Business and Enterprise/Edu web workspaces, subject to workspace permissions. The user must create and approve the connection in ChatGPT; CraftFish cannot silently install itself into this conversation. The current conversation does not have a verified live CraftFish MCP connection, so do not claim that it is connected.
+A private plugin can connect to the verified Streamable HTTP endpoint using `mcp.json`:
 
-When the authenticated endpoint is ready, the user can add the custom MCP server from ChatGPT's Plugins / custom MCP connection flow if that capability is available in their workspace. Otherwise, use a supported secure tunnel if available. Never ask the user to paste passwords or browser cookies into chat.
+```json
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "craftfish": {
+      "type": "streamable-http",
+      "url": "https://craftfish-public.onrender.com/mcp"
+    }
+  }
+}
+```
 
-Sources:
-- Render pricing and free service details: https://render.com/pricing
-- Render persistent disks: https://render.com/docs/disks
-- Render service types: https://render.com/docs/service-types
-- ChatGPT custom MCP connection setup: https://help.openai.com/en/articles/12584461-connecting-custom-mcp-servers-in-chatgpt
-- OpenAI MCP endpoint/authentication requirements: https://developers.openai.com/plugins/build/mcp-server
-- OpenAI OAuth 2.1 requirements: https://developers.openai.com/plugins/build/auth
+The user must explicitly install/connect the private plugin in ChatGPT. Creating a plugin does not silently attach it to an existing conversation. After connection, verify that only `web_search` and `web_fetch` are exposed before claiming success.
 
-## Next implementation steps
+This public connector is for public web research only. It does not provide browser automation, private-account access, login, or authenticated multi-tenant service access. A production browser-automation connector needs OAuth 2.1 (or a supported OpenAI-managed mTLS flow), issuer/audience validation, tenant isolation, token expiry/refresh, and TLS.
 
-1. Implement and test production-grade OAuth 2.1 against CraftOS's existing user/session identity, or use a supported OpenAI-managed mTLS path.
-2. Add a free-tier deployment profile that is stateless by design, disables hosted browser profile persistence, and exposes health/ephemeral-mode diagnostics.
-3. Add a protected, short-lived browser login handoff only if a safe free-tier-compatible design can be demonstrated; otherwise keep interactive browser login local.
-4. Deploy only after the public auth boundary is verified. Do not spend money or upgrade the Render plan.
-5. Connect it in ChatGPT only after the endpoint and account/workspace support are confirmed by the user.
+## Free-plan constraints
 
-## Current maturity
+- Do not upgrade the Render service or add a paid disk.
+- Expect cold starts and idle sleep.
+- Do not promise durable profile/session persistence.
+- Keep public data handling explicit and disclose that fetched page content is untrusted input.
+- Respect site terms, robots.txt, rate limits, and applicable law.
 
-The branch contains the self-hosted MCP foundation, public URL fetch hardening, browser allowlist enforcement, persistent local profiles, SQLite task checkpoints, and direct ChatGPT-driven browser tools. Its Render free-tier prototype is deployed at `https://craftfish-public.onrender.com/mcp`. The public mode is unauthenticated and must be limited to public, non-sensitive browsing; login/OAuth hosts and routes are now blocked in public mode. Latest verified PR #9 CI run passed on commit `05974a98c8a64168001539dfb8356579c4205b39`. The code is not production-authenticated and is not yet a verified TinyFish replacement.
+## Verification status
 
-
-## Free-tier unauthenticated prototype decision (2026-12-30)
-
-CraftFish is intentionally separate from CraftOS user authentication for the first connection test. Its Render free-tier deployment uses explicit `CRAFTFISH_PUBLIC_MODE=true`, no bearer token, and a strict domain allowlist. This is a public unauthenticated endpoint: do not store credentials, log into Google, or use any private account through it. Free filesystem state is ephemeral; profiles and task state may disappear on sleep/restart/redeploy. The service is intended only for public research and non-sensitive browser workflows. The user must add the public MCP URL to ChatGPT using the account's custom MCP/app connection UI; the assistant cannot silently attach a new MCP server to the current chat. No paid resources, persistent disk, or existing CraftOS service changes are authorized.
-
-
-## Public-mode browser restrictions (2026-12-30)
-
-The unauthenticated public prototype now rejects common authentication hosts (Google Accounts, Microsoft sign-in, OpenAI auth) and login/sign-in/OAuth/authorization/checkpoint routes before navigation, including redirects and subresource requests. The same policy applies to direct browser controls and the constrained task runner. This is a defence-in-depth restriction only: it does not replace authentication, tenant isolation, or outbound network controls. Keep private-account workflows on a trusted local instance with authentication until a proper OAuth boundary is implemented.
+- The Render service is deployed and its FastMCP process has been observed starting successfully.
+- HTTP GET to `/mcp` returned 406, consistent with an endpoint awaiting MCP negotiation; this is not a successful MCP initialize handshake.
+- The source branch has unit tests for domain restrictions, public-mode tool exposure, response limits, and browser security controls.
+- A live ChatGPT plugin connection has **not** yet been verified. Do not describe CraftFish as connected to this assistant until the user completes the plugin connection and tool discovery succeeds.
