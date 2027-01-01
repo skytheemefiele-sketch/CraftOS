@@ -1,0 +1,73 @@
+# CraftFish hosting and ChatGPT connection
+
+## Current deployment
+
+- Render service: `craftfish-public` (free web service).
+- MCP endpoint: `https://craftfish-public.onrender.com/mcp`.
+- Deployment source: the CraftOS repository's `craftfish/` directory.
+- Transport: FastMCP Streamable HTTP.
+- Public mode is unauthenticated by design. Treat the endpoint as public.
+- Free Render instances sleep while idle and use ephemeral storage. Do not rely on browser profiles, cookies, SQLite checkpoints, or local files surviving sleep, restart, or redeploy.
+
+A plain GET to `/mcp` may return HTTP 406 because Streamable HTTP expects MCP negotiation headers and an initialize request. That response alone is not an MCP connection test.
+
+## Public-mode tool boundary
+
+When `CRAFTFISH_PUBLIC_MODE=true`, CraftFish registers only:
+
+- `web_search(query, max_results)`
+- `web_fetch(url)`
+
+The public endpoint does **not** register browser controls, browser profiles, task execution, resume/cancel operations, or the LLM planner. This keeps the unauthenticated endpoint limited to public research.
+
+Public `web_fetch`:
+- is restricted to `CRAFTFISH_ALLOWED_DOMAINS` (exact hosts and subdomains);
+- rejects private, loopback, link-local, credential-bearing and nonstandard-port URLs;
+- validates every redirect;
+- accepts HTML/plain text only;
+- caps response bodies at 5 MB and extracted text at 30,000 characters;
+- applies a shared 60-requests-per-minute process limit;
+- disables environment proxy inheritance.
+
+DNS preflight alone cannot completely prevent DNS rebinding. A production deployment still needs outbound network egress controls. Public users must not send private URLs, account links, credentials, tokens, or sensitive content.
+
+## Local browser automation
+
+Run CraftFish in local/private mode (`CRAFTFISH_PUBLIC_MODE=false`) with a local stdio MCP client to use the constrained planner and direct Patchright browser controls. The local mode supports persistent profiles and human-visible login handoff. Keep profiles, cookies, and the SQLite database on a trusted machine with appropriate OS permissions and disk encryption.
+
+Do not expose local browser controls on the unauthenticated public endpoint. Hosted multi-user browser automation requires authentication, per-user profile isolation, audit trails, request limits, and a protected human login handoff.
+
+## ChatGPT connection
+
+A private plugin can connect to the verified Streamable HTTP endpoint using `mcp.json`:
+
+```json
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "craftfish": {
+      "type": "streamable-http",
+      "url": "https://craftfish-public.onrender.com/mcp"
+    }
+  }
+}
+```
+
+The user must explicitly install/connect the private plugin in ChatGPT. Creating a plugin does not silently attach it to an existing conversation. After connection, verify that only `web_search` and `web_fetch` are exposed before claiming success.
+
+This public connector is for public web research only. It does not provide browser automation, private-account access, login, or authenticated multi-tenant service access. A production browser-automation connector needs OAuth 2.1 (or a supported OpenAI-managed mTLS flow), issuer/audience validation, tenant isolation, token expiry/refresh, and TLS.
+
+## Free-plan constraints
+
+- Do not upgrade the Render service or add a paid disk.
+- Expect cold starts and idle sleep.
+- Do not promise durable profile/session persistence.
+- Keep public data handling explicit and disclose that fetched page content is untrusted input.
+- Respect site terms, robots.txt, rate limits, and applicable law.
+
+## Verification status
+
+- The Render service is deployed and its FastMCP process has been observed starting successfully.
+- HTTP GET to `/mcp` returned 406, consistent with an endpoint awaiting MCP negotiation; this is not a successful MCP initialize handshake.
+- The source branch has unit tests for domain restrictions, public-mode tool exposure, response limits, and browser security controls.
+- A live ChatGPT plugin connection has **not** yet been verified. Do not describe CraftFish as connected to this assistant until the user completes the plugin connection and tool discovery succeeds.
