@@ -119,7 +119,7 @@ export function paddedFrameDimensions(sourceWidth:number,sourceHeight:number,max
 }
 
 export function buildRifeInterpolationPatch(input:{frame:number;durationFrames:number;baseRevision:number;rasterDataUrl:string;layerId:string;celId:string;exposureId:string;patchId:string}):AIProjectPatch {
-  if(!Number.isInteger(input.frame)||input.frame<=0||input.frame>=input.durationFrames-1||!Number.isInteger(input.baseRevision)||input.baseRevision<1||
+  if(!Number.isInteger(input.frame)||!Number.isInteger(input.durationFrames)||input.durationFrames<3||input.frame<=0||input.frame>=input.durationFrames-1||!Number.isInteger(input.baseRevision)||input.baseRevision<1||
      !/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/.test(input.rasterDataUrl)||input.rasterDataUrl.length>11*1024*1024||
      [input.layerId,input.celId,input.exposureId,input.patchId].some(id=>typeof id!=='string'||!id.trim()))throw new Error('invalid_interpolation_patch');
   return {
@@ -164,8 +164,8 @@ async function prepareFrame(blob: Blob): Promise<PreparedFrame> {
 export async function interpolateRifeFrames(first: Blob, second: Blob, documentWidth: number, documentHeight: number): Promise<{ blob: Blob; backend: 'webgpu' | 'wasm'; modelWidth: number; modelHeight: number }> {
   if (!(first instanceof Blob) || !(second instanceof Blob) ||
       !Number.isInteger(documentWidth) || !Number.isInteger(documentHeight) ||
-      documentWidth < 1 || documentHeight < 1 || documentWidth > 8192 || documentHeight > 8192) {
-    throw new Error('invalid_interpolation_input');
+      documentWidth < 1 || documentHeight < 1 || documentWidth > 8192 || documentHeight > 8192 || documentWidth * documentHeight > 4_500_000) {
+    throw new Error(documentWidth * documentHeight > 4_500_000 ? 'interpolation_output_too_large' : 'invalid_interpolation_input');
   }
   const [a, b] = await Promise.all([prepareFrame(first), prepareFrame(second)]);
   if (a.width !== b.width || a.height !== b.height || a.contentWidth !== b.contentWidth || a.contentHeight !== b.contentHeight) {
