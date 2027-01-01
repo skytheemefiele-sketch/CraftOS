@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, CheckCircle2, Clapperboard, LoaderCircle, Sparkles, X } from 'lucide-react';
 import { cancelAIJob, createAIJob, getAICapabilities, getAIJob, type AICapabilities } from './client';
 import { getAssetUrl, listAssets, type CraftAsset } from '../api';
+import { createLocalPoseGuidePatch } from './localPoseGuide';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
@@ -32,7 +33,7 @@ const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
   { value: 'storyboard', label: 'Storyboard', hint: 'Break a scene brief into editable shots and action beats.' }
 ];
 
-export default function AIStudioPanel({ open, projectId, projectRevision, selectionContext, onPatch, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onClose: () => void }) {
+export default function AIStudioPanel({ open, projectId, projectRevision, documentWidth, documentHeight, selectionContext, onPatch, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; documentWidth: number; documentHeight: number; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onClose: () => void }) {
   const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
   const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
   const [prompt, setPrompt] = useState('');
@@ -40,6 +41,8 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
   const [referenceAssets, setReferenceAssets] = useState<CraftAsset[]>([]);
   const [referenceAssetUrls, setReferenceAssetUrls] = useState<Record<string,string>>({});
   const [referenceAssetIds, setReferenceAssetIds] = useState<string[]>([]);
+  const [poseReferenceId, setPoseReferenceId] = useState('');
+  const [poseBusy, setPoseBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -51,7 +54,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
     listAssets().then(async items=>{
       const images=items.filter(item=>item.upload_status==='ready'&&item.mime_type.startsWith('image/')).slice(0,24);
       const urls=await Promise.all(images.map(async item=>{try{return [item.id,await getAssetUrl(item.id)] as const;}catch{return [item.id,''] as const;}}));
-      if(active){setReferenceAssets(images);setReferenceAssetUrls(Object.fromEntries(urls.filter(([,url])=>!!url)));}
+      if(active){setReferenceAssets(images);setReferenceAssetUrls(Object.fromEntries(urls.filter(([,url])=>!!url)));setPoseReferenceId(current=>current||images[0]?.id||'');}
     }).catch(()=>{if(active){setReferenceAssets([]);setReferenceAssetUrls({});}});
     getAICapabilities().then(value => { if (active) setCapabilities(value); }).catch(() => {
       if (active) setCapabilities({ enabled: false, providerConfigured: false, supportedTasks: [], message: 'AI service status is unavailable.' });
@@ -90,6 +93,18 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
     catch (reason) { setError(friendlyAIError(reason)); }
     finally { setBusy(false); }
   };
+  const createPoseGuide = async () => {
+    if (!projectId || projectRevision === null) { setError('Save this project to the cloud before applying a pose guide.'); return; }
+    const imageUrl = referenceAssetUrls[poseReferenceId];
+    if (!imageUrl) { setError('Choose an uploaded image with a person visible.'); return; }
+    setPoseBusy(true); setError(''); setNotice('Loading the pose model and analysing the selected image on this device…');
+    try {
+      const patch = await createLocalPoseGuidePatch(imageUrl, documentWidth, documentHeight, projectRevision, selectionContext.frame);
+      onPatch(patch);
+      setNotice('Editable pose guide added on a new layer. The source image and existing artwork were not changed.');
+    } catch (reason) { setError(friendlyAIError(reason)); setNotice(''); }
+    finally { setPoseBusy(false); }
+  };
   const cancel = async () => {
     if (!job) return;
     try { await cancelAIJob(job.id); setJob({ ...job, status: 'cancelled' }); }
@@ -104,6 +119,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
         {availableTaskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <p className="ai-task-hint">{selected.hint}</p>
+      {referenceAssets.length > 0 && <section className="ai-job-card"><strong>Local pose guide</strong><p className="ai-task-hint">Extract a rough 2D body landmark skeleton from an uploaded reference. Processing runs in your browser; the image is not sent to the image-generation provider.</p><label className="ai-field-label" htmlFor="ai-pose-reference">Person reference image</label><select id="ai-pose-reference" value={poseReferenceId} onChange={event=>setPoseReferenceId(event.target.value)}>{referenceAssets.map((asset,index)=><option key={asset.id} value={asset.id}>Reference {index+1}</option>)}</select><button type="button" className="ai-secondary-button" disabled={poseBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPoseGuide()}>{poseBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create editable pose guide</button><p className="ai-task-hint">Requires a saved cloud project. Adds a separate vector layer on the current frame; it does not create or deform a character rig.</p></section>}
       {capabilities?.providerMode === 'pollinations' ? <p className="ai-task-hint">Free image generation is enabled. This public endpoint does not support uploaded references or image editing and adds a watermark.</p> : <>
       <div className="ai-reference-heading"><label className="ai-field-label">Character and style references</label><span>{referenceAssetIds.length}/12 selected</span></div>
       {referenceAssets.length ? <div className="ai-reference-grid" aria-label="Uploaded image references">
