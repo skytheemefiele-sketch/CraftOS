@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { AlertCircle, CheckCircle2, Clapperboard, LoaderCircle, Sparkles, X } from 'lucide-react';
 import { cancelAIJob, createAIJob, getAICapabilities, getAIJob, type AICapabilities } from './client';
 import { getAssetUrl, listAssets, type CraftAsset } from '../api';
@@ -111,7 +111,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     } catch (reason) { setError(friendlyAIError(reason)); setNotice(''); }
     finally { setPoseBusy(false); }
   };
-  const addObjectPrompt = (event: React.MouseEvent<HTMLImageElement>) => {
+  const addObjectPrompt = (event: MouseEvent<HTMLImageElement>) => {
     const rect = event.currentTarget.getBoundingClientRect();
     const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
     const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
