@@ -107,7 +107,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     setBusy(true); setError(''); setNotice(''); setJob(null); setAppliedJobId(null);
     try {
       const profile = characterProfiles.find(item => item.id === activeProfileId);
-      const profileRefs = profile?.selectedReferenceAssetIds || [];
+      const profileRefs = profile?.referenceAssetIds || [];
       const referenceAssetIds = [...new Set([...profileRefs, ...selectedReferenceAssetIds])].slice(0, 12);
       const anchoredPrompt = [profile ? characterProfilePrompt(profile) : '', prompt.trim()].filter(Boolean).join('\\n\\n');
       setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: anchoredPrompt, characterReferenceIds: referenceAssetIds, selection: selectionContext }));
@@ -137,7 +137,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     setProfileProportions(profile?.proportions || '');
     setProfileOutfit(profile?.outfit || '');
     setProfileFeatures(profile?.distinguishingFeatures || '');
-    if (profile) setReferenceAssetIds(current => [...new Set([...profile.selectedReferenceAssetIds, ...current])].slice(0, 12));
+    if (profile) setReferenceAssetIds(current => [...new Set([...profile.referenceAssetIds, ...current])].slice(0, 12));
   };
   const saveCharacterProfile = () => {
     try {
@@ -150,7 +150,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
         proportions: profileProportions,
         outfit: profileOutfit,
         distinguishingFeatures: profileFeatures,
-        selectedReferenceAssetIds: selectedReferenceAssetIds.slice(0, 12),
+        referenceAssetIds: selectedReferenceAssetIds.slice(0, 12),
         updatedAt: Date.now()
       };
       const next = [...characterProfiles.filter(item => item.id !== profile.id), profile].sort((a,b) => a.name.localeCompare(b.name));
