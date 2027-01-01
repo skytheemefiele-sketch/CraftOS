@@ -46,3 +46,24 @@ def test_server_refuses_public_http_without_domain_allowlist(monkeypatch, tmp_pa
 
     with pytest.raises(RuntimeError, match="CRAFTFISH_ALLOWED_DOMAINS"):
         server.main()
+
+
+def test_public_mode_exposes_only_read_only_research_tools(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    sys.modules.pop("craftfish.server", None)
+    server = importlib.import_module("craftfish.server")
+
+    assert set(server.mcp._tool_manager._tools) == {"web_search", "web_fetch"}
+    assert not hasattr(server, "browser")
+    assert not hasattr(server, "agent")
+
+
+def test_local_mode_registers_browser_automation_tools(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "false")
+    sys.modules.pop("craftfish.server", None)
+    server = importlib.import_module("craftfish.server")
+
+    assert {"web_search", "web_fetch", "run_browser_task", "browser_open", "browser_navigate"}.issubset(
+        set(server.mcp._tool_manager._tools)
+    )
