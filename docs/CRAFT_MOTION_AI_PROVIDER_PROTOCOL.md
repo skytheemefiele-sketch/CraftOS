@@ -6,17 +6,17 @@
 
 ## 1. Transport and security
 
-CraftOS server calls the configured provider using the existing `GPU_ENDPOINT_URL` and `GPU_ENDPOINT_TOKEN` secrets. The provider endpoint must be HTTPS in production. The browser only calls authenticated CraftOS routes.
+CraftOS server calls the configured provider using `GPU_ENDPOINT_URL`. Set `AI_PROVIDER_MODE=pollinations` for the built-in no-key Pollinations Classic illustration adapter, `AI_PROVIDER_MODE=free` for another verified no-billing endpoint, or `AI_PROVIDER_MODE=metered` for the existing token-protected, credit- and spend-cap-controlled path. The provider endpoint must be HTTPS in production. The browser only calls authenticated CraftOS routes.
 
 - Submit: `POST {GPU_ENDPOINT_URL}/jobs`
 - Poll: `GET {GPU_ENDPOINT_URL}/jobs/{providerJobId}`
-- Authorization: `Bearer {GPU_ENDPOINT_TOKEN}`
+- Authorization: `Bearer {GPU_ENDPOINT_TOKEN}` when a token is configured (required in metered mode; optional in free mode).
 - Requests have a 20-second submission timeout; polling has a 15-second timeout.
 - Provider IDs are opaque strings. Never accept arbitrary provider credentials from clients.
 - Output URLs must be HTTPS. The server ignores non-HTTPS output URLs.
 - Provider error text is truncated before storage and display.
 
-## 2. Submit request
+### Free-mode boundary\n\nIn `pollinations` and `free` modes CraftOS does not reserve or settle user AI credits, does not require the credit-hold migration, bypasses the daily GPU spend cap, and sends no Authorization header unless a token was explicitly configured. A valid CraftOS session is still required and the per-user job rate limit remains active. In the free modes, email verification is not required to create/save cloud projects or submit free AI jobs, so these flows do not depend on a configured email-delivery provider. Project-count and storage quotas remain enforced. Metered jobs and other verified-only operations retain email verification. Pollinations mode uses the built-in Classic image endpoint and supports illustration only. It records provider-reported inference cost as zero. This is a CraftOS billing policy, **not proof that the external host is free**. Only point it at a service whose owner and published terms guarantee no billing, no paid fallback and no automatic upgrade. The Pollinations Classic endpoint currently documents one image per 45 seconds per IP, a visible watermark, and output scaled to a 768 x 768 pixel area. Its documentation identifies the backend as Sana but this adapter does not independently verify the checkpoint provenance, model licence, training data or retention policy. Treat it as a free hosted service, not as an approved open-source model or a private inference endpoint; prompts are sent to the external provider. It is an image-only fallback, not a full specialist model suite. Other free hosts may impose quotas, queue delays, sleep, or discontinue GPU access. CraftOS cannot enforce an external host's billing policy.\n\nIn `metered` mode (the default when `AI_PROVIDER_MODE` is unset), a server-side token, positive daily spend cap, task credit prices and credit-hold migration are required.\n\n## 2. Submit request
 
 CraftOS submits a JSON object with the following shape. At provider dispatch time, each user-owned reference asset ID is resolved to a short-lived signed HTTPS URL; raw storage keys and provider credentials are never exposed to the browser.
 
@@ -96,7 +96,7 @@ The provider must return a `projectPatch` matching the contract in `src/ai/contr
 - `baseRevision` must equal the revision supplied at submission.
 - `representation` must be `native-vector`, `native-raster`, or `hybrid` for an imported editable patch. `reference-only` remains preview-only.
 - `addLayers` must contain new, empty native layer definitions.
-- `addCels` contains native drawing cels and exposures to append to existing or newly created layers. Vector cels contain strokes/meshes; raster cels contain a bounded PNG/JPEG/WebP `rasterDataUrl` data URL (maximum 11 MiB encoded) and empty vector arrays.
+- `addCels` contains native drawing cels and exposures to append to existing or newly created layers. Vector cels contain strokes/meshes; raster cels contain a bounded PNG/JPEG/WebP `rasterDataUrl` data URL (maximum 11 MiB encoded per cel and 11 MiB aggregate across the complete patch) and empty vector arrays.
 - Cel IDs and exposure IDs must be unique.
 - Frames and holds must fit inside the document duration.
 - Exposure ranges must not overlap existing exposures.
@@ -111,7 +111,7 @@ CraftOS validates the patch again before applying it. A stale patch, invalid ID,
 - `hybrid`: a patch contains both vector cels and raster cels on separate compatible layers.
 - `reference-only`: preview/reference material; never represented as editable artwork. CraftOS does not accept a reference-only or empty patch as a successful AI generation result; the job fails and its credit hold is refunded.
 
-Raster data URLs are bounded and MIME-restricted. Raster cels cannot also contain vector strokes/meshes, and raster cels must target raster layers. A provider must not label a flattened bitmap as native-vector. Raster artwork stays editable as pixels on its own timeline layer; it is not claimed to be vector-editable.
+Raster data URLs are bounded per cel and in aggregate, and MIME-restricted. The complete encoded raster payload across all cels in one patch cannot exceed 11 MiB. Raster cels cannot also contain vector strokes/meshes, and raster cels must target raster layers. A provider must not label a flattened bitmap as native-vector. Raster artwork stays editable as pixels on its own timeline layer; it is not claimed to be vector-editable.
 
 ## 7. Frame-by-frame and scene requirements
 
@@ -137,4 +137,4 @@ The CraftOS branch implements:
 - a browser AI Studio panel for illustration, frame sequence, scene animation, continuation and storyboard tasks;
 - structured patch validation and non-destructive append of native cels/layers.
 
-The repository does **not** yet include a production model provider, a trained animation model, a licensed training dataset, or a provider conformance result. Until a compatible provider is configured, the AI Studio correctly reports that generation is unavailable. A successful provider job that returns no project patch is not imported as editable artwork.
+The repository does **not** yet include a production model provider, a trained animation model, a licensed training dataset, or a provider conformance result. Free mode is supported by the gateway. The built-in Pollinations Classic adapter now handles single-frame illustration and returns a native-raster project patch; the wider specialist suite still needs separate providers and conformance testing. Until a compatible provider is configured, the AI Studio correctly reports that generation is unavailable. A successful provider job that returns no project patch is not imported as editable artwork.

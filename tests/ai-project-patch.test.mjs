@@ -67,6 +67,32 @@ test('scene plan validates shot bounds and duplicate IDs', () => {
   assert.throws(() => contracts.validateScenePlan(scene), /invalid_scene_shot/);
 });
 
+test('scene plan rejects unknown character references and invalid camera transforms', () => {
+  const scene = { schemaVersion: 1, id: 'scene', title: 'Forest chase', fps: 24, durationFrames: 48,
+    characterReferences: [], notes: [],
+    shots: [{ id: 'shot-1', title: 'Run', description: 'Boy runs', startFrame: 0, durationFrames: 24,
+      characterIds: ['missing-character'], propIds: [] }] };
+  assert.throws(() => contracts.validateScenePlan(scene), /invalid_scene_shot/);
+  scene.shots[0].characterIds = [];
+  scene.shots[0].camera = { x: 0, y: 0, zoom: 0, rotation: 0 };
+  assert.throws(() => contracts.validateScenePlan(scene), /invalid_scene_camera/);
+});
+
+test('scene plan rejects duplicate character IDs and oversized plans', () => {
+  const character = { id: 'hero', name: 'Hero', referenceAssetIds: [], canonicalTraits: ['blue jacket'], version: 1 };
+  const scene = { schemaVersion: 1, id: 'scene', title: 'Forest chase', fps: 24, durationFrames: 48,
+    characterReferences: [character, { ...character }], notes: [],
+    shots: [{ id: 'shot-1', title: 'Run', description: 'Hero runs', startFrame: 0, durationFrames: 24,
+      characterIds: ['hero'], propIds: [] }] };
+  assert.throws(() => contracts.validateScenePlan(scene), /duplicate_scene_character_reference/);
+  scene.characterReferences = [];
+  scene.shots = Array.from({ length: 201 }, (_, index) => ({
+    id: 'shot-' + index, title: 'Shot', description: 'A bounded shot', startFrame: 0, durationFrames: 1,
+    characterIds: [], propIds: []
+  }));
+  assert.throws(() => contracts.validateScenePlan(scene), /scene_plan_limits_exceeded/);
+});
+
 test('character reference requires explicit versioned reference assets', () => {
   assert.throws(() => contracts.validateCharacterReference({ id: 'hero', name: 'Hero', referenceAssetIds: [], canonicalTraits: [], version: 0 }), /invalid_character_reference/);
 });
@@ -129,4 +155,45 @@ test('AI patch rejects empty editable output', () => {
   const empty = patch();
   empty.addCels = [];
   assert.throws(() => patches.applyAIProjectPatch(document(), empty, 3), /invalid_ai_project_patch/);
+});
+
+
+test('AI patch enforces an aggregate raster payload limit across cels', () => {
+  const rasterDataUrl = 'data:image/png;base64,' + 'A'.repeat(6 * 1024 * 1024);
+  const value = {
+    ...patch(),
+    representation: 'native-raster',
+    addCels: [0, 1].map(index => ({
+      layerId: 'raster',
+      cel: { id: 'raster-cel-' + index, layerId: 'raster', strokes: [], meshes: [], rasterDataUrl },
+      exposure: { id: 'raster-exposure-' + index, frame: index * 2, sourceCelId: 'raster-cel-' + index, hold: 1 }
+    }))
+  };
+  assert.throws(() => contracts.validateAIProjectPatch(value), /ai_patch_raster_payload_too_large/);
+});
+
+
+test('Pollinations native-raster layer patch is accepted as a new editable layer', () => {
+  const source = document();
+  const layerId = 'pollinations-layer';
+  const celId = 'pollinations-cel';
+  const raster = 'data:image/png;base64,aGVsbG8=';
+  const value = {
+    schemaVersion: 1, id: 'pollinations-patch', baseRevision: 3,
+    representation: 'native-raster', operation: 'Generate illustration',
+    addLayers: [{
+      id: layerId, name: 'AI Illustration (Pollinations)', visible: true, locked: false,
+      opacity: 1, blendMode: 'normal', type: 'raster', parentId: null, cels: [], exposures: []
+    }],
+    addCels: [{
+      layerId,
+      cel: { id: celId, layerId, strokes: [], meshes: [], rasterDataUrl: raster },
+      exposure: { id: 'pollinations-exposure', frame: 0, sourceCelId: celId, hold: 1 }
+    }]
+  };
+  const result = patches.applyAIProjectPatch(source, value, 3);
+  assert.equal(result.layers.length, 2);
+  assert.equal(result.layers[1].type, 'raster');
+  assert.equal(result.layers[1].cels[0].rasterDataUrl, raster);
+  assert.equal(source.layers.length, 1, 'original document remains unchanged');
 });

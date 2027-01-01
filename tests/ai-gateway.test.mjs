@@ -7,12 +7,28 @@ const panel = await readFile(new URL('../src/ai/AIStudioPanel.tsx', import.meta.
 const admin = await readFile(new URL('../src/AdminPanel.tsx', import.meta.url), 'utf8');
 const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const providerDoc = await readFile(new URL('../docs/CRAFT_MOTION_AI_PROVIDER_PROTOCOL.md', import.meta.url), 'utf8');
+const providerContract = await readFile(new URL('../server/aiProviderContract.js', import.meta.url), 'utf8');
 
-test('AI job creation is authenticated, verified, rate-limited and guarded by admin spend controls', () => {
-  assert.match(server, /app\.post\('\/api\/ai\/jobs',auth,requireVerifiedEmail,userActionLimit\('ai-job'/);
+
+
+test('free AI provider mode permits tokenless HTTPS inference and bypasses metered credit holds', () => {
+  assert.match(server, /provider\.isFree\|\|creditsReady/);
+  assert.match(server, /if\(!provider\.isFree\)await reserveAIJobCredits/);
+  assert.match(server, /provider\.isFree\?0/);
+  assert.match(server, /provider\.isFree\?Number\.MAX_SAFE_INTEGER/);
+  assert.match(server, /if\(provider\.token\)providerHeaders\.Authorization/);
+});
+
+test('AI job creation is authenticated and rate-limited; metered jobs retain verification and spend controls', () => {
+  assert.match(server, /app\.post\('\/api\/ai\/jobs',auth,requireAIProviderVerification,userActionLimit\('ai-job'/);
   assert.match(server, /config\.ai_jobs_enabled===true\|\|config\.ai_jobs_enabled==='true'/);
   assert.match(server, /Number\(config\.daily_gpu_spend_cap\)>0/);
-  assert.match(server, /GPU_ENDPOINT_URL&&process\.env\.GPU_ENDPOINT_TOKEN/);
+  assert.match(server, /resolveAIProviderConfig\(\)/);
+  assert.match(server, /requireAIProviderVerification/);
+  assert.match(server, /requireFreeWorkspaceVerification/);
+  assert.match(server, /app\.post\('\/api\/projects',auth,requireFreeWorkspaceVerification,db/);
+  assert.match(server, /app\.put\('\/api\/projects\/:id',auth,requireFreeWorkspaceVerification,db/);
+  assert.match(server, /resolveAIProviderConfig\(\)\.isFree\)return n\(\)/);
   assert.match(server, /project_revision_conflict/);
   assert.match(server, /where id=\$1 and user_id=\$2 and archived_at is null/);
 });
@@ -37,6 +53,11 @@ test('AI Studio supports scene, frame-by-frame and continuation tasks and requir
   assert.match(server, /characterReferences/);
   assert.match(server, /getSignedUrl\(b2/);
   assert.match(panel, /Apply editable result/);
+  assert.match(panel, /capabilities\.creditsRequired !== false/);
+  assert.match(panel, /Free inference: no CraftOS credits are charged/);
+  assert.match(panel, /availableTaskOptions/);
+  assert.match(panel, /projectPreview/);
+  assert.match(panel, /previewUrl/);
   assert.match(app, /applyAIProjectPatch/);
   assert.match(app, /projectRevision=\{cloudRevision\}/);
 });
@@ -54,9 +75,10 @@ test('AI generation uses transactional per-task credit holds and refunds termina
   assert.match(server, /to_regclass\('public\.ai_job_credit_holds'\)/);
   assert.match(server, /insufficient_ai_credits/);
   assert.match(server, /hasValidAIProviderPatch/);
-  assert.match(server, /'native-vector','native-raster','hybrid'/);
-  assert.match(server, /data:image/);
-  assert.match(server, /patch\.addCels\.length===0/);
+  assert.match(providerContract, /native-vector.*native-raster.*hybrid/s);
+  assert.match(providerContract, /data:image/);
+  assert.match(providerContract, /patch\.addCels\.length\s*===\s*0/);
+  assert.match(providerContract, /MAX_PATCH_RASTER_BYTES/);
   assert.match(server, /provider_missing_or_invalid_editable_project_patch/);
   assert.match(server, /ai_task_credit_costs/);
   const migration = await readFile(new URL('../db/migrations/012_ai_job_credit_holds.sql', import.meta.url), 'utf8');

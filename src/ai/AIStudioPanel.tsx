@@ -16,7 +16,9 @@ function friendlyAIError(reason: unknown): string {
     project_revision_conflict: 'This project changed after the request was prepared. Save the latest version and try again.',
     character_reference_asset_not_found: 'One of the selected reference images is no longer available.',
     character_reference_storage_not_configured: 'Reference image storage is not configured for provider access.',
-    select_a_layer_before_component_edit: 'Select a drawing layer before requesting a component edit.'
+    select_a_layer_before_component_edit: 'Select a drawing layer before requesting a component edit.',
+    pollinations_only_supports_illustration: 'The free image endpoint currently supports illustration only.',
+    pollinations_free_limit_retry_after_45: 'The free image service is rate-limited. Please wait at least 45 seconds before trying another image.'
   };
   return messages[code] || code.replaceAll('_',' ');
 }
@@ -58,6 +60,10 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
   }, [open]);
 
   useEffect(() => {
+    if (capabilities?.supportedTasks.length && !capabilities.supportedTasks.includes(taskType)) setTaskType(capabilities.supportedTasks[0]);
+  }, [capabilities, taskType]);
+
+  useEffect(() => {
     if (!open || !job || !['queued','submitted','running'].includes(job.status)) return;
     let active = true;
     const timer = window.setInterval(() => {
@@ -69,9 +75,12 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
   }, [open, job?.id, job?.status]);
 
   if (!open) return null;
-  const selected = taskOptions.find(item => item.value === taskType)!;
+  const availableTaskOptions = taskOptions.filter(item => !capabilities?.supportedTasks?.length || capabilities.supportedTasks.includes(item.value));
+  const selected = availableTaskOptions.find(item => item.value === taskType) || taskOptions[0];
   const taskCost = capabilities?.taskCosts?.[taskType] ?? 0;
   const projectPatch = job?.projectPatch;
+  const projectPreview = projectPatch?.addCels.find(item => typeof item.cel.rasterDataUrl === 'string')?.cel.rasterDataUrl as string | undefined;
+  const previewUrl = job?.outputUrl || projectPreview;
   const editablePatch = !!projectPatch && ['native-vector','native-raster','hybrid'].includes(projectPatch.representation) && projectPatch.addCels.length > 0;
   const submit = async () => {
     if (!projectId || projectRevision === null) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
@@ -92,9 +101,10 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
     <div className="ai-panel-body">
       <label className="ai-field-label" htmlFor="ai-task-type">What are you creating?</label>
       <select id="ai-task-type" value={taskType} onChange={event => setTaskType(event.target.value as AITaskType)}>
-        {taskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        {availableTaskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <p className="ai-task-hint">{selected.hint}</p>
+      {capabilities?.providerMode === 'pollinations' ? <p className="ai-task-hint">Free image generation is enabled. This public endpoint does not support uploaded references or image editing and adds a watermark.</p> : <>
       <div className="ai-reference-heading"><label className="ai-field-label">Character and style references</label><span>{referenceAssetIds.length}/12 selected</span></div>
       {referenceAssets.length ? <div className="ai-reference-grid" aria-label="Uploaded image references">
         {referenceAssets.map((asset,index)=><button key={asset.id} type="button" className={'ai-reference-tile'+(referenceAssetIds.includes(asset.id)?' selected':'')} aria-pressed={referenceAssetIds.includes(asset.id)} aria-label={'Reference image '+(index+1)} onClick={()=>setReferenceAssetIds(current=>current.includes(asset.id)?current.filter(id=>id!==asset.id):current.length<12?[...current,asset.id]:current)}>
@@ -103,23 +113,25 @@ export default function AIStudioPanel({ open, projectId, projectRevision, select
         </button>)}
       </div> : <p className="ai-task-hint">No uploaded image references are available yet. You can still ask AI to create new characters from your brief.</p>}
       <p className="ai-task-hint">Choose up to 12 images. The provider receives short-lived secure links; your original assets remain unchanged.</p>
+      </>}
       {taskType==='component_edit' && <p className="ai-panel-note"><Sparkles size={15}/><span>Target: frame {selectionContext.frame+1}, layer {selectionContext.layerId||'none'}, {selectionContext.strokeIndices.length} selected strokes. The provider must return a separate editable result; the original stays intact.</span></p>}
       <label className="ai-field-label" htmlFor="ai-prompt">Creative brief</label>
       <textarea id="ai-prompt" rows={6} maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe the characters, action, setting, art style, camera and timing. For animation, ask for individual editable drawings rather than a flattened video."/>
       <div className="ai-panel-note"><Clapperboard size={16}/><span>Frame-by-frame output is the target. Character rigs are optional; generated frames must remain reviewable and manually editable.</span></div>
-      {capabilities?.enabled && taskCost<=0 && <p className="ai-panel-warning"><AlertCircle size={15}/> An administrator must configure the credit cost for this task before generation can be enabled.</p>}
-      {taskCost>0 && <p className="ai-task-hint">Credit hold for this task: <strong>{taskCost} credits</strong>. Failed or cancelled jobs are refunded.</p>}
+      {capabilities?.enabled && capabilities.creditsRequired !== false && taskCost<=0 && <p className="ai-panel-warning"><AlertCircle size={15}/> An administrator must configure the credit cost for this task before generation can be enabled.</p>}
+      {capabilities?.creditsRequired !== false && taskCost>0 && <p className="ai-task-hint">Credit hold for this task: <strong>{taskCost} credits</strong>. Failed or cancelled jobs are refunded.</p>}
+      {capabilities?.creditsRequired === false && <p className="ai-task-hint">Free inference: no CraftOS credits are charged. The public service's rate limits apply.</p>}
       {!projectId && <p className="ai-panel-warning"><AlertCircle size={15}/> Save this project to the cloud to submit an AI job.</p>}
       {capabilities && (!capabilities.enabled || !capabilities.providerConfigured) && <p className="ai-panel-warning"><AlertCircle size={15}/>{capabilities.message || (!capabilities.enabled ? 'AI jobs are disabled by the administrator.' : 'No AI generation provider is connected yet.')}</p>}
       {error && <p className="ai-panel-error" role="alert">{error}</p>}{notice && <p className="ai-job-success" role="status">{notice}</p>}
-      <button type="button" className="ai-generate-button" disabled={busy || !capabilities?.enabled || !capabilities.providerConfigured || !projectId || projectRevision===null || taskCost<=0} onClick={() => void submit()}>
+      <button type="button" className="ai-generate-button" disabled={busy || !capabilities?.enabled || !capabilities.providerConfigured || !projectId || projectRevision===null || (capabilities?.creditsRequired !== false && taskCost<=0)} onClick={() => void submit()}>
         {busy ? <LoaderCircle className="ai-spin" size={16}/> : <Sparkles size={16}/>} Start AI task
       </button>
       {job && <section className="ai-job-card" aria-live="polite">
         <div className="ai-job-title"><strong>{taskOptions.find(item=>item.value===job.taskType)?.label || 'AI task'}</strong><span>{job.status}</span></div>
         <div className="ai-job-progress"><span style={{ width: Math.max(0,Math.min(100,job.progress))+'%' }}/></div>
         <small>{job.progress}% complete{job.creditsRequired ? ' · '+job.creditsRequired+' credits held' : ''}</small>
-        {job.outputUrl && <img className="ai-job-preview" src={job.outputUrl} alt="AI generation preview"/>}
+        {previewUrl && <img className="ai-job-preview" src={previewUrl} alt="AI generation preview"/>}
         {job.errorMessage && <p className="ai-panel-error">{job.errorMessage}</p>}
         {job.status==='succeeded' && (editablePatch && projectPatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready. Your existing drawings remain unchanged.</p><p className="ai-task-hint">{projectPatch.addCels.length} new editable cels · {projectPatch.addLayers.length} new layers. Applying creates one undo step; use Ctrl/Cmd+Z to reverse it.</p>{projectPatch.warnings?.map((warning,index)=><p className="ai-task-hint" key={index}>Note: {warning}</p>)}<button type="button" className="ai-generate-button" disabled={appliedJobId===job.id} onClick={()=>{try{onPatch(projectPatch);setAppliedJobId(job.id);setNotice('Editable result applied as a separate undo step. Review it on the canvas, then use Cloud save to persist the updated project.');}catch(reason){setError(friendlyAIError(reason));}}}>{appliedJobId===job.id?'Applied · Undo available':'Apply editable result'}</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without a non-empty editable Craft Motion project patch. The result is not imported as editable artwork.{job.outputUrl && <> <a href={job.outputUrl} target="_blank" rel="noreferrer">Open preview</a></>}</p>)}
         {job.status==='queued' && <button type="button" className="ai-secondary-button" onClick={() => void cancel()}>Cancel task</button>}
