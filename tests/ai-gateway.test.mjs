@@ -9,6 +9,16 @@ const app = await readFile(new URL('../src/App.tsx', import.meta.url), 'utf8');
 const providerDoc = await readFile(new URL('../docs/CRAFT_MOTION_AI_PROVIDER_PROTOCOL.md', import.meta.url), 'utf8');
 const providerContract = await readFile(new URL('../server/aiProviderContract.js', import.meta.url), 'utf8');
 
+
+
+test('free AI provider mode permits tokenless HTTPS inference and bypasses metered credit holds', () => {
+  assert.match(server, /provider\.isFree\|\|creditsReady/);
+  assert.match(server, /if\(!provider\.isFree\)await reserveAIJobCredits/);
+  assert.match(server, /provider\.isFree\?0/);
+  assert.match(server, /provider\.isFree\?Number\.MAX_SAFE_INTEGER/);
+  assert.match(server, /if\(provider\.token\)providerHeaders\.Authorization/);
+});
+
 test('AI job creation is authenticated, verified, rate-limited and guarded by admin spend controls', () => {
   assert.match(server, /app\.post\('\/api\/ai\/jobs',auth,requireVerifiedEmail,userActionLimit\('ai-job'/);
   assert.match(server, /config\.ai_jobs_enabled===true\|\|config\.ai_jobs_enabled==='true'/);
