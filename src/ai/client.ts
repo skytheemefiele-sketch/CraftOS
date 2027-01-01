@@ -4,6 +4,9 @@ import type { AIJob, AITaskType } from './contracts';
 export type AICapabilities = {
   enabled: boolean;
   providerConfigured: boolean;
+  providerMode?: 'free' | 'metered' | 'pollinations';
+  freeInference?: boolean;
+  creditsRequired?: boolean;
   supportedTasks: AITaskType[];
   taskCosts?: Partial<Record<AITaskType, number>>;
   message?: string;
