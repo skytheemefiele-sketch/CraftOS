@@ -16,7 +16,9 @@ function friendlyAIError(reason: unknown): string {
     project_revision_conflict: 'This project changed after the request was prepared. Save the latest version and try again.',
     character_reference_asset_not_found: 'One of the selected reference images is no longer available.',
     character_reference_storage_not_configured: 'Reference image storage is not configured for provider access.',
-    select_a_layer_before_component_edit: 'Select a drawing layer before requesting a component edit.'
+    select_a_layer_before_component_edit: 'Select a drawing layer before requesting a component edit.',
+    pollinations_only_supports_illustration: 'The free image endpoint currently supports illustration only.',
+    pollinations_free_limit_retry_after_45: 'The free image service is rate-limited. Please wait at least 45 seconds before trying another image.'
   };
   return messages[code] || code.replaceAll('_',' ');
 }
