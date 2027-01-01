@@ -171,3 +171,29 @@ test('AI patch enforces an aggregate raster payload limit across cels', () => {
   };
   assert.throws(() => contracts.validateAIProjectPatch(value), /ai_patch_raster_payload_too_large/);
 });
+
+
+test('Pollinations native-raster layer patch is accepted as a new editable layer', () => {
+  const source = document();
+  const layerId = 'pollinations-layer';
+  const celId = 'pollinations-cel';
+  const raster = 'data:image/png;base64,aGVsbG8=';
+  const value = {
+    schemaVersion: 1, id: 'pollinations-patch', baseRevision: 3,
+    representation: 'native-raster', operation: 'Generate illustration',
+    addLayers: [{
+      id: layerId, name: 'AI Illustration (Pollinations)', visible: true, locked: false,
+      opacity: 1, blendMode: 'normal', type: 'raster', parentId: null, cels: [], exposures: []
+    }],
+    addCels: [{
+      layerId,
+      cel: { id: celId, layerId, strokes: [], meshes: [], rasterDataUrl: raster },
+      exposure: { id: 'pollinations-exposure', frame: 0, sourceCelId: celId, hold: 1 }
+    }]
+  };
+  const result = patches.applyAIProjectPatch(source, value, 3);
+  assert.equal(result.layers.length, 2);
+  assert.equal(result.layers[1].type, 'raster');
+  assert.equal(result.layers[1].cels[0].rasterDataUrl, raster);
+  assert.equal(source.layers.length, 1, 'original document remains unchanged');
+});
