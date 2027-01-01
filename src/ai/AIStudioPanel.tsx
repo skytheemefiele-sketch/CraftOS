@@ -109,7 +109,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
       const profile = characterProfiles.find(item => item.id === activeProfileId);
       const profileRefs = profile?.referenceAssetIds || [];
       const referenceAssetIds = [...new Set([...profileRefs, ...selectedReferenceAssetIds])].slice(0, 12);
-      const anchoredPrompt = [profile ? characterProfilePrompt(profile) : '', prompt.trim()].filter(Boolean).join('\\n\\n');
+      const anchoredPrompt = [profile ? characterProfilePrompt(profile) : '', prompt.trim()].filter(Boolean).join('\n\n');
       setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: anchoredPrompt, characterReferenceIds: referenceAssetIds, selection: selectionContext }));
     }
     catch (reason) { setError(friendlyAIError(reason)); }
