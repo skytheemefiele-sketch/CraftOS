@@ -79,9 +79,9 @@ export function interactiveMaskToPatch(
   };
 }
 
-/** Point/stroke-prompted MagicTouch segmentation runs entirely in the browser. */
+/** Point-prompted MagicTouch segmentation runs entirely in the browser. */
 export async function createLocalObjectCutoutPatch(
-  imageUrl: string, prompts: ObjectPrompt[], width: number, height: number, baseRevision: number, frame: number
+  imageUrl: string, prompts: ObjectPrompt[], documentWidth: number, documentHeight: number, baseRevision: number, frame: number
 ): Promise<AIProjectPatch> {
   if (!prompts.length || prompts.length > 64 || prompts.some(p => !Number.isFinite(p.x) || !Number.isFinite(p.y) || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1 || !['positive','negative'].includes(p.mode))) {
     throw new Error('invalid_object_segmentation_prompts');
