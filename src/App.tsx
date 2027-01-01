@@ -2295,7 +2295,6 @@ export default function App() {
     setAudioDataUrl(dataUrl);setAudioName(filename);setAudioOffsetFrames(currentFrame);
     setAudioMarkers(markers.length?markers:[{frame:currentFrame,label:markerLabel.slice(0,64)}]);
     setSaved('local');
-    setCloudError('Generated dialogue and sentence sync markers were added to the scene. Timeline duration was extended to fit the audio. Use Cloud save to persist it.');
   };
 
   const interpolateTimelineFrame=async(frame:number):Promise<{backend:'webgpu'|'wasm';modelWidth:number;modelHeight:number}>=>{
