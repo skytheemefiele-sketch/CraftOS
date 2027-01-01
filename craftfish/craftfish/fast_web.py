@@ -44,6 +44,24 @@ async def _validate_public_url(url: str) -> None:
         raise ValueError("URL host does not resolve exclusively to public IP addresses")
 
 
+def _validate_content_length(value: str | None) -> None:
+    if not value:
+        return
+    try:
+        size = int(value)
+    except ValueError as exc:
+        raise ValueError("Invalid response Content-Length") from exc
+    if size < 0:
+        raise ValueError("Invalid response Content-Length")
+    if size > MAX_FETCH_BYTES:
+        raise ValueError("Response exceeds the 5 MB fetch limit")
+
+
+def _validate_body_size(total_bytes: int) -> None:
+    if total_bytes > MAX_FETCH_BYTES:
+        raise ValueError("Response exceeds the 5 MB fetch limit")
+
+
 def _host_is_allowed(host: str, allowed_domains: set[str] | None) -> bool:
     if allowed_domains is None:
         return True
@@ -96,21 +114,12 @@ async def web_fetch(url: str, allowed_domains: set[str] | None = None) -> dict[s
                 is_html = "text/html" in content_type or "application/xhtml+xml" in content_type
                 if not is_html and "text/plain" not in content_type:
                     raise ValueError(f"Unsupported content type: {content_type}")
-                declared_size = response.headers.get("content-length")
-                if declared_size:
-                    try:
-                        if int(declared_size) > MAX_FETCH_BYTES:
-                            raise ValueError("Response exceeds the 5 MB fetch limit")
-                    except ValueError as exc:
-                        if str(exc) == "Response exceeds the 5 MB fetch limit":
-                            raise
-                        raise ValueError("Invalid response Content-Length") from exc
+                _validate_content_length(response.headers.get("content-length"))
                 chunks: list[bytes] = []
                 total_bytes = 0
                 async for chunk in response.aiter_bytes():
                     total_bytes += len(chunk)
-                    if total_bytes > MAX_FETCH_BYTES:
-                        raise ValueError("Response exceeds the 5 MB fetch limit")
+                    _validate_body_size(total_bytes)
                     chunks.append(chunk)
                 body = b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
                 metadata = trafilatura.extract_metadata(body) if is_html else None
