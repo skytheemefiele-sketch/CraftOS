@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MouseEvent } from 'react';
 import { AlertCircle, CheckCircle2, Clapperboard, LoaderCircle, Sparkles, X } from 'lucide-react';
 import { cancelAIJob, createAIJob, getAICapabilities, getAIJob, type AICapabilities } from './client';
 import { getAssetUrl, listAssets, type CraftAsset } from '../api';
 import { createLocalPoseGuidePatch } from './localPoseGuide';
 import { createLocalPersonCutoutPatch } from './localPersonCutout';
+import { createLocalObjectCutoutPatch, type ObjectPrompt } from './localObjectCutout';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
@@ -45,6 +46,9 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   const [poseReferenceId, setPoseReferenceId] = useState('');
   const [poseBusy, setPoseBusy] = useState(false);
   const [cutoutBusy, setCutoutBusy] = useState(false);
+  const [objectCutoutBusy, setObjectCutoutBusy] = useState(false);
+  const [objectPromptMode, setObjectPromptMode] = useState<'positive'|'negative'>('positive');
+  const [objectPrompts, setObjectPrompts] = useState<ObjectPrompt[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -107,6 +111,26 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     } catch (reason) { setError(friendlyAIError(reason)); setNotice(''); }
     finally { setPoseBusy(false); }
   };
+  const addObjectPrompt = (event: MouseEvent<HTMLImageElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (event.clientX - rect.left) / rect.width));
+    const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
+    setObjectPrompts(current => current.length < 64 ? [...current, { x, y, mode: objectPromptMode }] : current);
+    setError('');
+  };
+  const createObjectCutout = async () => {
+    if (!projectId || projectRevision === null) { setError('Save this project to the cloud before applying an object cutout.'); return; }
+    const imageUrl = referenceAssetUrls[poseReferenceId];
+    if (!imageUrl) { setError('Choose an uploaded reference image.'); return; }
+    if (!objectPrompts.some(point => point.mode === 'positive')) { setError('Add at least one positive point inside the object you want to select.'); return; }
+    setObjectCutoutBusy(true); setError(''); setNotice('Loading MagicTouch and segmenting the selected object on this device…');
+    try {
+      const patch = await createLocalObjectCutoutPatch(imageUrl, objectPrompts, documentWidth, documentHeight, projectRevision, selectionContext.frame);
+      onPatch(patch);
+      setNotice('Selected object added as a separate editable raster layer. The original image remains unchanged.');
+    } catch (reason) { setError(friendlyAIError(reason)); setNotice(''); }
+    finally { setObjectCutoutBusy(false); }
+  };
   const createPersonCutout = async () => {
     if (!projectId || projectRevision === null) { setError('Save this project to the cloud before applying a person cutout.'); return; }
     const imageUrl = referenceAssetUrls[poseReferenceId];
@@ -133,7 +157,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
         {availableTaskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <p className="ai-task-hint">{selected.hint}</p>
-      {referenceAssets.length > 0 && <section className="ai-job-card"><strong>Local pose guide</strong><p className="ai-task-hint">Extract a rough 2D body landmark skeleton from an uploaded reference. Processing runs in your browser; the image is not sent to the image-generation provider.</p><label className="ai-field-label" htmlFor="ai-pose-reference">Person reference image</label><select id="ai-pose-reference" value={poseReferenceId} onChange={event=>setPoseReferenceId(event.target.value)}>{referenceAssets.map((asset,index)=><option key={asset.id} value={asset.id}>Reference {index+1}</option>)}</select><button type="button" className="ai-secondary-button" disabled={poseBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPoseGuide()}>{poseBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create editable pose guide</button><p className="ai-task-hint">Requires a saved cloud project. Adds a separate vector layer on the current frame; it does not create or deform a character rig.</p><button type="button" className="ai-secondary-button" disabled={cutoutBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPersonCutout()}>{cutoutBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create transparent person cutout</button><p className="ai-task-hint">Uses local person/background segmentation. Output is a separate raster layer with transparency; review hair and edge details manually.</p></section>}
+      {referenceAssets.length > 0 && <section className="ai-job-card"><strong>Local pose guide</strong><p className="ai-task-hint">Extract a rough 2D body landmark skeleton from an uploaded reference. Processing runs in your browser; the image is not sent to the image-generation provider.</p><label className="ai-field-label" htmlFor="ai-pose-reference">Person reference image</label><select id="ai-pose-reference" value={poseReferenceId} onChange={event=>setPoseReferenceId(event.target.value)}>{referenceAssets.map((asset,index)=><option key={asset.id} value={asset.id}>Reference {index+1}</option>)}</select><button type="button" className="ai-secondary-button" disabled={poseBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPoseGuide()}>{poseBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create editable pose guide</button><p className="ai-task-hint">Requires a saved cloud project. Adds a separate vector layer on the current frame; it does not create or deform a character rig.</p><button type="button" className="ai-secondary-button" disabled={cutoutBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPersonCutout()}>{cutoutBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create transparent person cutout</button><p className="ai-task-hint">Uses local person/background segmentation. Output is a separate raster layer with transparency; review hair and edge details manually.</p><div className="ai-object-segmenter"><strong>Interactive object cutout</strong><p className="ai-task-hint">Choose a point mode, then click the object in the preview. Add positive points inside the object and negative points on areas to exclude.</p><div className="ai-object-modes"><button type="button" className={objectPromptMode==='positive'?'selected':''} aria-pressed={objectPromptMode==='positive'} onClick={()=>setObjectPromptMode('positive')}>+ Select</button><button type="button" className={objectPromptMode==='negative'?'selected':''} aria-pressed={objectPromptMode==='negative'} onClick={()=>setObjectPromptMode('negative')}>− Exclude</button></div>{referenceAssetUrls[poseReferenceId] && <img className="ai-object-prompt-image" src={referenceAssetUrls[poseReferenceId]} alt="Click to mark the object to segment" onClick={addObjectPrompt}/>}<p className="ai-task-hint">{objectPrompts.length} prompt point(s) · {objectPrompts.filter(point=>point.mode==='positive').length} select · {objectPrompts.filter(point=>point.mode==='negative').length} exclude</p><div className="ai-object-actions"><button type="button" className="ai-secondary-button" onClick={()=>setObjectPrompts([])} disabled={!objectPrompts.length || objectCutoutBusy}>Clear points</button><button type="button" className="ai-secondary-button" disabled={objectCutoutBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId] || !objectPrompts.some(point=>point.mode==='positive')} onClick={()=>void createObjectCutout()}>{objectCutoutBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create object cutout</button></div><p className="ai-task-hint">MagicTouch interactive segmentation runs locally in your browser. The model is about 30.5 MB and is downloaded on first use.</p></div></section>}
       {capabilities?.providerMode === 'pollinations' ? <p className="ai-task-hint">Free image generation is enabled. This public endpoint does not support uploaded references or image editing and adds a watermark.</p> : <>
       <div className="ai-reference-heading"><label className="ai-field-label">Character and style references</label><span>{referenceAssetIds.length}/12 selected</span></div>
       {referenceAssets.length ? <div className="ai-reference-grid" aria-label="Uploaded image references">

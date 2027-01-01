@@ -123,3 +123,13 @@ The AI Studio can optionally run Google's MediaPipe Selfie Segmenter in the brow
 - Guardrails: maximum 24 MP source image, 4.5 MP output canvas, and existing 11 MiB patch payload ceiling.
 
 This is a useful character cutout helper, not a replacement for SAM/SAM2 interactive object segmentation or rotoscoping. It introduces no paid inference service or hosted GPU.
+
+
+## 4. Browser-local interactive object segmentation
+
+- **Model:** MediaPipe Interactive Segmenter, MagicTouch bundle from `litert-community/MediaPipe-InteractiveSegmenter-MagicTouch`.
+- **Task:** point/stroke-prompted foreground selection. Positive points select the object; negative points exclude nearby or overlapping regions. The app adds the resulting mask as a separate native-raster layer.
+- **Runtime:** `@mediapipe/tasks-vision` in the browser, CPU delegate. The model bundle is approximately 30.5 MB and is fetched on first use; no image pixels are uploaded to the CraftOS AI provider.
+- **Licence:** the model repository identifies the bundle as Apache-2.0 and links the upstream Google model card. Preserve the model and upstream notices when redistributing; verify the exact artifact and notice files at release time.
+- **Limits:** this is an approximate mask proposal, not semantic object naming or production rotoscoping. Users should add positive and negative points and inspect boundaries. Source artwork is retained; the output is a separate transparent layer.
+- **Status:** implemented in the interactive-object-segmentation feature branch; do not mark production-ready until CI and browser acceptance pass.
