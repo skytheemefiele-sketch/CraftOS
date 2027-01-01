@@ -108,3 +108,18 @@ The CraftOS local pose guide uses the MediaPipe Tasks Vision Pose Landmarker Lit
 - The package and exact model artifact must be rechecked for licence, provenance, and version before commercial release. No training data is collected by this integration.
 
 This is a deliberately small first specialist: it establishes a free, client-side inference path without introducing a hosted GPU bill or sending artwork to another inference provider. It does not replace the future SAM 2 segmentation, temporal tracking, or DWPose evaluation work.
+
+
+## 7. Browser-local person cutout
+
+The AI Studio can optionally run Google's MediaPipe Selfie Segmenter in the browser and add the foreground person as a new transparent raster layer.
+
+- Model: MediaPipe Selfie Segmentation, pinned to the Google-hosted float16 TFLite artifact at `image_segmenter/selfie_segmenter/float16/1/selfie_segmenter.tflite`.
+- Licence: Apache License 2.0 (see the official MediaPipe model card).
+- Runtime: MediaPipe Tasks Vision WASM, CPU delegate, image mode; model and WASM download on first use.
+- Privacy: image pixels are processed locally and are not submitted to the Pollinations endpoint or CraftOS AI job API.
+- Output: a separate native-raster cel with transparent background, fitted within the document bounds. Original source asset and existing cels are not modified.
+- Limits: optimized for prominent human foreground segmentation, not arbitrary object selection, pixel-perfect hair masking, multi-object mattes, or temporal video segmentation. Review edges and refine manually.
+- Guardrails: maximum 24 MP source image, 4.5 MP output canvas, and existing 11 MiB patch payload ceiling.
+
+This is a useful character cutout helper, not a replacement for SAM/SAM2 interactive object segmentation or rotoscoping. It introduces no paid inference service or hosted GPU.

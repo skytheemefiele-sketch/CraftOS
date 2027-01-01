@@ -3,6 +3,7 @@ import { AlertCircle, CheckCircle2, Clapperboard, LoaderCircle, Sparkles, X } fr
 import { cancelAIJob, createAIJob, getAICapabilities, getAIJob, type AICapabilities } from './client';
 import { getAssetUrl, listAssets, type CraftAsset } from '../api';
 import { createLocalPoseGuidePatch } from './localPoseGuide';
+import { createLocalPersonCutoutPatch } from './localPersonCutout';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
@@ -43,6 +44,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   const [referenceAssetIds, setReferenceAssetIds] = useState<string[]>([]);
   const [poseReferenceId, setPoseReferenceId] = useState('');
   const [poseBusy, setPoseBusy] = useState(false);
+  const [cutoutBusy, setCutoutBusy] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -105,6 +107,18 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     } catch (reason) { setError(friendlyAIError(reason)); setNotice(''); }
     finally { setPoseBusy(false); }
   };
+  const createPersonCutout = async () => {
+    if (!projectId || projectRevision === null) { setError('Save this project to the cloud before applying a person cutout.'); return; }
+    const imageUrl = referenceAssetUrls[poseReferenceId];
+    if (!imageUrl) { setError('Choose an uploaded image with a person visible.'); return; }
+    setCutoutBusy(true); setError(''); setNotice('Loading the segmentation model and separating the foreground person on this device…');
+    try {
+      const patch = await createLocalPersonCutoutPatch(imageUrl, documentWidth, documentHeight, projectRevision, selectionContext.frame);
+      onPatch(patch);
+      setNotice('Person cutout added as a separate editable raster layer. The source image remains unchanged.');
+    } catch (reason) { setError(friendlyAIError(reason)); setNotice(''); }
+    finally { setCutoutBusy(false); }
+  };
   const cancel = async () => {
     if (!job) return;
     try { await cancelAIJob(job.id); setJob({ ...job, status: 'cancelled' }); }
@@ -119,7 +133,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
         {availableTaskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <p className="ai-task-hint">{selected.hint}</p>
-      {referenceAssets.length > 0 && <section className="ai-job-card"><strong>Local pose guide</strong><p className="ai-task-hint">Extract a rough 2D body landmark skeleton from an uploaded reference. Processing runs in your browser; the image is not sent to the image-generation provider.</p><label className="ai-field-label" htmlFor="ai-pose-reference">Person reference image</label><select id="ai-pose-reference" value={poseReferenceId} onChange={event=>setPoseReferenceId(event.target.value)}>{referenceAssets.map((asset,index)=><option key={asset.id} value={asset.id}>Reference {index+1}</option>)}</select><button type="button" className="ai-secondary-button" disabled={poseBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPoseGuide()}>{poseBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create editable pose guide</button><p className="ai-task-hint">Requires a saved cloud project. Adds a separate vector layer on the current frame; it does not create or deform a character rig.</p></section>}
+      {referenceAssets.length > 0 && <section className="ai-job-card"><strong>Local pose guide</strong><p className="ai-task-hint">Extract a rough 2D body landmark skeleton from an uploaded reference. Processing runs in your browser; the image is not sent to the image-generation provider.</p><label className="ai-field-label" htmlFor="ai-pose-reference">Person reference image</label><select id="ai-pose-reference" value={poseReferenceId} onChange={event=>setPoseReferenceId(event.target.value)}>{referenceAssets.map((asset,index)=><option key={asset.id} value={asset.id}>Reference {index+1}</option>)}</select><button type="button" className="ai-secondary-button" disabled={poseBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPoseGuide()}>{poseBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create editable pose guide</button><p className="ai-task-hint">Requires a saved cloud project. Adds a separate vector layer on the current frame; it does not create or deform a character rig.</p><button type="button" className="ai-secondary-button" disabled={cutoutBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPersonCutout()}>{cutoutBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create transparent person cutout</button><p className="ai-task-hint">Uses local person/background segmentation. Output is a separate raster layer with transparency; review hair and edge details manually.</p></section>}
       {capabilities?.providerMode === 'pollinations' ? <p className="ai-task-hint">Free image generation is enabled. This public endpoint does not support uploaded references or image editing and adds a watermark.</p> : <>
       <div className="ai-reference-heading"><label className="ai-field-label">Character and style references</label><span>{referenceAssetIds.length}/12 selected</span></div>
       {referenceAssets.length ? <div className="ai-reference-grid" aria-label="Uploaded image references">

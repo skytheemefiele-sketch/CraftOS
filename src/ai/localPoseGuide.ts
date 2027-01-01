@@ -81,6 +81,7 @@ async function loadImage(url: string): Promise<HTMLImageElement> {
     const image = new Image();
     image.onload = () => resolve(image);
     image.onerror = () => reject(new Error('pose_reference_image_load_failed'));
+    image.crossOrigin = 'anonymous';
     image.src = url;
   });
 }
