@@ -94,3 +94,17 @@ The six-hour Colab objective is one reproducible pilot and integration proof, no
 - Kokoro-82M model card: https://huggingface.co/hexgrad/Kokoro-82M
 
 **No model or dataset in this registry is currently a production-approved CraftOS dependency.** The registry is a routing and audit starting point; approval requires pinned revisions, exact artifact terms, runtime benchmarks and successful CraftOS integration tests.
+
+
+## 6. First browser-local specialist integration: pose guide
+
+The CraftOS local pose guide uses the MediaPipe Tasks Vision Pose Landmarker Lite bundle in the browser. It is an optional 2D landmark overlay, not a rigging system or character-identity model.
+
+- The image is loaded from the user's authenticated CraftOS asset URL and passed directly to the browser runtime; this adapter does not upload the image to the image-generation provider.
+- The WASM runtime and model bundle are fetched from their public CDN/storage locations on first use and may be cached by the browser. An internet connection is therefore required for first use.
+- The detector runs with the CPU delegate to avoid assuming WebGPU/GPU support on the user's device.
+- Detected body landmarks are converted into a separate native-vector layer at the current frame. Existing artwork and source assets are not modified.
+- Low-confidence landmarks are omitted. The guide is explicitly approximate and requires artist review; it is not a production-quality segmentation or character tracking solution.
+- The package and exact model artifact must be rechecked for licence, provenance, and version before commercial release. No training data is collected by this integration.
+
+This is a deliberately small first specialist: it establishes a free, client-side inference path without introducing a hosted GPU bill or sending artwork to another inference provider. It does not replace the future SAM 2 segmentation, temporal tracking, or DWPose evaluation work.
