@@ -14,6 +14,8 @@ import { restoreRigBindBones, readLibrary, writeLibrary, instantiateLibraryRig, 
 import { traceScanContours } from './vectorize';
 import { buildWeightedLimbMesh, deformSkinMesh, type SkinBoneTransform } from './skinning';
 import { archiveCloudProject, createCloudProject, createGpuRenderJob, getCloudProject, getGpuRenderJob, listCloudProjects, updateCloudProject, type CloudProject, type GpuRenderJob } from './api';
+import AIStudioPanel from './ai/AIStudioPanel';
+import { applyAIProjectPatch } from './ai/projectPatch';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -96,6 +98,7 @@ export default function App() {
   };
 
   const [showProjectSettings, setShowProjectSettings] = useState(false);
+  const [aiPanelOpen,setAiPanelOpen]=useState(false);
   const spacePanRef = useRef(false);
   const [hydrated, setHydrated] = useState(false);
   const [saved, setSaved] = useState<'saving' | 'saved' | 'cloud' | 'local' | 'error'>('local');
@@ -153,7 +156,8 @@ export default function App() {
   const [imageLayerVersion,setImageLayerVersion]=useState(0);
   useEffect(()=>{
     let live=true;
-    const urls=new Set(layers.map(layer=>layer.imageDataUrl).filter((url):url is string=>!!url));
+    const celRasterUrls=(animationDocument?.layers??[]).flatMap(layer=>layer.cels.map(cel=>cel.rasterDataUrl).filter((url):url is string=>!!url));
+    const urls=new Set([...layers.map(layer=>layer.imageDataUrl).filter((url):url is string=>!!url),...celRasterUrls]);
     for(const url of imageLayerCache.current.keys())if(!urls.has(url))imageLayerCache.current.delete(url);
     for(const url of urls){
       if(imageLayerCache.current.has(url))continue;
@@ -161,7 +165,7 @@ export default function App() {
       image.src=url;
     }
     return()=>{live=false;};
-  },[layers]);
+  },[layers,animationDocument?.layers]);
   const importImageLayer=async(file?:File)=>{
     if(!file)return;
     if(file.size>8*1024*1024){setCloudError('Image must be 8 MB or smaller.');return;}
@@ -582,6 +586,7 @@ export default function App() {
             if(seen.has(identity))continue;
             seen.add(identity);
             ctx.save();ctx.globalAlpha=clamp(onionSettings.drawing.opacity,0,1)/offset;
+            if(cel.rasterDataUrl){const raster=imageLayerCache.current.get(cel.rasterDataUrl);if(raster)ctx.drawImage(raster,0,0,w,h);}
             for(const stroke of cel.strokes)paintStroke(stroke.points,onionSettings.drawing.tint,stroke.width,stroke.fillColor?onionSettings.drawing.tint:undefined,meshForLayerFrame(layer.id,ghostFrame),stroke.opacity,stroke.tip,stroke.texture);
             ctx.restore();
           }
@@ -636,6 +641,10 @@ export default function App() {
       const stackLayer=sampleLayer(studioKeys,currentFrame,rawLayer);
       ctx.save();if(cameraPreview||exporting){const camera=cameraAt(currentFrame),depth=1-(stackLayer.parallax??1);ctx.translate((camera.x-.5)*depth*w,(camera.y-.5)*depth*h);}const tr=stackLayer.layerTransform??identityLayerTransform();ctx.translate(tr.x*w,tr.y*h);ctx.rotate(tr.rotation*Math.PI/180);ctx.scale(tr.scale,tr.scale);ctx.translate(-w/2,-h/2);applyLayerClip(stackLayer);
       drawRasterLayer(stackLayer);
+      const timelineLayer=animationDocument?.layers.find(item=>item.id===stackLayer.id);
+      const timelineExposure=timelineLayer?exposureAtFrame(timelineLayer,currentFrame):null;
+      const timelineCel=timelineLayer&&timelineExposure?timelineLayer.cels.find(item=>item.id===timelineExposure.sourceCelId):undefined;
+      if(timelineCel?.rasterDataUrl)drawRasterLayer({...stackLayer,imageDataUrl:timelineCel.rasterDataUrl,imageTransform:{x:.5,y:.5,scale:1,rotation:0}});
       strokes.filter(stroke=>(stroke.layerId??layers[0]?.id)===stackLayer.id).forEach(stroke => {
       const layerId=stroke.layerId??layers[0]?.id;
       const layer=stackLayer;
@@ -1646,7 +1655,14 @@ export default function App() {
   });
   useEffect(()=>{
     // A new gesture is a new undo step, even when it follows the last one quickly.
-    const beginGesture=()=>flushHistory();
+    const beginGesture=(event:Event)=>{
+      if(event instanceof KeyboardEvent){
+        const target=event.target;
+        if((event.ctrlKey||event.metaKey)&&['z','y'].includes(event.key.toLowerCase()))return;
+        if(target instanceof HTMLElement&&(target.isContentEditable||['INPUT','TEXTAREA','SELECT'].includes(target.tagName)))return;
+      }
+      flushHistory();
+    };
     window.addEventListener('pointerdown',beginGesture,true);
     window.addEventListener('keydown',beginGesture,true);
     return()=>{window.removeEventListener('pointerdown',beginGesture,true);window.removeEventListener('keydown',beginGesture,true);const h=historyRef.current;if(h.timer!==null)window.clearTimeout(h.timer);};
@@ -2244,6 +2260,22 @@ export default function App() {
     setStrokes(items=>items.filter(stroke=>(stroke.layerId??layers[0]?.id)!==layer.id));
   };
 
+  const applyAiProjectPatch=(patch:unknown)=>{
+    if(!animationDocument||cloudRevision===null){setCloudError('Save this project to the cloud before applying an AI result.');return;}
+    try{
+      const next=applyAIProjectPatch(animationDocument,patch,cloudRevision);
+      // Keep the entire AI import as one dedicated undo step, separate from the artist's previous gesture.
+      flushHistory();
+      const scene=animationDocumentFrameToScene(next,makeScene(rig,strokes,keyframes,backgroundImage,scanCleanup,audioDataUrl,audioName,glowEnabled,onionRange,onionOpacity,sceneId,sceneName,layers,effectMode,meshPoints,customRigBinding,showCharacter,documentWidth,documentHeight),currentFrame);
+      setAnimationDocument(next);setLayers(scene.layers??layers);setStrokes(scene.drawings);
+      const added=(patch as {addCels?:Array<{layerId:string}>;addLayers?:Array<{id:string}>});
+      const target=added.addCels?.[0]?.layerId??added.addLayers?.[0]?.id;
+      if(target)setActiveLayerId(target);
+      setCloudError('AI result applied as editable project content. Review it, then use Cloud save to persist the revision.');
+      setSaved('local');
+    }catch(error){setCloudError(error instanceof Error?error.message:'Could not apply the AI project patch.');throw error;}
+  };
+
   return (
     <main className={"app-shell"+(compactWorkspace?" compact-workspace":"")+(layout.focus?" layout-focus":"")+(layout.inspector?"":" layout-no-inspector")+(layout.timeline?"":" layout-no-timeline")+(layout.tools?"":" layout-no-tools")} style={{"--inspector-width":layout.inspectorWidth+"px","--timeline-height":layout.timelineHeight+"px"} as CSSProperties}>
       <div className="rotate-studio" role="region" aria-label="Landscape workspace">
@@ -2257,12 +2289,12 @@ export default function App() {
       <header className="topbar">
         <div className="brand"><div className="brand-mark">C</div><div><strong>CRAFT<span>OS</span></strong><small>CREATIVE OPERATING SYSTEM</small></div></div>
         <div className="project-name"><span className="live-dot" /> Craft Motion <span className="muted">/</span> <input className="scene-name-input" aria-label="Scene name" maxLength={80} value={sceneName} onChange={event=>setSceneName(event.target.value)} /> <span className="chevron">⌄</span></div>
-        <div className="top-actions"><button className="small-action landscape-action" onClick={()=>void enterLandscape()}>Fullscreen</button><div className="layout-control"><button className="small-action" aria-expanded={layoutMenu} onClick={()=>setLayoutMenu(v=>!v)}>Workspace</button>{layoutMenu&&<div className="layout-menu"><strong>Workspace layout</strong><button onClick={()=>setLayout(v=>({...v,focus:!v.focus}))}>{layout.focus?'Exit focus mode':'Focus on canvas'}</button>{(['tools','inspector','timeline'] as const).map(key=><label key={key}><input type="checkbox" checked={layout[key]} onChange={e=>setLayout(v=>({...v,focus:false,[key]:e.target.checked}))}/>{key==='tools'?'Tool rail':key==='inspector'?'Inspector':'Timeline'}</label>)}<label>Inspector width<input type="range" min="220" max="480" value={layout.inspectorWidth} onChange={e=>setLayout(v=>({...v,inspectorWidth:Number(e.target.value)}))}/></label><label>Timeline height<input type="range" min="120" max="480" value={layout.timelineHeight} onChange={e=>setLayout(v=>({...v,timelineHeight:Number(e.target.value)}))}/></label><button onClick={()=>setLayout(defaultLayout)}>Reset layout</button><button onClick={()=>setLayoutMenu(false)}>Done</button></div>}</div>{(layout.focus||!layout.tools||!layout.inspector||!layout.timeline)&&<button className="small-action" onClick={()=>setLayout(v=>({...v,focus:false,tools:true,inspector:true,timeline:true}))}>Restore panels</button>}<button className="mobile-inspector-toggle small-action" aria-controls="studio-inspector" aria-expanded={mobileInspector} onClick={()=>{setLayout(v=>({...v,focus:false,inspector:true}));setMobileInspector(value=>!value);}}>Inspector</button><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
+        <div className="top-actions"><button className="small-action landscape-action" onClick={()=>void enterLandscape()}>Fullscreen</button><div className="layout-control"><button className="small-action" aria-expanded={layoutMenu} onClick={()=>setLayoutMenu(v=>!v)}>Workspace</button>{layoutMenu&&<div className="layout-menu"><strong>Workspace layout</strong><button onClick={()=>setLayout(v=>({...v,focus:!v.focus}))}>{layout.focus?'Exit focus mode':'Focus on canvas'}</button>{(['tools','inspector','timeline'] as const).map(key=><label key={key}><input type="checkbox" checked={layout[key]} onChange={e=>setLayout(v=>({...v,focus:false,[key]:e.target.checked}))}/>{key==='tools'?'Tool rail':key==='inspector'?'Inspector':'Timeline'}</label>)}<label>Inspector width<input type="range" min="220" max="480" value={layout.inspectorWidth} onChange={e=>setLayout(v=>({...v,inspectorWidth:Number(e.target.value)}))}/></label><label>Timeline height<input type="range" min="120" max="480" value={layout.timelineHeight} onChange={e=>setLayout(v=>({...v,timelineHeight:Number(e.target.value)}))}/></label><button onClick={()=>setLayout(defaultLayout)}>Reset layout</button><button onClick={()=>setLayoutMenu(false)}>Done</button></div>}</div>{(layout.focus||!layout.tools||!layout.inspector||!layout.timeline)&&<button className="small-action" onClick={()=>setLayout(v=>({...v,focus:false,tools:true,inspector:true,timeline:true}))}>Restore panels</button>}<button className="mobile-inspector-toggle small-action" aria-controls="studio-inspector" aria-expanded={mobileInspector} onClick={()=>{setLayout(v=>({...v,focus:false,inspector:true}));setMobileInspector(value=>!value);}}>Inspector</button><span className={`save-state ${saved}`}><span />{saved === 'saving' ? 'Saving' : saved === 'saved' ? 'Saved locally' : saved === 'cloud' ? 'Cloud saved' : saved === 'error' ? 'Save issue' : 'Local draft'}</span><button className="small-action ai-open-button" aria-expanded={aiPanelOpen} onClick={()=>setAiPanelOpen(value=>!value)}><Sparkles size={15}/> AI Studio</button><button className="icon-button" aria-label="Help" aria-expanded={showHelp} onClick={()=>setShowHelp(v=>!v)}><CircleHelp size={18}/></button><div className="avatar">S</div></div>
       </header>
 
       {showHelp&&<section className="studio-help" aria-label="Studio help"><strong>Studio controls</strong><label>Workspace density <select aria-label="Workspace density" value={compactWorkspace?"compact":"comfortable"} onChange={e=>changeWorkspaceDensity(e.target.value==="compact")}><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></label><button className="small-action" onClick={()=>setShowHelp(false)}>Close</button><p>Draw with the brush tools. Object Select moves artwork; Rig Select selects bones; Nodes edit vector points; Pose manipulates the selected rig. Setup creates bones. Use the exposure sheet to change drawings and timing.</p><p>Keyboard: V select · B brush · H pan · Space-drag pan · K play/pause · Left/Right step frames · Ctrl/Cmd+Z undo · Ctrl/Cmd+Shift+Z redo · Escape close help.</p><p>Use Backup project to save a portable copy. Cloud features require a configured backend.</p></section>}
       {cloudError&&<div className="studio-status-error" role="alert" style={{position:"fixed",bottom:12,left:12,zIndex:1200,background:"#351d26",color:"#ffe2e8",padding:"10px 14px",borderRadius:8,maxWidth:"min(560px,90vw)"}}>{cloudError} <button className="small-action" onClick={()=>setCloudError("")}>Dismiss</button></div>}
-      <section className="workspace">
+      <AIStudioPanel open={aiPanelOpen} projectId={cloudProjectId} projectRevision={cloudRevision} selectionContext={{layerId:activeLayerId,frame:currentFrame,strokeIndices:selectedStrokeIndices}} onPatch={applyAiProjectPatch} onClose={()=>setAiPanelOpen(false)}/><section className="workspace">
         <aside className="left-rail" aria-label="Animation tools">
 <details className="rail-family" onToggle={event=>{const current=event.currentTarget;if(current.open) current.parentElement?.querySelectorAll<HTMLDetailsElement>("details.rail-family[open]").forEach(other=>{if(other!==current) other.open=false;});}} onKeyDown={event=>{if(event.key==="Escape"){event.currentTarget.open=false;event.currentTarget.querySelector("summary")?.focus();}}}><summary title="Selection tools" aria-label="Selection tools"><Hand size={19}/></summary><div className="rail-flyout" onClick={event=>{if((event.target as HTMLElement).closest('button')) event.currentTarget.closest('details')?.removeAttribute('open');}}><strong>Selection</strong>
           <button className={activeTool === 'select' ? 'rail-button active' : 'rail-button'} onClick={() => setActiveTool('select')} title="Select tool (V)" aria-label="Select tool"><MousePointer2 size={19}/><small>Object</small></button>

@@ -1,0 +1,2 @@
+filename,source_type,source_uri,license,attribution,allowed_uses,split,consent_status,consent_id,tags,caption,evidence_uri,generator
+example_character_001.png,user_opt_in,https://your-source-or-project-record,Explicit written ML training permission,Creator name and attribution,fine_tuning;evaluation,train,granted,consent-record-001,western-cartoon;character-design,Full-body African teenage hero in a western TV cartoon visual style with a blue jacket and natural hairstyle,https://your-consent-evidence-location,

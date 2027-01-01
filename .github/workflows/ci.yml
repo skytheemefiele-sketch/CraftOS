@@ -3,9 +3,9 @@ name: CraftOS CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, craftos/build-2026-12-23, craft-motion-harmony-workspace]
+    branches: [main, craftos/build-2026-12-23, craft-motion-harmony-workspace, craftos-pr6-pr7-implementation]
   pull_request:
-    branches: [main]
+    branches: [main, craftos-pr6-pr7-implementation]
 
 jobs:
   verify:
@@ -15,9 +15,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Set up Python 3.11 for CraftFish
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install CraftFish test dependencies
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        working-directory: craftfish
+        run: python -m pip install -e ".[dev]"
+      - name: CraftFish Python tests
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        working-directory: craftfish
+        run: pytest -q
+      - name: CraftFish lint
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        working-directory: craftfish
+        run: ruff check craftfish tests
       - run: npm install
       - run: node --check server/index.js
       - run: npm test
+      - name: Validate Colab notebook Python syntax and safeguards
+        run: python training/validate_colab_notebooks.py
       - run: npm run typecheck
       - run: npm run build
       - name: Install browser acceptance runtime
@@ -50,7 +69,7 @@ jobs:
           done
           node e2e/workspace-acceptance.mjs
       - name: Hub browser smoke acceptance
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         run: |
           npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-hub-vite.log 2>&1 &
           server=$!
@@ -61,7 +80,7 @@ jobs:
           done
           node e2e/hub-acceptance.mjs
       - name: Production offline shell acceptance
-        if: ${{ !cancelled() }}
+        if: ${{ success() }}
         run: |
           npm run preview -- --host 127.0.0.1 --port 4174 --strictPort > /tmp/craftos-preview.log 2>&1 &
           server=$!

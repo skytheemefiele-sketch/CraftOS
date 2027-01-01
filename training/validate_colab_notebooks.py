@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+"""Static syntax and safety checks for CraftOS Colab notebooks."""
+import ast
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+NOTEBOOKS = [
+    ROOT / "training/colab/craftos_master_ai_model_orchestrator.ipynb",
+    ROOT / "training/colab/craftos_t4_dataset_and_sdxl_lora.ipynb",
+]
+required = {
+    "craftos_master_ai_model_orchestrator.ipynb": [
+        "MODEL_DOWNLOADS=[]",
+        "RUN_SDXL_SMOKE_TRAINING=False",
+        "LICENSE_APPROVED",
+        "validation/test images are excluded",
+        "--resume_from_checkpoint",
+        "drive.mount('/content/drive')",
+        "snapshot_download",
+        "MIN_FREE_DISK_GIB=2.0",
+        "Insufficient Drive space",
+        "refusing download",
+        "RUN_SDXL_FULL_TRAINING = False",
+        "SDXL_FULL_TRAIN_STEPS = 600",
+        "CRAFTOS_FULL_TRAINING_CONFIG",
+        "package_sdxl_for_craftos",
+        "craftos_provider_integration.json",
+        "candidate_not_production",
+        "DATASET_MANIFEST_TEMPLATE = {",
+        "dataset_manifest_template.json",
+        "REPLACE_WITH_64_CHARACTER_SHA256",
+        "CRAFTOS_DRIVE_CONNECTION_CHECK",
+        "connected_and_writable",
+        "Google Drive is not mounted",
+        "APPROVED_MANIFEST = validate_dataset",
+        "APPROVED_MANIFEST=None",
+        "DATASET_RIGHTS_APPROVED=False",
+        "Human dataset-rights approval is required before training.",
+        "commercialTrainingApproved is required for every training asset",
+        "NC/ND or non-commercial/no-derivatives licence is excluded from commercial training",
+        "licence/permission evidenceUri is required",
+    ],
+    "craftos_t4_dataset_and_sdxl_lora.ipynb": [
+        "CARTOONSET_RIGHTS_APPROVED = False",
+        "CARTOONSET_RIGHTS_APPROVED",
+        "--max_train_steps",
+    ],
+}
+
+for path in NOTEBOOKS:
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if data.get("nbformat") != 4 or not isinstance(data.get("cells"), list):
+        raise SystemExit(f"{path.name}: invalid notebook structure")
+    all_source = []
+    for index, cell in enumerate(data["cells"]):
+        if cell.get("cell_type") != "code":
+            continue
+        source = cell.get("source", "")
+        source = "".join(source) if isinstance(source, list) else source
+        try:
+            ast.parse(source, filename=f"{path.name}:cell-{index}")
+        except SyntaxError as exc:
+            raise SystemExit(f"{path.name}:cell-{index}: Python syntax error: {exc}") from exc
+        all_source.append(source)
+    joined = "\n".join(all_source)
+    missing = [marker for marker in required[path.name] if marker not in joined]
+    if missing:
+        raise SystemExit(f"{path.name}: missing required safeguards: {missing}")
+    print(f"PASS {path.name}: {len(all_source)} Python cells parsed; safeguards present")

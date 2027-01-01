@@ -1,0 +1,141 @@
+import { useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, Clapperboard, LoaderCircle, Sparkles, X } from 'lucide-react';
+import { cancelAIJob, createAIJob, getAICapabilities, getAIJob, type AICapabilities } from './client';
+import { getAssetUrl, listAssets, type CraftAsset } from '../api';
+import type { AIJob, AITaskType } from './contracts';
+import './aiStudioPanel.css';
+
+function friendlyAIError(reason: unknown): string {
+  const code = reason instanceof Error ? reason.message : 'ai_request_failed';
+  const messages: Record<string,string> = {
+    insufficient_ai_credits: 'You do not have enough credits for this task. Add credits or choose a lower-cost task.',
+    ai_task_credit_cost_not_configured: 'An administrator has not configured a credit cost for this task yet.',
+    ai_credit_migration_required: 'AI billing setup is not complete. An administrator must apply database migration 012.',
+    ai_provider_not_configured: 'The AI provider is not connected yet.',
+    ai_jobs_disabled: 'AI jobs are currently disabled by the administrator.',
+    project_revision_conflict: 'This project changed after the request was prepared. Save the latest version and try again.',
+    character_reference_asset_not_found: 'One of the selected reference images is no longer available.',
+    character_reference_storage_not_configured: 'Reference image storage is not configured for provider access.',
+    select_a_layer_before_component_edit: 'Select a drawing layer before requesting a component edit.',
+    pollinations_only_supports_illustration: 'The free image endpoint currently supports illustration only.',
+    pollinations_free_limit_retry_after_45: 'The free image service is rate-limited. Please wait at least 45 seconds before trying another image.'
+  };
+  return messages[code] || code.replaceAll('_',' ');
+}
+
+const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
+  { value: 'illustration', label: 'Illustration', hint: 'Create editable artwork from a brief and references.' },
+  { value: 'component_edit', label: 'Edit selection', hint: 'Request a scoped change to selected artwork.' },
+  { value: 'frame_sequence', label: 'Frame sequence', hint: 'Generate individual drawings for a traditional animation sequence.' },
+  { value: 'scene_animation', label: 'Full scene', hint: 'Plan and generate a multi-shot animated scene without requiring rigs.' },
+  { value: 'continuation', label: 'Continue frames', hint: 'Continue from approved drawings while preserving source frames.' },
+  { value: 'storyboard', label: 'Storyboard', hint: 'Break a scene brief into editable shots and action beats.' }
+];
+
+export default function AIStudioPanel({ open, projectId, projectRevision, selectionContext, onPatch, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onClose: () => void }) {
+  const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
+  const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
+  const [prompt, setPrompt] = useState('');
+  const [job, setJob] = useState<AIJob | null>(null);
+  const [referenceAssets, setReferenceAssets] = useState<CraftAsset[]>([]);
+  const [referenceAssetUrls, setReferenceAssetUrls] = useState<Record<string,string>>({});
+  const [referenceAssetIds, setReferenceAssetIds] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [appliedJobId, setAppliedJobId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    listAssets().then(async items=>{
+      const images=items.filter(item=>item.upload_status==='ready'&&item.mime_type.startsWith('image/')).slice(0,24);
+      const urls=await Promise.all(images.map(async item=>{try{return [item.id,await getAssetUrl(item.id)] as const;}catch{return [item.id,''] as const;}}));
+      if(active){setReferenceAssets(images);setReferenceAssetUrls(Object.fromEntries(urls.filter(([,url])=>!!url)));}
+    }).catch(()=>{if(active){setReferenceAssets([]);setReferenceAssetUrls({});}});
+    getAICapabilities().then(value => { if (active) setCapabilities(value); }).catch(() => {
+      if (active) setCapabilities({ enabled: false, providerConfigured: false, supportedTasks: [], message: 'AI service status is unavailable.' });
+    });
+    return () => { active = false; };
+  }, [open]);
+
+  useEffect(() => {
+    if (capabilities?.supportedTasks.length && !capabilities.supportedTasks.includes(taskType)) setTaskType(capabilities.supportedTasks[0]);
+  }, [capabilities, taskType]);
+
+  useEffect(() => {
+    if (!open || !job || !['queued','submitted','running'].includes(job.status)) return;
+    let active = true;
+    const timer = window.setInterval(() => {
+      getAIJob(job.id).then(value => { if (active) setJob(value); }).catch(reason => {
+        if (active) setError(friendlyAIError(reason));
+      });
+    }, 2500);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [open, job?.id, job?.status]);
+
+  if (!open) return null;
+  const availableTaskOptions = taskOptions.filter(item => !capabilities?.supportedTasks?.length || capabilities.supportedTasks.includes(item.value));
+  const selected = availableTaskOptions.find(item => item.value === taskType) || taskOptions[0];
+  const taskCost = capabilities?.taskCosts?.[taskType] ?? 0;
+  const projectPatch = job?.projectPatch;
+  const projectPreview = projectPatch?.addCels.find(item => typeof item.cel.rasterDataUrl === 'string')?.cel.rasterDataUrl as string | undefined;
+  const previewUrl = job?.outputUrl || projectPreview;
+  const editablePatch = !!projectPatch && ['native-vector','native-raster','hybrid'].includes(projectPatch.representation) && projectPatch.addCels.length > 0;
+  const submit = async () => {
+    if (!projectId || projectRevision === null) { setError('Save this project to your cloud workspace before starting an AI job.'); return; }
+    if (prompt.trim().length < 10) { setError('Describe the artwork or action in at least 10 characters.'); return; }
+    setBusy(true); setError(''); setNotice(''); setJob(null); setAppliedJobId(null);
+    try { setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: prompt.trim(), characterReferenceIds: referenceAssetIds, selection: selectionContext })); }
+    catch (reason) { setError(friendlyAIError(reason)); }
+    finally { setBusy(false); }
+  };
+  const cancel = async () => {
+    if (!job) return;
+    try { await cancelAIJob(job.id); setJob({ ...job, status: 'cancelled' }); }
+    catch (reason) { setError(friendlyAIError(reason)); }
+  };
+
+  return <aside className="ai-studio-panel" aria-label="Craft Motion AI Studio">
+    <header className="ai-panel-header"><div><span className="ai-panel-kicker"><Sparkles size={13}/> CRAFT MOTION AI</span><h2>Creative assistant</h2></div><button type="button" className="ai-close" aria-label="Close AI Studio" onClick={onClose}><X size={18}/></button></header>
+    <div className="ai-panel-body">
+      <label className="ai-field-label" htmlFor="ai-task-type">What are you creating?</label>
+      <select id="ai-task-type" value={taskType} onChange={event => setTaskType(event.target.value as AITaskType)}>
+        {availableTaskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+      </select>
+      <p className="ai-task-hint">{selected.hint}</p>
+      {capabilities?.providerMode === 'pollinations' ? <p className="ai-task-hint">Free image generation is enabled. This public endpoint does not support uploaded references or image editing and adds a watermark.</p> : <>
+      <div className="ai-reference-heading"><label className="ai-field-label">Character and style references</label><span>{referenceAssetIds.length}/12 selected</span></div>
+      {referenceAssets.length ? <div className="ai-reference-grid" aria-label="Uploaded image references">
+        {referenceAssets.map((asset,index)=><button key={asset.id} type="button" className={'ai-reference-tile'+(referenceAssetIds.includes(asset.id)?' selected':'')} aria-pressed={referenceAssetIds.includes(asset.id)} aria-label={'Reference image '+(index+1)} onClick={()=>setReferenceAssetIds(current=>current.includes(asset.id)?current.filter(id=>id!==asset.id):current.length<12?[...current,asset.id]:current)}>
+          {referenceAssetUrls[asset.id] ? <img src={referenceAssetUrls[asset.id]} alt=""/> : <span className="ai-reference-placeholder">Image</span>}
+          <span className="ai-reference-check">{referenceAssetIds.includes(asset.id)?'Selected':'Add'}</span>
+        </button>)}
+      </div> : <p className="ai-task-hint">No uploaded image references are available yet. You can still ask AI to create new characters from your brief.</p>}
+      <p className="ai-task-hint">Choose up to 12 images. The provider receives short-lived secure links; your original assets remain unchanged.</p>
+      </>}
+      {taskType==='component_edit' && <p className="ai-panel-note"><Sparkles size={15}/><span>Target: frame {selectionContext.frame+1}, layer {selectionContext.layerId||'none'}, {selectionContext.strokeIndices.length} selected strokes. The provider must return a separate editable result; the original stays intact.</span></p>}
+      <label className="ai-field-label" htmlFor="ai-prompt">Creative brief</label>
+      <textarea id="ai-prompt" rows={6} maxLength={4000} value={prompt} onChange={event => setPrompt(event.target.value)} placeholder="Describe the characters, action, setting, art style, camera and timing. For animation, ask for individual editable drawings rather than a flattened video."/>
+      <div className="ai-panel-note"><Clapperboard size={16}/><span>Frame-by-frame output is the target. Character rigs are optional; generated frames must remain reviewable and manually editable.</span></div>
+      {capabilities?.enabled && capabilities.creditsRequired !== false && taskCost<=0 && <p className="ai-panel-warning"><AlertCircle size={15}/> An administrator must configure the credit cost for this task before generation can be enabled.</p>}
+      {capabilities?.creditsRequired !== false && taskCost>0 && <p className="ai-task-hint">Credit hold for this task: <strong>{taskCost} credits</strong>. Failed or cancelled jobs are refunded.</p>}
+      {capabilities?.creditsRequired === false && <p className="ai-task-hint">Free inference: no CraftOS credits are charged. The public service's rate limits apply.</p>}
+      {!projectId && <p className="ai-panel-warning"><AlertCircle size={15}/> Save this project to the cloud to submit an AI job.</p>}
+      {capabilities && (!capabilities.enabled || !capabilities.providerConfigured) && <p className="ai-panel-warning"><AlertCircle size={15}/>{capabilities.message || (!capabilities.enabled ? 'AI jobs are disabled by the administrator.' : 'No AI generation provider is connected yet.')}</p>}
+      {error && <p className="ai-panel-error" role="alert">{error}</p>}{notice && <p className="ai-job-success" role="status">{notice}</p>}
+      <button type="button" className="ai-generate-button" disabled={busy || !capabilities?.enabled || !capabilities.providerConfigured || !projectId || projectRevision===null || (capabilities?.creditsRequired !== false && taskCost<=0)} onClick={() => void submit()}>
+        {busy ? <LoaderCircle className="ai-spin" size={16}/> : <Sparkles size={16}/>} Start AI task
+      </button>
+      {job && <section className="ai-job-card" aria-live="polite">
+        <div className="ai-job-title"><strong>{taskOptions.find(item=>item.value===job.taskType)?.label || 'AI task'}</strong><span>{job.status}</span></div>
+        <div className="ai-job-progress"><span style={{ width: Math.max(0,Math.min(100,job.progress))+'%' }}/></div>
+        <small>{job.progress}% complete{job.creditsRequired ? ' · '+job.creditsRequired+' credits held' : ''}</small>
+        {previewUrl && <img className="ai-job-preview" src={previewUrl} alt="AI generation preview"/>}
+        {job.errorMessage && <p className="ai-panel-error">{job.errorMessage}</p>}
+        {job.status==='succeeded' && (editablePatch && projectPatch ? <><p className="ai-job-success"><CheckCircle2 size={15}/> Editable project patch is ready. Your existing drawings remain unchanged.</p><p className="ai-task-hint">{projectPatch.addCels.length} new editable cels · {projectPatch.addLayers.length} new layers. Applying creates one undo step; use Ctrl/Cmd+Z to reverse it.</p>{projectPatch.warnings?.map((warning,index)=><p className="ai-task-hint" key={index}>Note: {warning}</p>)}<button type="button" className="ai-generate-button" disabled={appliedJobId===job.id} onClick={()=>{try{onPatch(projectPatch);setAppliedJobId(job.id);setNotice('Editable result applied as a separate undo step. Review it on the canvas, then use Cloud save to persist the updated project.');}catch(reason){setError(friendlyAIError(reason));}}}>{appliedJobId===job.id?'Applied · Undo available':'Apply editable result'}</button></> : <p className="ai-panel-warning"><AlertCircle size={15}/> The provider completed without a non-empty editable Craft Motion project patch. The result is not imported as editable artwork.{job.outputUrl && <> <a href={job.outputUrl} target="_blank" rel="noreferrer">Open preview</a></>}</p>)}
+        {job.status==='queued' && <button type="button" className="ai-secondary-button" onClick={() => void cancel()}>Cancel task</button>}
+      </section>}
+    </div>
+  </aside>;
+}
