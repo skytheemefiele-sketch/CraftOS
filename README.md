@@ -88,3 +88,8 @@ npm start
 - Unverified email accounts can use local studio work, but cloud project writes, asset uploads, payment checkout, and remote GPU render submission require a verified address.
 - Verification email resend is limited to three requests per account per hour. GPU render submissions are idempotent by client request key, provider jobs are polled by the background worker, and stalled active jobs are failed after 24 hours.
 - `daily_gpu_spend_cap` must use the same cost units reported by the configured GPU provider. The provider receives the remaining daily budget on each submission and must enforce it before starting work.
+
+
+## CraftFish research and browser automation
+
+CraftFish is the separate Python/FastMCP research service in `craftfish/`. The Render free-tier MCP endpoint is `https://craftfish-public.onrender.com/mcp`. In unauthenticated public mode it exposes only `web_search` and allowlisted, bounded `web_fetch`; browser automation and persistent profiles remain local/private-mode capabilities. Free hosting sleeps and has ephemeral storage. See [CraftFish operations and security](craftfish/README.md) and the [ChatGPT connector plan](docs/CRAFTFISH_HOSTING_AND_CHATGPT_CONNECTOR.md). The public endpoint is not a secure multi-user browser service, and a ChatGPT plugin connection is not complete until the user explicitly connects it and tool discovery is verified.
