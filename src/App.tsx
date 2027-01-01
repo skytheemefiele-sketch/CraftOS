@@ -2278,16 +2278,24 @@ export default function App() {
     }catch(error){setCloudError(error instanceof Error?error.message:'Could not apply the AI project patch.');throw error;}
   };
 
-  const addGeneratedAudio=async(blob:Blob,filename:string,markerLabel:string):Promise<void>=>{
+  const addGeneratedAudio=async(blob:Blob,filename:string,markerLabel:string,sentenceMarkers:Array<{timeSeconds:number;label:string}>,durationSeconds:number):Promise<void>=>{
     const dataUrl=await new Promise<string>((resolve,reject)=>{
       const reader=new FileReader();reader.onload=()=>resolve(String(reader.result));reader.onerror=()=>reject(reader.error);reader.readAsDataURL(blob);
     });
     flushHistory();
     audioRef.current?.pause();audioStartedRef.current=false;
+    const fps=animationDocument?.fps??24;
+    const previousDuration=animationDocument?.durationFrames??73;
+    const nextDuration=Math.max(previousDuration,currentFrame+Math.ceil(durationSeconds*fps)+1);
+    setAnimationDocument(previous=>previous?{...previous,durationFrames:Math.max(previous.durationFrames,nextDuration)}:previous);
+    const markers=sentenceMarkers.map(marker=>({
+      frame:Math.max(0,Math.min(nextDuration-1,currentFrame+Math.round(marker.timeSeconds*fps))),
+      label:marker.label.slice(0,64)
+    }));
     setAudioDataUrl(dataUrl);setAudioName(filename);setAudioOffsetFrames(currentFrame);
-    setAudioMarkers([{frame:currentFrame,label:markerLabel.slice(0,64)}]);
+    setAudioMarkers(markers.length?markers:[{frame:currentFrame,label:markerLabel.slice(0,64)}]);
     setSaved('local');
-    setCloudError('Generated dialogue was added to the scene audio track. Use Cloud save to persist it.');
+    setCloudError('Generated dialogue and sentence sync markers were added to the scene. Timeline duration was extended to fit the audio. Use Cloud save to persist it.');
   };
 
   const interpolateTimelineFrame=async(frame:number):Promise<{backend:'webgpu'|'wasm';modelWidth:number;modelHeight:number}>=>{
