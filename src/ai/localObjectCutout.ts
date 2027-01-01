@@ -43,21 +43,17 @@ export function interactiveMaskToPatch(
   if (values.length !== mask.width * mask.height || values.some(value => !Number.isFinite(value))) {
     throw new Error('invalid_interactive_segmentation_mask');
   }
-  const binaryMask = {
-    width: mask.width,
-    height: mask.height,
-    getAsUint8Array: () => Uint8Array.from(values, value => value >= threshold ? 255 : 0)
-  };
+  const binaryBytes = Uint8Array.from(values, value => value >= threshold ? 255 : 0);
   const rect = fitRect(image.naturalWidth, image.naturalHeight, width, height);
   const maskCanvas = document.createElement('canvas');
   maskCanvas.width = mask.width; maskCanvas.height = mask.height;
   const maskContext = maskCanvas.getContext('2d');
   if (!maskContext) throw new Error('object_cutout_canvas_unavailable');
   const pixels = maskContext.createImageData(mask.width, mask.height);
-  for (let i = 0; i < binaryMask.getAsUint8Array().length; i += 1) {
+  for (let i = 0; i < binaryBytes.length; i += 1) {
     const offset = i * 4;
     pixels.data[offset] = 255; pixels.data[offset + 1] = 255; pixels.data[offset + 2] = 255;
-    pixels.data[offset + 3] = binaryMask.getAsUint8Array()[i];
+    pixels.data[offset + 3] = binaryBytes[i];
   }
   maskContext.putImageData(pixels, 0, 0);
   const output = document.createElement('canvas');
