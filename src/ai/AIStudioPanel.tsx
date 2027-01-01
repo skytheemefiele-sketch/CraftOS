@@ -28,7 +28,8 @@ function friendlyAIError(reason: unknown): string {
     onnx_runtime_download_failed: 'The local inference runtime could not be downloaded. Check your connection and try again.',
     onnx_runtime_unavailable: 'The browser could not start the local inference runtime.',
     interpolation_frame_dimensions_mismatch: 'The two source frames have different dimensions.',
-    interpolation_export_failed: 'The interpolated frame could not be exported.'
+    interpolation_export_failed: 'The interpolated frame could not be exported.',
+    interpolation_output_too_large: 'This document is too large for local interpolation. Reduce its dimensions to 4.5 megapixels or less and try again.'
   };
   return messages[code] || code.replaceAll('_',' ');
 }
