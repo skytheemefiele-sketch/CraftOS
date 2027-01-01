@@ -189,7 +189,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     try {
       const result = await generateKokoroSpeech(voiceText, voiceId);
       await onGeneratedAudio(result.blob, `CraftOS-${voiceId}.wav`, `Voice · ${voiceId}`, result.markers, result.durationSeconds);
-      setNotice(`Generated ${result.durationSeconds.toFixed(1)} seconds of dialogue locally using ${'CPU/WASM'} and added it to the audio track at frame ${selectionContext.frame+1}.`);
+      setNotice(`Generated ${result.durationSeconds.toFixed(1)} seconds locally using CPU/WASM and added ${result.markers.length} sentence sync markers at frame ${selectionContext.frame+1}. The timeline was extended to fit.`);
       setVoiceStatus(''); setReplaceExistingAudio(false);
     } catch (reason) { setError(friendlyAIError(reason)); setVoiceStatus(''); }
     finally { setVoiceBusy(false); }
