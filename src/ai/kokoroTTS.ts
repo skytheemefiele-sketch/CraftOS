@@ -76,15 +76,15 @@ export function sentenceMarkersToSrt(markers:Array<{timeSeconds:number;label:str
     const minutes=Math.floor((totalMs%3600000)/60000);
     const wholeSeconds=Math.floor((totalMs%60000)/1000);
     const milliseconds=totalMs%1000;
-    return `${pad(hours)}:${pad(minutes)}:${pad(wholeSeconds)},${pad(milliseconds,3)}`;
+    return pad(hours)+':'+pad(minutes)+':'+pad(wholeSeconds)+','+pad(milliseconds,3);
   };
   return markers.map((marker,index)=>{
     const start=Math.max(0,marker.timeSeconds);
     const nextStart=markers[index+1]?.timeSeconds??durationSeconds;
     const end=Math.min(durationSeconds,Math.max(start+0.2,nextStart));
-    const text=marker.label.replace(/\\r\\n/g,'\\n').trim();
-    return `${index+1}\\n${timestamp(start)} --> ${timestamp(end)}\\n${text}\\n`;
-  }).filter(Boolean).join('\\n');
+    const text=marker.label.replace(/\r\n/g,'\n').trim();
+    return String(index+1)+'\n'+timestamp(start)+' --> '+timestamp(end)+'\n'+text+'\n';
+  }).filter(Boolean).join('\n');
 }
 
 function validateDialogue(text:string,voice:string):void {
