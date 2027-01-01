@@ -43,7 +43,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   const [job, setJob] = useState<AIJob | null>(null);
   const [referenceAssets, setReferenceAssets] = useState<CraftAsset[]>([]);
   const [referenceAssetUrls, setReferenceAssetUrls] = useState<Record<string,string>>({});
-  const [referenceAssetIds, setReferenceAssetIds] = useState<string[]>([]);
+  const [selectedReferenceAssetIds, setReferenceAssetIds] = useState<string[]>([]);
   const [characterProfiles, setCharacterProfiles] = useState<CharacterIdentityProfile[]>([]);
   const [activeProfileId, setActiveProfileId] = useState('');
   const [profileName, setProfileName] = useState('');
@@ -107,10 +107,10 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     setBusy(true); setError(''); setNotice(''); setJob(null); setAppliedJobId(null);
     try {
       const profile = characterProfiles.find(item => item.id === activeProfileId);
-      const profileRefs = profile?.referenceAssetIds || [];
-      const refs = [...new Set([...profileRefs, ...referenceAssetIds])].slice(0, 12);
+      const profileRefs = profile?.selectedReferenceAssetIds || [];
+      const referenceAssetIds = [...new Set([...profileRefs, ...selectedReferenceAssetIds])].slice(0, 12);
       const anchoredPrompt = [profile ? characterProfilePrompt(profile) : '', prompt.trim()].filter(Boolean).join('\\n\\n');
-      setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: anchoredPrompt, characterReferenceIds: refs, selection: selectionContext }));
+      setJob(await createAIJob({ projectId, baseRevision: projectRevision, taskType, prompt: anchoredPrompt, characterReferenceIds: referenceAssetIds, selection: selectionContext }));
     }
     catch (reason) { setError(friendlyAIError(reason)); }
     finally { setBusy(false); }
@@ -137,7 +137,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     setProfileProportions(profile?.proportions || '');
     setProfileOutfit(profile?.outfit || '');
     setProfileFeatures(profile?.distinguishingFeatures || '');
-    if (profile) setReferenceAssetIds(current => [...new Set([...profile.referenceAssetIds, ...current])].slice(0, 12));
+    if (profile) setReferenceAssetIds(current => [...new Set([...profile.selectedReferenceAssetIds, ...current])].slice(0, 12));
   };
   const saveCharacterProfile = () => {
     try {
@@ -150,7 +150,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
         proportions: profileProportions,
         outfit: profileOutfit,
         distinguishingFeatures: profileFeatures,
-        referenceAssetIds: referenceAssetIds.slice(0, 12),
+        selectedReferenceAssetIds: selectedReferenceAssetIds.slice(0, 12),
         updatedAt: Date.now()
       };
       const next = [...characterProfiles.filter(item => item.id !== profile.id), profile].sort((a,b) => a.name.localeCompare(b.name));
@@ -220,11 +220,11 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
       <p className="ai-task-hint">{selected.hint}</p>
       {referenceAssets.length > 0 && <section className="ai-job-card"><strong>Local pose guide</strong><p className="ai-task-hint">Extract a rough 2D body landmark skeleton from an uploaded reference. Processing runs in your browser; the image is not sent to the image-generation provider.</p><label className="ai-field-label" htmlFor="ai-pose-reference">Person reference image</label><select id="ai-pose-reference" value={poseReferenceId} onChange={event=>setPoseReferenceId(event.target.value)}>{referenceAssets.map((asset,index)=><option key={asset.id} value={asset.id}>Reference {index+1}</option>)}</select><button type="button" className="ai-secondary-button" disabled={poseBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPoseGuide()}>{poseBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create editable pose guide</button><p className="ai-task-hint">Requires a saved cloud project. Adds a separate vector layer on the current frame; it does not create or deform a character rig.</p><button type="button" className="ai-secondary-button" disabled={cutoutBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId]} onClick={()=>void createPersonCutout()}>{cutoutBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create transparent person cutout</button><p className="ai-task-hint">Uses local person/background segmentation. Output is a separate raster layer with transparency; review hair and edge details manually.</p><div className="ai-object-segmenter"><strong>Interactive object cutout</strong><p className="ai-task-hint">Choose a point mode, then click the object in the preview. Add positive points inside the object and negative points on areas to exclude.</p><div className="ai-object-modes"><button type="button" className={objectPromptMode==='positive'?'selected':''} aria-pressed={objectPromptMode==='positive'} onClick={()=>setObjectPromptMode('positive')}>+ Select</button><button type="button" className={objectPromptMode==='negative'?'selected':''} aria-pressed={objectPromptMode==='negative'} onClick={()=>setObjectPromptMode('negative')}>− Exclude</button></div>{referenceAssetUrls[poseReferenceId] && <img className="ai-object-prompt-image" src={referenceAssetUrls[poseReferenceId]} alt="Click to mark the object to segment" onClick={addObjectPrompt}/>}<p className="ai-task-hint">{objectPrompts.length} prompt point(s) · {objectPrompts.filter(point=>point.mode==='positive').length} select · {objectPrompts.filter(point=>point.mode==='negative').length} exclude</p><div className="ai-object-actions"><button type="button" className="ai-secondary-button" onClick={()=>setObjectPrompts([])} disabled={!objectPrompts.length || objectCutoutBusy}>Clear points</button><button type="button" className="ai-secondary-button" disabled={objectCutoutBusy || !projectId || projectRevision===null || !referenceAssetUrls[poseReferenceId] || !objectPrompts.some(point=>point.mode==='positive')} onClick={()=>void createObjectCutout()}>{objectCutoutBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Create object cutout</button></div><p className="ai-task-hint">MagicTouch interactive segmentation runs locally in your browser. The model is about 30.5 MB and is downloaded on first use.</p></div></section>}
       {capabilities?.providerMode === 'pollinations' ? <p className="ai-task-hint">Free image generation is enabled. This public endpoint does not support uploaded references or image editing and adds a watermark.</p> : <>
-      <div className="ai-reference-heading"><label className="ai-field-label">Character and style references</label><span>{referenceAssetIds.length}/12 selected</span></div>
+      <div className="ai-reference-heading"><label className="ai-field-label">Character and style references</label><span>{selectedReferenceAssetIds.length}/12 selected</span></div>
       {referenceAssets.length ? <div className="ai-reference-grid" aria-label="Uploaded image references">
-        {referenceAssets.map((asset,index)=><button key={asset.id} type="button" className={'ai-reference-tile'+(referenceAssetIds.includes(asset.id)?' selected':'')} aria-pressed={referenceAssetIds.includes(asset.id)} aria-label={'Reference image '+(index+1)} onClick={()=>setReferenceAssetIds(current=>current.includes(asset.id)?current.filter(id=>id!==asset.id):current.length<12?[...current,asset.id]:current)}>
+        {referenceAssets.map((asset,index)=><button key={asset.id} type="button" className={'ai-reference-tile'+(selectedReferenceAssetIds.includes(asset.id)?' selected':'')} aria-pressed={selectedReferenceAssetIds.includes(asset.id)} aria-label={'Reference image '+(index+1)} onClick={()=>setReferenceAssetIds(current=>current.includes(asset.id)?current.filter(id=>id!==asset.id):current.length<12?[...current,asset.id]:current)}>
           {referenceAssetUrls[asset.id] ? <img src={referenceAssetUrls[asset.id]} alt=""/> : <span className="ai-reference-placeholder">Image</span>}
-          <span className="ai-reference-check">{referenceAssetIds.includes(asset.id)?'Selected':'Add'}</span>
+          <span className="ai-reference-check">{selectedReferenceAssetIds.includes(asset.id)?'Selected':'Add'}</span>
         </button>)}
       </div> : <p className="ai-task-hint">No uploaded image references are available yet. You can still ask AI to create new characters from your brief.</p>}
       <p className="ai-task-hint">Choose up to 12 images. The provider receives short-lived secure links; your original assets remain unchanged.</p>
