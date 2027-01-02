@@ -1,5 +1,7 @@
 # CraftFish hosting and ChatGPT connection
 
+> **SUPERSEDED for private ChatGPT access.** This document retains historical deployment notes only. The current private connection is Neon OAuth (EdDSA) plus the OpenAI Secure MCP Tunnel. Follow [CRAFTFISH_SECURE_MCP_TUNNEL.md](CRAFTFISH_SECURE_MCP_TUNNEL.md). Do not use the legacy HS256 remote bearer-token instructions below as the production ChatGPT connection path. The public Render endpoint remains read-only research.
+
 ## Current deployment
 
 - Render service: `craftfish-public` (free web service).
