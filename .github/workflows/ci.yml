@@ -32,6 +32,16 @@ jobs:
         if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
         working-directory: craftfish
         run: ruff check craftfish tests
+      - name: Install CraftFish Chromium runtime
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        working-directory: craftfish
+        run: patchright install chromium
+      - name: CraftFish real Chromium browser integration
+        if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
+        working-directory: craftfish
+        env:
+          CRAFTFISH_BROWSER_E2E: '1'
+        run: pytest -q tests/test_browser_integration.py
       - name: Install KittenTTS local bridge test dependencies
         run: python -m pip install -r voice-bridge/requirements-test.txt
       - name: KittenTTS local bridge unit tests
