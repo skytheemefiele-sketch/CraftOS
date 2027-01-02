@@ -167,6 +167,9 @@ def main():
             secret_value = kaggle_secret(secret_name)
             if secret_value:
                 os.environ[secret_name] = secret_value
+    missing = [key for key in ("CRAFTOS_API_BASE_URL", "CRAFTOS_GPU_WORKER_TOKEN") if not os.environ.get(key)]
+    if missing:
+        raise RuntimeError("Missing Kaggle Secrets: " + ", ".join(missing))
     parser = argparse.ArgumentParser()
     parser.add_argument("--once", action="store_true", help="Claim at most one job")
     parser.add_argument("--poll-seconds", type=int, default=20)
