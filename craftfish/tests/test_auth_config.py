@@ -1,5 +1,5 @@
 import asyncio
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import jwt
@@ -8,7 +8,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from fastmcp.server.auth import RemoteAuthProvider
 from fastmcp.server.auth.providers.jwt import JWTVerifier
 
-import craftfish.auth_config as auth_config
+from craftfish import auth_config
 from craftfish.auth_config import NeonEdDSATokenVerifier, build_auth_provider
 
 
@@ -38,7 +38,7 @@ def test_neon_ed25519_access_token_is_verified(monkeypatch):
         get_signing_key_from_jwt=lambda _token: SimpleNamespace(key=public_key)
     )
     monkeypatch.setattr(auth_config.jwt, "PyJWKClient", lambda _uri: fake_jwks)
-    now = int(datetime.now(timezone.utc).timestamp())
+    now = int(datetime.now(UTC).timestamp())
     issuer = "https://auth.example.com/craftos/auth"
     audience = "https://mcp.example.com/tunnel/mcp"
     token = jwt.encode(
