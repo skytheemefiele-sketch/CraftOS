@@ -15,6 +15,7 @@ dependencies = [
   "ddgs>=9,<10",
   "python-dotenv>=1,<2",
   "filelock>=3.15,<4",
+  "PyJWT>=2.8,<3",
 ]
 
 [project.optional-dependencies]
@@ -23,6 +24,7 @@ dev = ["pytest>=8,<9", "pytest-asyncio>=0.23,<2", "ruff>=0.6,<1"]
 [project.scripts]
 craftfish = "craftfish.server:main"
 craftfish-login = "craftfish.browser_manager:main"
+craftfish-token = "craftfish.auth_token:main"
 
 [tool.setuptools.packages.find]
 where = ["."]
