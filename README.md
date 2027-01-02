@@ -1,5 +1,7 @@
 # CraftOS
 
+> **Canonical current status:** see [CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md](CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md) for the consolidated implementation inventory, verification evidence, billing policy, contradictions and remaining release gates. Older status documents are historical or criterion-specific.
+
 > Current status (25 December 2026): Historical limitations and milestones below describe earlier checkpoints. For the current studio criterion record see [CRAFTOS_95_CRITERIA_LEDGER.md](CRAFTOS_95_CRITERIA_LEDGER.md); for platform-wide acceptance and external blockers see [RELEASE_READINESS.md](RELEASE_READINESS.md). The studio ledger records 94 verified and one provisional physical-device criterion, P0-15. Public launch is not yet cleared.
 
 CraftOS is a mobile-first creative ecosystem delivered as a PWA. Craft Motion is the flagship animation studio.
