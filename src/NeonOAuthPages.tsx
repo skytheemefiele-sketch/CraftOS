@@ -96,7 +96,7 @@ export default function NeonOAuthPages() {
         const result = await auth.signUp.email({ email, password, name: name.trim() || email.split("@")[0] });
         if (result.error) throw new Error(result.error.message || "Account creation failed.");
         const session = await auth.getSession();
-        if (session.data?.user && isOAuthRequest() && !continued.current) {
+        if (session.data?.user && isOAuthRequest() && !requiresFreshSignIn() && !continued.current) {
           continued.current = true;
           await auth.oauth2.continue({ selected: true });
           return;
@@ -107,7 +107,7 @@ export default function NeonOAuthPages() {
         const result = await auth.signIn.email({ email, password });
         if (result.error) throw new Error(result.error.message || "Sign-in failed.");
         if (result.data?.redirect) return;
-        if (isOAuthRequest() && !continued.current) {
+        if (isOAuthRequest() && !requiresFreshSignIn() && !continued.current) {
           continued.current = true;
           await auth.oauth2.continue({ selected: true });
           return;
