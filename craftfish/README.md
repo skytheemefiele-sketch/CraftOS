@@ -61,9 +61,10 @@ For local HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy 
 
 - `web_search(query, max_results)`
 - `web_fetch(url)`
-- In **local/private mode** only: `run_browser_task`, `resume_browser_task`, `browser_status`, `cancel_browser_task`, and direct `browser_*` controls.
+- In **public mode**: ephemeral `browser_status`, `browser_open`, `browser_navigate`, `browser_snapshot`, `browser_screenshot`, `browser_click` (links only), `browser_scroll`, and `browser_close`.
+- In **local/private mode**: `run_browser_task`, `resume_browser_task`, `cancel_browser_task`, persistent browser profiles, and direct browser controls including text-field fill and safe-key press.
 
-The unauthenticated **public mode registers only `web_search` and `web_fetch`**. Browser profiles, browser control, and the LLM planner are not exposed by the public MCP endpoint.
+Public browser sessions use temporary storage, block authentication routes, and cannot fill forms, press submit keys, download files, or retain login state. The browser controls are intended for ChatGPT to orchestrate public, multi-step reading workflows. Local/private mode remains the route for authorised interactive workflows.
 
 ## Configuration
 
@@ -94,3 +95,8 @@ This is a self-hosted foundation, not a claim of full production equivalence to 
 ## Free public MCP prototype
 
 The Render free-tier prototype runs the MCP HTTP transport with `CRAFTFISH_PUBLIC_MODE=true` and an explicit `CRAFTFISH_ALLOWED_DOMAINS` list. This mode is unauthenticated: anyone who discovers the endpoint can call its **read-only public research tools** (`web_search` and `web_fetch`). In public mode, browser controls, browser profiles, task execution, and the LLM planner are not registered. Public `web_fetch` is restricted to the configured domain allowlist, rejects private/loopback/link-local destinations and redirects, accepts only HTML/plain text, and caps each response at 5 MB. Do not use it for private accounts, credentials, secrets, downloads, or sensitive content. Free instances have ephemeral storage and may sleep/restart. The public prototype is for public web research only; it is not a secure multi-user browser automation service. Use local stdio mode for interactive browser automation until authenticated remote access and tenant isolation are implemented.
+
+
+### Public browser restrictions
+
+The unauthenticated public MCP endpoint can open and inspect allowlisted public pages. Its browser profile lives in a temporary directory and is discarded when the process exits. Public click operations may follow links only; buttons and form controls are blocked. Authentication and verification routes are blocked, and public browser tools share the configured request rate limit. This is not a replacement for authenticated TinyAgent workflows; use a trusted local/private CraftFish host for those.
