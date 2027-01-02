@@ -112,3 +112,8 @@ Private mode additionally exposes `browser_download(selector, profile)` and `bro
 ## Scheduled monitoring
 
 Local/private CraftFish hosts can monitor allowlisted public pages on a schedule. A monitor records a baseline when created, then the local scheduler checks due pages every minute and records an event only when extracted page content changes. Failed fetches are recorded as check errors, not content changes. Monitor and event tables share the configured CraftFish state database; intervals are bounded from 15 minutes to 7 days. Public free mode does not register monitors or run the scheduler because its filesystem and process lifetime are ephemeral. Monitoring requires a non-empty CRAFTFISH_ALLOWED_DOMAINS allowlist and runs in local stdio and private HTTP modes. It stores no browser cookies or credentials, and deleting a monitor removes its event history.
+
+
+## Production deployment branch
+
+This branch mirrors the repository main branch for the free Render public service. Keep it aligned with main when deploying CraftFish changes. The public Render service must remain in read-only public mode; private browser automation belongs on a separate authenticated/private deployment or a trusted local stdio host.
