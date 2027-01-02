@@ -12,7 +12,7 @@ try {
   await page.getByText('Local character voice', { exact: true }).waitFor();
   await page.getByLabel('Character dialogue').fill('Hello CraftOS. This is a local voice synthesis check for an animated character speaking a short line clearly and naturally.');
   await page.getByRole('button', { name: 'Generate and add to audio track', exact: true }).click();
-  await page.waitForFunction(() => /Generated .* seconds locally using CPU.WASM/.test(document.body.innerText) || !!document.querySelector('.ai-panel-error'), { timeout: 180000 });
+  await page.waitForFunction(() => /Generated .* seconds locally using CPU.WASM/.test(document.body.innerText) || !!document.querySelector('.ai-panel-error'), null, { timeout: 180000 });
   const voiceError = await page.locator('.ai-panel-error').allInnerTexts();
   if (voiceError.length) throw new Error('Kokoro inference failed in UI: ' + voiceError.join(' | '));
   await page.getByText(/Generated .* seconds locally using CPU.WASM/).waitFor({ timeout: 1000 });
