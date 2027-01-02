@@ -102,7 +102,7 @@ async def test_select_changes_one_option_on_enabled_native_select():
     page = FakePage()
     selected = AsyncMock()
     first = type("FakeSelect", (), {})()
-    first.evaluate = AsyncMock(return_value={"tag": "select", "disabled": False, "multiple": False})
+    first.evaluate = AsyncMock(return_value={"tag": "select", "disabled": False, "multiple": False, "visible": True})
     first.select_option = selected
     locator = type("FakeLocator", (), {"first": first})()
     page.locator = lambda selector: locator
@@ -119,7 +119,7 @@ async def test_select_changes_one_option_on_enabled_native_select():
 async def test_select_rejects_non_select_and_disabled_controls():
     page = FakePage()
     first = type("FakeSelect", (), {})()
-    first.evaluate = AsyncMock(return_value={"tag": "input", "disabled": False, "multiple": False})
+    first.evaluate = AsyncMock(return_value={"tag": "input", "disabled": False, "multiple": False, "visible": True})
     first.select_option = AsyncMock()
     page.locator = lambda selector: type("FakeLocator", (), {"first": first})()
     controller = BrowserController(FakeManager(FakeSession(FakeContext(page))), {"example.com"})
@@ -127,6 +127,10 @@ async def test_select_rejects_non_select_and_disabled_controls():
     with pytest.raises(PermissionError, match="native HTML select"):
         await controller.select("default", "#not-select", "fr")
 
-    first.evaluate = AsyncMock(return_value={"tag": "select", "disabled": True, "multiple": False})
+    first.evaluate = AsyncMock(return_value={"tag": "select", "disabled": True, "multiple": False, "visible": True})
     with pytest.raises(PermissionError, match="disabled"):
         await controller.select("default", "select#disabled", "fr")
+
+    first.evaluate = AsyncMock(return_value={"tag": "select", "disabled": False, "multiple": False, "visible": False})
+    with pytest.raises(PermissionError, match="must be visible"):
+        await controller.select("default", "select#hidden", "fr")
