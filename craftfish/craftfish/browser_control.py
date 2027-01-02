@@ -131,10 +131,14 @@ class BrowserController:
             raise ValueError("value must contain 1–500 characters")
         locator = await self._locator(profile, selector)
         field = await locator.first.evaluate(
-            "(el) => ({tag: el.tagName.toLowerCase(), disabled: !!el.disabled, multiple: !!el.multiple})"
+            "(el) => { const style = getComputedStyle(el); return {tag: el.tagName.toLowerCase(), "
+            "disabled: !!el.disabled, multiple: !!el.multiple, "
+            "visible: !!el.getClientRects().length && style.visibility !== 'hidden' && style.display !== 'none'}; }"
         )
         if field["tag"] != "select":
             raise PermissionError("The selected element must be a native HTML select control")
+        if not field["visible"]:
+            raise PermissionError("The selected control must be visible")
         if field["disabled"]:
             raise PermissionError("The selected control is disabled")
         if field["multiple"]:
