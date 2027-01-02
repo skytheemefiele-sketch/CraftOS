@@ -64,7 +64,7 @@ For local HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy 
 - `web_research(query, max_sources)` — complementary searches with source-backed page evidence.
 - `create_dataset(topic, fields, max_rows)` — bounded rows with source URLs and evidence.
 - `enrich_records(records, fields, max_sources_per_record)` — enrich each supplied row with public evidence, leaving unsupported fields blank.
-- In **local/private mode** only: `run_browser_task`, `resume_browser_task`, `browser_status`, `cancel_browser_task`, and direct `browser_*` controls.
+- In **local/private mode** only: `run_browser_task`, `resume_browser_task`, `browser_status`, `cancel_browser_task`, direct `browser_*` controls, and scheduled monitor tools (`create_monitor`, `list_monitors`, `check_monitor_now`, `list_monitor_events`, `delete_monitor`).
 
 The unauthenticated **public mode registers only read-only research tools**: `web_search`, `web_fetch`, `web_research`, `create_dataset`, and `enrich_records`. Public fetches are restricted to the configured domain allowlist. Browser profiles, browser control, and the LLM planner are not exposed by the public MCP endpoint.
 
@@ -102,3 +102,8 @@ The Render free-tier prototype runs the MCP HTTP transport with `CRAFTFISH_PUBLI
 ## Research and datasets
 
 The research tools return evidence, not unsupported AI conclusions. Every result row includes the URL it came from. `web_research` runs complementary searches and fetches a bounded set of pages. `create_dataset` discovers up to 25 rows for a topic and requested fields. `enrich_records` preserves every supplied input row and attaches public evidence for each requested field; it deliberately does not fabricate field values when sources are missing. In public mode, page fetches are restricted to `CRAFTFISH_ALLOWED_DOMAINS`; use local/private mode with an operator-reviewed allowlist for broader research.
+
+
+## Scheduled monitoring
+
+Local/private CraftFish hosts can monitor allowlisted public pages on a schedule. A monitor records a baseline when it is created, then the local scheduler checks due pages every minute and records an event only when the extracted page content changes. The SQLite monitor and event tables share the configured CraftFish state database. Intervals are bounded from 15 minutes to 7 days. The public free deployment does not run a background scheduler because its filesystem and uptime are not durable; use a continuously running local/private host for scheduled checks. Notifications are currently surfaced as monitor events for the connected assistant to retrieve, not pushed as email or phone alerts.
