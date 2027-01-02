@@ -25,6 +25,13 @@ for model in registry["models"]:
         if model.get("downloadMethod") != "huggingface-snapshot" or model.get("sourceType") != "huggingface":
             raise SystemExit(f"ai/model-registry.json: approved source method is not supported for {model['id']}")
 print(f"PASS ai/model-registry.json: {len(model_ids)} unique model entries; download gates valid")
+WORKER_CLIENT = ROOT / "training/kaggle/craftos_worker_client.py"
+try:
+    ast.parse(WORKER_CLIENT.read_text(encoding="utf-8"), filename=str(WORKER_CLIENT))
+except SyntaxError as exc:
+    raise SystemExit(f"{WORKER_CLIENT.name}: Python syntax error: {exc}") from exc
+print("PASS craftos_worker_client.py: Python syntax parsed")
+
 NOTEBOOKS = [
     ROOT / "training/colab/craftos_master_ai_model_orchestrator.ipynb",
     ROOT / "training/colab/craftos_t4_dataset_and_sdxl_lora.ipynb",
