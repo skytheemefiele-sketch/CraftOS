@@ -7,6 +7,7 @@ import { createLocalPersonCutoutPatch } from './localPersonCutout';
 import { createLocalObjectCutoutPatch, type ObjectPrompt } from './localObjectCutout';
 import { characterProfilePrompt, parseCharacterIdentityProfiles, serializeCharacterIdentityProfiles, type CharacterIdentityProfile } from './characterIdentityProfiles';
 import { generateKokoroSpeech, KOKORO_VOICES, type KokoroVoice } from './kokoroTTS';
+import { generateKittenSpeech, loadKittenVoiceCatalog, type KittenVoiceEntry } from './kittenTTSBridge';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
@@ -39,7 +40,13 @@ function friendlyAIError(reason: unknown): string {
     kokoro_voice_not_supported: 'Choose one of the available English voice presets.',
     kokoro_audio_output_invalid: 'The local voice model returned an invalid audio result.',
     invalid_kokoro_audio: 'The local voice model returned an unsupported audio format.',
-    kokoro_audio_too_long: 'The generated dialogue exceeds the three-minute safety limit.'
+    kokoro_audio_too_long: 'The generated dialogue exceeds the three-minute safety limit.',
+    kitten_bridge_unavailable: 'Start the CraftOS KittenTTS local helper on this computer, then connect again.',
+    kitten_bridge_invalid_response: 'The local KittenTTS helper returned an invalid response.',
+    kitten_voice_catalog_failed: 'The local KittenTTS voice catalogue could not be loaded.',
+    kitten_model_load_failed: 'KittenTTS could not load its local model. Check the helper terminal and available memory.',
+    kitten_synthesis_failed: 'KittenTTS could not generate this dialogue. Check the helper terminal and try a shorter line.',
+    voice_not_available_for_language: 'That voice is not available for the selected language.'
   };
   return messages[code] || code.replaceAll('_',' ');
 }
@@ -76,6 +83,13 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   const [frameInterpolationBusy, setFrameInterpolationBusy] = useState(false);
   const [voiceText, setVoiceText] = useState('');
   const [voiceId, setVoiceId] = useState<KokoroVoice>('af_heart');
+  const [voiceEngine, setVoiceEngine] = useState<'kokoro'|'kitten-mini'>('kokoro');
+  const [voiceSpeed, setVoiceSpeed] = useState(1);
+  const [kittenLanguage, setKittenLanguage] = useState('en');
+  const [kittenVoices, setKittenVoices] = useState<KittenVoiceEntry[]>([]);
+  const [kittenVoice, setKittenVoice] = useState('Eleanor');
+  const [kittenConnected, setKittenConnected] = useState(false);
+  const [kittenConnectBusy, setKittenConnectBusy] = useState(false);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('');
   const [replaceExistingAudio, setReplaceExistingAudio] = useState(false);
@@ -185,14 +199,31 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
       setError('');
     } catch (reason) { setError(friendlyAIError(reason)); }
   };
+  const connectKittenBridge = async () => {
+    setKittenConnectBusy(true); setError(''); setVoiceStatus('Connecting to the local KittenTTS helper and loading its 118-voice catalogue…');
+    try {
+      const catalog = await loadKittenVoiceCatalog();
+      setKittenVoices(catalog.voices);
+      const first = catalog.voices.find(item => item.language === kittenLanguage);
+      setKittenVoice(first?.name || '');
+      setKittenConnected(true);
+      setVoiceStatus(`Connected · ${catalog.voice_count} preset voices · ${catalog.languages.length} languages · ${catalog.sample_rate / 1000} kHz`);
+    } catch (reason) { setKittenConnected(false); setError(friendlyAIError(reason)); setVoiceStatus(''); }
+    finally { setKittenConnectBusy(false); }
+  };
   const generateVoice = async () => {
     if (hasExistingAudio && !replaceExistingAudio) { setError('This scene already has an audio track. Confirm replacement before generating a new voice track.'); return; }
     if (voiceText.trim().length < 10) { setError('Add at least 10 characters of dialogue.'); return; }
-    setVoiceBusy(true); setError(''); setNotice(''); setVoiceStatus('Loading the local voice runtime and model (about 90 MB of model weights on first use)…');
+    if (voiceEngine === 'kitten-mini' && (!kittenConnected || !kittenVoice)) { setError('Connect the local KittenTTS helper and choose a voice first.'); return; }
+    setVoiceBusy(true); setError(''); setNotice('');
+    setVoiceStatus(voiceEngine === 'kokoro' ? 'Loading the browser-local Kokoro runtime and model…' : 'Generating speech on this computer with KittenTTS 2 Mini…');
     try {
-      const result = await generateKokoroSpeech(voiceText, voiceId);
-      await onGeneratedAudio(result.blob, `CraftOS-${voiceId}.wav`, `Voice · ${voiceId}`, result.markers, result.durationSeconds);
-      setNotice(`Generated ${result.durationSeconds.toFixed(1)} seconds locally using CPU/WASM and added ${result.markers.length} sentence sync markers at frame ${selectionContext.frame+1}. The timeline was extended to fit. Use Cloud save to persist the audio.`);
+      const result = voiceEngine === 'kokoro'
+        ? await generateKokoroSpeech(voiceText, voiceId, voiceSpeed)
+        : await generateKittenSpeech(voiceText, kittenVoice, kittenLanguage, voiceSpeed);
+      const speaker = voiceEngine === 'kokoro' ? voiceId : kittenVoice;
+      await onGeneratedAudio(result.blob, `CraftOS-${speaker}.wav`, `Voice · ${speaker}`, result.markers, result.durationSeconds);
+      setNotice(`Generated ${result.durationSeconds.toFixed(1)} seconds locally using ${voiceEngine === 'kokoro' ? 'Kokoro CPU/WASM' : 'KittenTTS 2 Mini ONNX CPU'} and added ${result.markers.length} sentence sync markers at frame ${selectionContext.frame+1}. The timeline was extended to fit. Use Cloud save to persist the audio.`);
       setVoiceStatus(''); setReplaceExistingAudio(false);
     } catch (reason) { setError(friendlyAIError(reason)); setVoiceStatus(''); }
     finally { setVoiceBusy(false); }
@@ -268,18 +299,40 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
       </select>
       <p className="ai-task-hint">{selected.hint}</p>
       <section className="ai-job-card ai-kokoro-voice">
-        <div className="ai-job-title"><strong>Local character voice</strong><span>On-device TTS</span></div>
-        <p className="ai-task-hint">Generate dialogue audio in this browser and place it on the current scene's single audio track at the selected frame. The model and runtime download on first use; your dialogue text is not sent to a hosted inference provider.</p>
-        <label className="ai-field-label" htmlFor="ai-kokoro-voice">English voice preset</label>
-        <select id="ai-kokoro-voice" value={voiceId} onChange={event=>setVoiceId(event.target.value as KokoroVoice)}>
-          {KOKORO_VOICES.map(voice=><option key={voice.id} value={voice.id}>{voice.label}</option>)}
+        <div className="ai-job-title"><strong>Character Voice Studio</strong><span>Local inference</span></div>
+        <label className="ai-field-label" htmlFor="ai-voice-engine">Voice engine</label>
+        <select id="ai-voice-engine" value={voiceEngine} onChange={event=>{setVoiceEngine(event.target.value as 'kokoro'|'kitten-mini');setError('');setVoiceStatus('');}}>
+          <option value="kokoro">Kokoro-82M · 7 English presets · browser</option>
+          <option value="kitten-mini">KittenTTS 2 Mini · 118 voices · 16 languages · local helper</option>
         </select>
+        {voiceEngine === 'kokoro' ? <>
+          <label className="ai-field-label" htmlFor="ai-kokoro-voice">English voice preset</label>
+          <select id="ai-kokoro-voice" value={voiceId} onChange={event=>setVoiceId(event.target.value as KokoroVoice)}>
+            {KOKORO_VOICES.map(voice=><option key={voice.id} value={voice.id}>{voice.label}</option>)}
+          </select>
+          <p className="ai-task-hint">Browser-local WASM inference. American and British English presets; no voice cloning.</p>
+        </> : <>
+          <p className="ai-task-hint">Start the optional local helper from <code>voice-bridge</code> with <code>python server.py</code>. It binds only to this computer and keeps dialogue off hosted inference services.</p>
+          <button type="button" className="ai-secondary-button" disabled={kittenConnectBusy} onClick={()=>void connectKittenBridge()}>
+            {kittenConnectBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} {kittenConnected ? 'Refresh 118-voice catalogue' : 'Connect and load voices'}
+          </button>
+          <label className="ai-field-label" htmlFor="ai-kitten-language">Language</label>
+          <select id="ai-kitten-language" value={kittenLanguage} onChange={event=>{const lang=event.target.value;setKittenLanguage(lang);setKittenVoice(kittenVoices.find(item=>item.language===lang)?.name||'');}}>
+            <option value="en">English</option><option value="de">German</option><option value="es">Spanish</option><option value="it">Italian</option><option value="pt">Portuguese</option><option value="ru">Russian</option><option value="hi">Hindi</option><option value="da">Danish</option><option value="fi">Finnish</option><option value="fr">French</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="nl">Dutch</option><option value="sv">Swedish</option><option value="sw">Swahili</option><option value="tr">Turkish</option>
+          </select>
+          <label className="ai-field-label" htmlFor="ai-kitten-voice">Character voice · {kittenVoices.filter(item=>item.language===kittenLanguage).length} available</label>
+          <select id="ai-kitten-voice" value={kittenVoice} disabled={!kittenConnected} onChange={event=>setKittenVoice(event.target.value)}>
+            {kittenVoices.filter(item=>item.language===kittenLanguage).map(voice=><option key={voice.key} value={voice.name}>{voice.name} · {voice.description}</option>)}
+          </select>
+          <p className="ai-task-hint">82.7 MB int8 ONNX model, with language voice packs downloaded on demand. Swahili is included; Yoruba and Igbo are not. This is a preset library, not a named character or actor clone.</p>
+        </>}
+        <label className="ai-field-label" htmlFor="ai-voice-speed">Speaking speed · {voiceSpeed.toFixed(2)}×</label>
+        <input id="ai-voice-speed" type="range" min="0.6" max="1.5" step="0.05" value={voiceSpeed} onChange={event=>setVoiceSpeed(Number(event.target.value))}/>
         <label className="ai-field-label" htmlFor="ai-kokoro-dialogue">Character dialogue</label>
         <textarea id="ai-kokoro-dialogue" rows={4} maxLength={1200} value={voiceText} onChange={event=>setVoiceText(event.target.value)} placeholder="Write the line you want the character to speak…"/>
         {hasExistingAudio && <label className="ai-task-hint ai-voice-replace"><input type="checkbox" checked={replaceExistingAudio} onChange={event=>setReplaceExistingAudio(event.target.checked)}/> Replace the existing audio track and its sync markers. Current audio and markers will be overwritten.</label>}
-        <p className="ai-task-hint">About 90 MB of quantized model weights plus runtime/voice files on first use. English presets are American and British only; no Nigerian/African English voice is included yet. This uses preset voices, not voice cloning.</p>
         {voiceStatus && <p className="ai-task-hint" role="status">{voiceStatus}</p>}
-        <button type="button" className="ai-secondary-button" disabled={voiceBusy || voiceText.trim().length<10 || (hasExistingAudio && !replaceExistingAudio)} onClick={()=>void generateVoice()}>
+        <button type="button" className="ai-secondary-button" disabled={voiceBusy || voiceText.trim().length<10 || (hasExistingAudio && !replaceExistingAudio) || (voiceEngine==='kitten-mini' && (!kittenConnected || !kittenVoice))} onClick={()=>void generateVoice()}>
           {voiceBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Generate and add to audio track
         </button>
       </section>
