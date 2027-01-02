@@ -66,7 +66,7 @@ def test_local_mode_registers_browser_automation_tools(monkeypatch, tmp_path):
     sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
 
-    assert {"web_search", "web_fetch", "run_browser_task", "browser_open", "browser_navigate"}.issubset(
+    assert {"web_search", "web_fetch", "run_browser_task", "browser_open", "browser_navigate", "create_monitor", "list_monitors", "check_monitor_now", "list_monitor_events", "delete_monitor"}.issubset(
         set(server.mcp._tool_manager._tools)
     )
 
