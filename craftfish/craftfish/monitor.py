@@ -11,9 +11,9 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from .fast_web import web_fetch
-
 import httpx
+
+from .fast_web import web_fetch
 
 
 MIN_INTERVAL_MINUTES = 15
