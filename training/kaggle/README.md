@@ -39,3 +39,10 @@ For a live batch session, omit `--once` to poll until the session ends. Kaggle i
 FLUX.2 Klein 4B is listed by its official model card at approximately 13 GiB VRAM. The script uses FP16 and Diffusers CPU offload to reduce peak VRAM, but this is not a guarantee that every free Kaggle GPU can run it. If the pipeline cannot load, the job is failed and credits refunded. The worker never silently switches to a paid provider.
 
 No actual Kaggle inference has yet been run. Treat this adapter as implemented but awaiting hardware acceptance.
+
+## Known limitations and release gates
+
+- The current adapter sends PNG data in the validated project patch (maximum 8 MiB binary / roughly 10.7 MiB base64). It does not yet upload generated media to B2; large outputs and video/audio require a separate presigned-upload flow.
+- The worker API checks that AI jobs are enabled and that the configured daily GPU spend cap is positive. This Kaggle free-batch worker does not accrue provider GPU dollars, but creator AI credits are still reserved and settled on success or refunded on failure. Do not use this provider-mode gate as proof of a global cloud-spend accounting system.
+- Worker API deployment is gated on PR review/merge and production migration. The worker secret is not currently configured on Render, and no Kaggle secrets or live GPU session have been configured.
+- A failed inference is marked failed and refunded; lease expiry is retried up to the configured attempt limit. The adapter has not yet been accepted on a real Kaggle T4/P100/P1000 session.
