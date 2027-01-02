@@ -4,14 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import httpx
 import sqlite3
 import threading
 import time
 import uuid
 from pathlib import Path
 from typing import Any
-
-import httpx
 
 from .fast_web import web_fetch
 
