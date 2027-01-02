@@ -18,7 +18,7 @@ try {
   await page.getByLabel('Character dialogue').fill('Hello CraftOS. This character is speaking a clear line for a local text to speech test.');
   assert.equal(await generate.isEnabled(), true, 'a valid dialogue line enables local synthesis');
   await page.getByLabel('English voice preset').selectOption('bf_emma');
-  await page.getByText(/no Nigerian\/African English voice is included yet/).waitFor();
+  await page.getByLabel('Speaking speed').waitFor();
   console.log('CraftOS voice UI switches between Kokoro and KittenTTS Mini, exposes local language controls and enables valid dialogue synthesis');
 } finally {
   await browser.close();
