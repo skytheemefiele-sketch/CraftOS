@@ -36,7 +36,7 @@ def test_server_refuses_remote_private_http_without_jwt_secret(monkeypatch, tmp_
     sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
 
-    with pytest.raises(RuntimeError, match="CRAFTFISH_MCP_JWT_SECRET"):
+    with pytest.raises(RuntimeError, match="Neon Auth OAuth"):
         server.main()
 
 
@@ -90,6 +90,7 @@ def test_private_http_starts_and_stops_monitor_scheduler(monkeypatch, tmp_path):
     _set_paths(monkeypatch, tmp_path)
     monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "false")
     monkeypatch.setenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
+    monkeypatch.setenv("CRAFTFISH_MCP_JWT_SECRET", "a" * 48)
     sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
     server.mcp.run = Mock()
@@ -110,7 +111,7 @@ def test_remote_private_http_requires_jwt_secret(monkeypatch, tmp_path):
     sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
 
-    with pytest.raises(RuntimeError, match="CRAFTFISH_MCP_JWT_SECRET"):
+    with pytest.raises(RuntimeError, match="Neon Auth OAuth"):
         server.main()
 
 
