@@ -3,6 +3,7 @@
 This is an optional local CPU inference helper for the CraftOS Character Voice Studio. It exposes the **KittenTTS 2 Mini** model's 118 preset voices across 16 languages without sending dialogue to a hosted TTS provider.
 
 - Model: `KittenML/kitten-tts-2-mini`
+- Pinned revision: `8e89ae2a718ee4bb893c67d67657e520e6112faf`
 - Licence: Apache-2.0 (verify the pinned model card and included dependencies before redistribution).
 - Runtime: ONNX Runtime CPU, int8 weights.
 - Model weights: approximately 82.7 MB; int4 alternative is approximately 47.5 MB but is not enabled in this first bridge.
