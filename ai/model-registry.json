@@ -24,7 +24,7 @@
       "id": "image.flux2-klein-4b",
       "name": "FLUX.2 Klein 4B",
       "repository": "black-forest-labs/FLUX.2-klein-4B",
-      "revision": null,
+      "revision": "e7b7dc27f91deacad38e78976d1f2b499d76a294",
       "task": [
         "text-to-image",
         "image-editing"
@@ -45,13 +45,15 @@
       "licenseEvidenceUrls": [
         "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
         "https://github.com/black-forest-labs/flux2"
-      ]
+      ],
+      "approxDownloadBytes": 7751109744,
+      "revisionVerifiedAt": "2027-01-02"
     },
     {
       "id": "video.wan22-ti2v-5b",
       "name": "Wan 2.2 TI2V 5B",
       "repository": "Wan-AI/Wan2.2-TI2V-5B",
-      "revision": null,
+      "revision": "921dbaf3f1674a56f47e83fb80a34bac8a8f203e",
       "task": [
         "text-to-video",
         "image-to-video"
@@ -71,7 +73,8 @@
       "minimumVramGiB": null,
       "licenseEvidenceUrls": [
         "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B"
-      ]
+      ],
+      "revisionVerifiedAt": "2027-01-02"
     },
     {
       "id": "vision.sam2.1",
@@ -160,7 +163,7 @@
       "id": "audio.qwen3-tts",
       "name": "Qwen3-TTS",
       "repository": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
-      "revision": null,
+      "revision": "5ecdb67327fd37bb2e042aab12ff7391903235d3",
       "task": [
         "text-to-speech",
         "voice-design"
@@ -181,7 +184,9 @@
       "licenseEvidenceUrls": [
         "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
         "https://github.com/QwenLM/Qwen3-TTS"
-      ]
+      ],
+      "approxDownloadBytes": 4515695644,
+      "revisionVerifiedAt": "2027-01-02"
     },
     {
       "id": "vector.vtracer",
