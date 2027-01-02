@@ -391,7 +391,8 @@ async function syncGpuRenderJobs(){
   const timedOut=await pool.query("update gpu_render_jobs set status='failed',error_message='Provider job timed out after 24 hours',updated_at=now(),completed_at=now() where status in('queued','submitted','running') and updated_at<now()-interval '24 hours' returning id");
   for(const job of timedOut.rows)await finalizeAIJobCredits(job.id,'failed');
   try{const pendingFinalizations=await pool.query("select j.id,j.status from gpu_render_jobs j join ai_job_credit_holds h on h.job_id=j.id where h.status='held' and j.status in('succeeded','failed','cancelled') limit 50");for(const job of pendingFinalizations.rows)await finalizeAIJobCredits(job.id,job.status);}catch(error){if(error.code!=='42P01')throw error;}
-  if (provider.mode === 'kaggle-batch') return;\n  if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true')||!provider.configured)return;
+  if (provider.mode === 'kaggle-batch') return;
+  if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true')||!provider.configured)return;
   const cap=Number(config.daily_gpu_spend_cap||0);
   if(provider.mode==='pollinations'&&Date.now()-lastPollinationsRequestAt<45000)return;
   if(!(cap>0))return;
