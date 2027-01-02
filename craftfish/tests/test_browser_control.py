@@ -134,3 +134,21 @@ async def test_select_rejects_non_select_and_disabled_controls():
     first.evaluate = AsyncMock(return_value={"tag": "select", "disabled": False, "multiple": False, "visible": False})
     with pytest.raises(PermissionError, match="must be visible"):
         await controller.select("default", "select#hidden", "fr")
+
+    first.evaluate = AsyncMock(return_value={"tag": "select", "disabled": False, "multiple": True, "visible": True})
+    with pytest.raises(PermissionError, match="Multi-select"):
+        await controller.select("default", "select#multiple", "fr")
+
+
+@pytest.mark.asyncio
+async def test_select_rejects_empty_or_oversized_option_values():
+    controller = BrowserController(
+        FakeManager(FakeSession(FakeContext(FakePage()))),
+        {"example.com"},
+    )
+
+    with pytest.raises(ValueError, match="1–500 characters"):
+        await controller.select("default", "select#language", "")
+
+    with pytest.raises(ValueError, match="1–500 characters"):
+        await controller.select("default", "select#language", "x" * 501)
