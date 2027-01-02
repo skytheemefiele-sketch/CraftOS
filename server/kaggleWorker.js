@@ -12,7 +12,7 @@ const equalSecret = (left, right) => {
 export function createKaggleWorkerRouter({ pool, finalizeAIJobCredits, env = process.env }) {
   const token = String(env.CRAFTOS_GPU_WORKER_TOKEN || '');
   const authenticate = (req, res, next) => {
-    if (String(env.AI_PROVIDER_MODE || '').trim().toLowerCase() !== 'kaggle-batch' || !equalSecret((req.headers.authorization || '').replace(/^Bearer\\s+/i, ''), token)) {
+    if (String(env.AI_PROVIDER_MODE || '').trim().toLowerCase() !== 'kaggle-batch' || !equalSecret((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), token)) {
       return res.status(401).json({ error: 'worker_authentication_failed' });
     }
     next();
