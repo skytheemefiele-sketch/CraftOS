@@ -107,3 +107,8 @@ The research tools return evidence, not unsupported AI conclusions. Every result
 ## Scheduled monitoring
 
 Local/private CraftFish hosts can monitor allowlisted public pages on a schedule. A monitor records a baseline when it is created, then the local scheduler checks due pages every minute and records an event only when the extracted page content changes. The SQLite monitor and event tables share the configured CraftFish state database. Intervals are bounded from 15 minutes to 7 days. The public free deployment does not run a background scheduler because its filesystem and uptime are not durable; use a continuously running local/private host for scheduled checks. Notifications are currently surfaced as monitor events for the connected assistant to retrieve, not pushed as email or phone alerts.
+
+
+## Scheduled monitoring (private mode)
+
+Private CraftFish can register URL monitors with intervals from 15 minutes to 7 days. A lightweight in-process scheduler checks due public pages and records changed-content events in SQLite; call the monitor event-list tool to retrieve them. The process must remain running for scheduled checks, and alerts are currently retrievable MCP events rather than email or push notifications. Public free mode does not register the scheduler because its filesystem and process lifetime are ephemeral.
