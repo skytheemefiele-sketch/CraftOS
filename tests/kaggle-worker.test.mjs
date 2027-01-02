@@ -62,3 +62,11 @@ test('Kaggle worker claim validates worker ID and returns an empty queue safely'
     assert.equal(committed, true);
   });
 });
+
+test('Kaggle batch mode exposes and accepts only the implemented FLUX illustration task', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const serverSource = await readFile(new URL('../server/index.js', import.meta.url), 'utf8');
+  assert.match(serverSource, /\['pollinations','kaggle-batch'\]\.includes\(provider\.mode\)\?\['illustration'\]/);
+  assert.match(serverSource, /provider\.mode==='kaggle-batch'&&taskType!=='illustration'/);
+  assert.match(serverSource, /kaggle_worker_task_not_supported/);
+});
