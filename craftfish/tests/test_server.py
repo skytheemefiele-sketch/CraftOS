@@ -82,3 +82,20 @@ def test_public_mode_applies_a_shared_rate_limit(monkeypatch, tmp_path):
     server._enforce_public_rate_limit()
     with pytest.raises(RuntimeError, match="rate limit"):
         server._enforce_public_rate_limit()
+
+
+def test_private_http_starts_and_stops_monitor_scheduler(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "false")
+    monkeypatch.setenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
+    sys.modules.pop("craftfish.server", None)
+    server = importlib.import_module("craftfish.server")
+    server.mcp.run = Mock()
+    server.monitor_scheduler.start = Mock()
+    server.monitor_scheduler.stop = Mock()
+
+    server.main()
+
+    server.monitor_scheduler.start.assert_called_once()
+    server.monitor_scheduler.stop.assert_called_once()
+    server.mcp.run.assert_called_once_with(transport="http", host="127.0.0.1", port=8000)
