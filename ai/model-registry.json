@@ -65,7 +65,7 @@
     {
       "id": "vision.sam2.1",
       "name": "SAM 2.1",
-      "repository": "facebook/sam2-hiera-small",
+      "repository": "facebook/sam2.1-hiera-small",
       "revision": null,
       "task": [
         "image-segmentation",
@@ -73,15 +73,15 @@
         "tracking"
       ],
       "runtime": "pytorch",
-      "license": "Checkpoint and code terms must be checked independently.",
+      "license": "Apache-2.0 stated by official Meta checkpoint model card; still verify the exact immutable revision and dependency terms.",
       "commercialUse": "requires-human-verification",
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Repository/checkpoint ID and exact licence must be verified; do not assume source-code licence covers weights.",
+      "notes": "Use SAM 2.1 Hiera Small checkpoint; this HF repository is a SAM 2.1 checkpoint. Pin immutable commit before download.",
       "sourceType": "huggingface",
       "downloadMethod": "huggingface-snapshot",
-      "sourceUrl": "https://huggingface.co/facebook/sam2-hiera-small",
+      "sourceUrl": "https://huggingface.co/facebook/sam2.1-hiera-small",
       "hardware": "Small checkpoint; confirm upstream repository and weight terms before acquisition."
     },
     {
@@ -129,7 +129,7 @@
     {
       "id": "audio.qwen3-tts",
       "name": "Qwen3-TTS",
-      "repository": "Qwen/Qwen3-TTS-12Hz-0.6B-Base",
+      "repository": "Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
       "revision": null,
       "task": [
         "text-to-speech",
@@ -141,7 +141,7 @@
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Voice cloning/conversion requires rights and consent for source voices and likenesses.",
+      "notes": "Official 1.7B VoiceDesign checkpoint; model card currently lists approximately 4.52 GB of files. Likely too large for free Kaggle T4 with other runtime overhead; test quantized/CPU-offload alternatives or defer.",
       "sourceType": "huggingface",
       "downloadMethod": "huggingface-snapshot",
       "sourceUrl": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
