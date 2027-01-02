@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { hasValidAIProviderPatch } from './aiProviderContract.js';
 import { resolveAIProviderConfig } from './aiProviderConfig.js';
 import { createPollinationsIllustrationPatch } from './pollinationsClassicProvider.js';
+import { createKaggleWorkerRouter } from './kaggleWorker.js';
 const app=express(),{Pool}=pg,PORT=Number(process.env.PORT||10000),JWT_SECRET=process.env.JWT_SECRET;
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:undefined,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:10000}):null;
 const b2Region=process.env.B2_REGION||'us-east-005';
@@ -173,6 +174,7 @@ async function finalizeAIJobCredits(jobId,status){
  }catch(error){await client.query('rollback');console.error('ai_credit_finalization_failed',jobId,error.message);}finally{client.release();}
 }
 
+app.use('/api/worker/v1/jobs', createKaggleWorkerRouter({ pool, finalizeAIJobCredits }));
 app.get('/healthz',async(_q,s)=>{try{if(pool)await pool.query('select 1');s.json({status:'ok',database:pool?'connected':'not_configured'})}catch{s.status(503).json({status:'degraded',database:'unavailable'})}});
 app.get('/api/config',async(_q,s)=>{let flags={ai_jobs_enabled:false,earn_claims_enabled:false};if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','earn_claims_enabled']]);for(const x of r.rows)flags[x.key]=x.value===true||x.value==='true'}catch{}s.json({product:'CraftOS',version:'0.2.0',flags})});
 app.get('/api/ai/capabilities',async(_q,s)=>{
@@ -182,7 +184,7 @@ app.get('/api/ai/capabilities',async(_q,s)=>{
  const providerConfigured=provider.configured;
  const billingReady=creditsReady;
  const spendReady=spendCap>0;
- const supportedTasks=provider.mode==='pollinations'?['illustration']:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'];
+ const supportedTasks=['pollinations','kaggle-batch'].includes(provider.mode)?['illustration']:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'];
  s.json({enabled:enabled&&spendReady&&providerConfigured&&billingReady,providerConfigured,providerMode:provider.mode,freeInference:provider.isFree===true,creditsRequired:true,creditsReady:billingReady,taskCosts,supportedTasks,message:!enabled?'AI jobs are disabled by the administrator.':!providerConfigured?(provider.error||'No AI generation provider is connected yet.'):!billingReady?'AI credit migration 012 must be applied before remote AI jobs can run.':!spendReady?'The daily GPU spend cap is not configured.':undefined});
 });
 app.post('/api/ai/jobs',auth,requireAIProviderVerification,userActionLimit('ai-job',12,60*60*1000),db,async(q,s)=>{
@@ -199,6 +201,7 @@ app.post('/api/ai/jobs',auth,requireAIProviderVerification,userActionLimit('ai-j
  const creditSchema=await pool.query("select to_regclass('public.ai_job_credit_holds') is not null ready");
  const provider=resolveAIProviderConfig();
  if(!provider.configured)return s.status(503).json({error:provider.error||'ai_provider_not_configured'});
+ if(provider.mode==='kaggle-batch'&&taskType!=='illustration')return s.status(400).json({error:'kaggle_worker_task_not_supported'});
  if(creditSchema.rows[0]?.ready!==true)return s.status(503).json({error:'ai_credit_migration_required'});
  if(!(Number(config.daily_gpu_spend_cap)>0))return s.status(503).json({error:'gpu_spend_cap_not_configured'});
  const taskCosts=config.ai_task_credit_costs&&typeof config.ai_task_credit_costs==='object'?config.ai_task_credit_costs:{};
@@ -250,8 +253,8 @@ app.get('/api/ai/jobs/:id',auth,db,async(q,s)=>{
  s.json({job:{id:row.id,taskType:row.request_payload?.taskType||'illustration',status:row.status,progress:row.progress,outputUrl:row.output_url, errorMessage:row.error_message,projectPatch,creditsRequired:Number(row.credits_required||0)}});
 });
 app.post('/api/ai/jobs/:id/cancel',auth,db,async(q,s)=>{
- const r=await pool.query("update gpu_render_jobs set status='cancelled',error_message='Cancelled by creator',updated_at=now(),completed_at=now() where id=$1 and user_id=$2 and status='queued' returning id,status",[q.params.id,q.user.sub]);
- if(!r.rowCount)return s.status(409).json({error:'job_not_queued_or_not_found'});
+ const r=await pool.query("update gpu_render_jobs set status='cancelled',error_message='Cancelled by creator',worker_id=null,lease_expires_at=null,updated_at=now(),completed_at=now() where id=$1 and user_id=$2 and status in('queued','running') returning id,status",[q.params.id,q.user.sub]);
+ if(!r.rowCount)return s.status(409).json({error:'job_not_cancellable_or_not_found'});
  await finalizeAIJobCredits(q.params.id,'cancelled');
  s.json({job:r.rows[0]});
 });
@@ -388,6 +391,7 @@ async function syncGpuRenderJobs(){
   const timedOut=await pool.query("update gpu_render_jobs set status='failed',error_message='Provider job timed out after 24 hours',updated_at=now(),completed_at=now() where status in('queued','submitted','running') and updated_at<now()-interval '24 hours' returning id");
   for(const job of timedOut.rows)await finalizeAIJobCredits(job.id,'failed');
   try{const pendingFinalizations=await pool.query("select j.id,j.status from gpu_render_jobs j join ai_job_credit_holds h on h.job_id=j.id where h.status='held' and j.status in('succeeded','failed','cancelled') limit 50");for(const job of pendingFinalizations.rows)await finalizeAIJobCredits(job.id,job.status);}catch(error){if(error.code!=='42P01')throw error;}
+  if (provider.mode === 'kaggle-batch') return;
   if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true')||!provider.configured)return;
   const cap=Number(config.daily_gpu_spend_cap||0);
   if(provider.mode==='pollinations'&&Date.now()-lastPollinationsRequestAt<45000)return;

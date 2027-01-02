@@ -160,3 +160,27 @@ A new implementation branch `craftos/ai-registry-kaggle-bootstrap` introduces th
 4. Implement model-specific inference adapters and tests, then connect them to an authenticated, resumable job workflow.
 5. Configure B2 through Kaggle Secrets and verify an upload/download round-trip. No B2 credentials are currently available to this implementation.
 6. Keep all remote or GPU inference creator-credit-billable; do not enable production jobs until positive task prices, positive spend cap and end-to-end hold/settle/refund acceptance are complete.
+
+
+## 12. Follow-up: Kaggle pull-worker protocol (2 January 2027)
+
+PR #50 was merged after its rerun CI passed. Merge commit: `35aa09b3997a1380a7f92dc38977ac27dc659c76`. It adds the eight-entry gated runtime registry, Kaggle bootstrap notebook, registry validation and the initial storage/acquisition documentation. No model downloads or GPU inference were performed by that PR.
+
+A separate implementation branch, `craftos/kaggle-pull-worker-protocol`, now contains:
+- `server/kaggleWorker.js`: bearer-token authenticated claim, heartbeat, completion and failure routes.
+- `db/migrations/013_kaggle_worker_leases.sql`: worker ID, lease expiry, heartbeat and bounded attempt columns.
+- `server/aiProviderConfig.js`: `kaggle-batch` mode, configured only when a 32+ byte worker secret exists.
+- `server/index.js`: mounts the worker API and disables the legacy push-provider loop in Kaggle batch mode.
+- `tests/kaggle-worker.test.mjs`: authentication and safe empty-queue tests.
+- `training/kaggle/craftos_worker_client.py`: first FLUX.2 Klein 4B text-to-image worker adapter; it loads an already-downloaded local snapshot, claims jobs, heartbeats during inference, and returns a native-raster Craft Motion layer/cel patch. `training/kaggle/README.md` documents setup and limits. The static notebook validator parses the worker client.
+- `.env.example` and `ai/README.md`: exact configuration contract.
+
+Protocol behaviour: claims use PostgreSQL `FOR UPDATE SKIP LOCKED`; each claim gets a 60–900 second lease; expired leases requeue up to three attempts and then fail/refund; heartbeat requires the current worker ID and unexpired lease; completion requires the existing editable project-patch validator and settles the creator-credit hold; failure refunds the hold. The protocol deliberately does not accept arbitrary model output or bypass credit reservation.
+
+**Not yet complete or verified:** this is a pull-worker control plane plus one unverified model adapter, not a complete multi-model inference runtime. The bootstrap notebook does not yet automatically launch the worker client; the client is started separately after setup. Only the FLUX.2 Klein 4B illustration path is implemented. Reference editing/inpainting and the other seven model adapters plus task-to-model routing remain unimplemented. Migration 013 has not been applied to Neon; Render/Kaggle worker secrets are not configured; no Kaggle session, model weights, B2 upload round-trip or real inference has been run. The FLUX adapter is syntax-checked only, not hardware-accepted. Do not enable `kaggle-batch` in production until the PR CI passes, migration is applied, secrets are set and the worker/model acceptance tests pass.
+
+The eight runtime model entries remain download-disabled. Licence/checkpoint review, source-specific installers, quantization and hardware benchmarks remain required. This update must not be interpreted as completion of the AI integration or Craft Motion professional-tool backlog.
+
+The runtime registry has now been expanded with a consistent metadata shape for all eight candidates: checkpoint file selections, snapshot/disk/RAM/VRAM fields, dependencies, verified versus candidate quantization, input/output formats, SHA-256 evidence, installation/integration/acceptance status, and checkpoint-specific licence review status. Unknown sizes and unverified checksums remain null/empty rather than guessed. SAM 2.1 is now pinned to immutable revision `e07df6aa19f5c6545121551bf89957b7663ee715`, with the official Hiera Small checkpoint SHA-256 recorded. DWPose's ONNX pose-model file SHA-256 is recorded, but the detector-file hash and immutable repository revision remain unresolved.
+
+The migration was also exercised on an isolated Neon branch cloned from production: `craftos-kaggle-worker-test` (`br-small-union-bh4c81hm`, project `fancy-pine-86417291`). Migration 013 applied successfully there; all five worker columns and the lease index were verified, and the claim/lease SQL statements executed successfully against the empty test queue. **Production Neon main was not modified.** Keep the test branch until the migration has been applied to production after PR review/merge.

@@ -24,7 +24,25 @@ for model in registry["models"]:
             raise SystemExit(f"ai/model-registry.json: approved model {model['id']} needs a full immutable commit SHA")
         if model.get("downloadMethod") != "huggingface-snapshot" or model.get("sourceType") != "huggingface":
             raise SystemExit(f"ai/model-registry.json: approved source method is not supported for {model['id']}")
+    for key in ("checkpoint", "sizeBytes", "diskRequirementBytes", "ramMinimumGiB", "vramMinimumGiB", "dependencies", "quantization", "inputFormats", "outputFormats", "checksums", "acceptanceStatus", "installationStatus", "commercialUseStatus", "checkpointLicenseStatus"):
+        if key not in model:
+            raise SystemExit(f"ai/model-registry.json: {model.get('id')} missing structured metadata {key}")
+    if not isinstance(model["checkpoint"], dict) or not isinstance(model["checkpoint"].get("files"), list):
+        raise SystemExit(f"ai/model-registry.json: {model['id']} checkpoint.files must be an array")
+    if not isinstance(model["dependencies"], list) or not isinstance(model["inputFormats"], list) or not isinstance(model["outputFormats"], list):
+        raise SystemExit(f"ai/model-registry.json: {model['id']} dependency/input/output metadata must be arrays")
+    for checksum in model["checksums"]:
+        digest = checksum.get("value", "")
+        if checksum.get("algorithm") != "sha256" or len(digest) != 64 or any(c not in "0123456789abcdef" for c in digest.lower()):
+            raise SystemExit(f"ai/model-registry.json: {model['id']} has an invalid SHA-256 entry")
 print(f"PASS ai/model-registry.json: {len(model_ids)} unique model entries; download gates valid")
+WORKER_CLIENT = ROOT / "training/kaggle/craftos_worker_client.py"
+try:
+    ast.parse(WORKER_CLIENT.read_text(encoding="utf-8"), filename=str(WORKER_CLIENT))
+except SyntaxError as exc:
+    raise SystemExit(f"{WORKER_CLIENT.name}: Python syntax error: {exc}") from exc
+print("PASS craftos_worker_client.py: Python syntax parsed")
+
 NOTEBOOKS = [
     ROOT / "training/colab/craftos_master_ai_model_orchestrator.ipynb",
     ROOT / "training/colab/craftos_t4_dataset_and_sdxl_lora.ipynb",
