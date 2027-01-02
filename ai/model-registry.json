@@ -87,7 +87,7 @@
     {
       "id": "pose.dwpose",
       "name": "DWPose",
-      "repository": "IDEA-Research/DWPose",
+      "repository": "RedHash/DWPose",
       "revision": null,
       "task": [
         "pose-estimation",
@@ -99,11 +99,12 @@
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Repository may not itself be a Hugging Face checkpoint; resolve exact downloadable weights before enabling.",
+      "notes": "Hugging Face ONNX checkpoint mirror identifies easy_dwpose provenance. Audit its upstream lineage and exact file hashes before commercial use; this is not the same as the original IDEA-Research code repository.",
       "sourceType": "huggingface",
       "downloadMethod": "huggingface-snapshot",
       "sourceUrl": "https://huggingface.co/RedHash/DWPose",
-      "hardware": "ONNX checkpoints; confirm provenance and exact upstream checkpoint lineage."
+      "hardware": "ONNX checkpoints; confirm provenance and exact upstream checkpoint lineage.",
+      "upstreamRepository": "IDEA-Research/DWPose"
     },
     {
       "id": "speech.whisper",
