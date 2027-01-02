@@ -67,6 +67,35 @@ def test_neon_ed25519_access_token_is_verified(monkeypatch):
     assert access.client_id == "chatgpt-client"
     assert access.scopes == ["openid", "profile", "email", "offline_access"]
 
+    wrong_audience = jwt.encode(
+        {
+            "iss": issuer,
+            "aud": "https://another-service.example/mcp",
+            "sub": "user-123",
+            "iat": now,
+            "exp": now + 300,
+            "scope": "openid",
+        },
+        private_key,
+        algorithm="EdDSA",
+        headers={"kid": "neon-test-key"},
+    )
+    missing_scope = jwt.encode(
+        {
+            "iss": issuer,
+            "aud": audience,
+            "sub": "user-123",
+            "iat": now,
+            "exp": now + 300,
+            "scope": "profile email",
+        },
+        private_key,
+        algorithm="EdDSA",
+        headers={"kid": "neon-test-key"},
+    )
+    assert asyncio.run(verifier.verify_token(wrong_audience)) is None
+    assert asyncio.run(verifier.verify_token(missing_scope)) is None
+
 
 def test_keeps_legacy_hs256_token_verifier_as_fallback():
     auth = build_auth_provider(
