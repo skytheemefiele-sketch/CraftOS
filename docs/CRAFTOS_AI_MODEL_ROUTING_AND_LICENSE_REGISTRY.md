@@ -168,3 +168,21 @@ This is a useful character cutout helper, not a replacement for SAM/SAM2 interac
 - **Quality limits:** the model card notes best results around 100–200 tokens; very short utterances can sound less natural and very long utterances can rush. The UI caps each dialogue block at 1,200 characters. Preview the result and adjust the dialogue before production use.
 - **References:** [kokoro-js npm package and browser API](https://www.npmjs.com/package/kokoro-js), [ONNX model card and Apache-2.0 licence](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX), [upstream Kokoro model licence](https://huggingface.co/hexgrad/Kokoro-82M), [voice catalogue and quality notes](https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md).
 - **Status:** implementation branch only; do not mark complete until the browser UI test, real ONNX inference smoke test, full CI and production verification pass.
+
+
+## 10. KittenTTS 2 Mini — local character voice library
+
+- **Model:** KittenML/kitten-tts-2-mini
+- **Source:** https://huggingface.co/KittenML/kitten-tts-2-mini
+- **Pinned revision:** 8e89ae2a718ee4bb893c67d67657e520e6112faf
+- **Model licence:** Apache-2.0 (the runtime and text-processing dependencies have their own licences).
+- **Runtime:** KittenML 0.9.9, ONNX Runtime CPU, int8 weights. English G2P also uses CPU-only PyTorch and Transformers for its small BART fallback; no CUDA is required.
+- **Model size:** approximately 82.7 MB for the selected int8 ONNX graph. An int4 alternative is approximately 47.5 MB but is not used by the CraftOS bridge.
+- **Model SHA-256:** fa821c1cdd8f7fbfdbd5d1cae0a767673871d62696b85af7db059a9bd26b42d2
+- **Verified English voice-pack SHA-256:** 5c18573d075f53f6f218c2056dfc84ad10e976e81e23d55e5a7a6adc6e9135a4
+- **Catalogue:** 118 preset voices across 16 languages; 24 kHz mono WAV output.
+- **Hardware:** CPU inference; no GPU required. The helper downloads the model and the selected language voice pack on first use. RAM usage should be benchmarked on the target machine; the CI CPU smoke test verifies inference on a standard GitHub-hosted runner.
+- **Privacy:** optional loopback-only helper at 127.0.0.1:8765. Dialogue stays on the user's computer and is not sent to a hosted TTS provider. CORS is restricted to the CraftOS production origin and local development.
+- **CraftOS integration:** engine selector in Character Voice Studio, language/voice catalogue, speaking speed, voice preview, downloadable language voice packs, WAV export and explicit timeline audio-track import with sentence markers.
+- **Verification:** GitHub CI runs real ONNX CPU synthesis, checks the 118-voice/16-language catalogue and artifact hashes, downloads an English voice pack in a browser, previews a voice, generates dialogue and verifies the 24 kHz mono WAV is attached to Craft Motion.
+- **Limitations:** no Yoruba or Igbo voice; Swahili is included. The preset voices are not Goku, other named fictional characters, actors or celebrity clones. No voice cloning, emotion tags or pitch control is included. Sentence markers are approximate timing anchors, not phoneme/viseme alignment. Use only original voices or checkpoints with appropriate rights.
