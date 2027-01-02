@@ -87,3 +87,9 @@ test('Kaggle worker cannot claim jobs when administrator billing controls are di
     assert.equal(connects, 0);
   });
 });
+
+test('Kaggle completion requires an unexpired worker lease at the final update', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const workerSource = await readFile(new URL('../server/kaggleWorker.js', import.meta.url), 'utf8');
+  assert.match(workerSource, /where id = \$1 and worker_id = \$2 and status = 'running' and lease_expires_at > now\(\)\s+returning id, status, progress/);
+});
