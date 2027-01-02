@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import re
+import uuid
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
@@ -12,11 +15,30 @@ from .browser_manager import BrowserManager
 
 
 class BrowserController:
-    def __init__(self, manager: BrowserManager, allowed_domains: set[str], public_mode: bool = False):
+    def __init__(self, manager: BrowserManager, allowed_domains: set[str], public_mode: bool = False,
+                 downloads_dir: str | Path = "./downloads", uploads_dir: str | Path = "./uploads",
+                 max_transfer_bytes: int = 25 * 1024 * 1024):
         self.manager = manager
         self.allowed_domains = {d.strip().lower().rstrip(".") for d in allowed_domains if d.strip()}
         self.public_mode = public_mode
+        self.downloads_dir = Path(downloads_dir).expanduser().resolve()
+        self.uploads_dir = Path(uploads_dir).expanduser().resolve()
+        self.max_transfer_bytes = max(1, min(int(max_transfer_bytes), 100 * 1024 * 1024))
         self._guarded_contexts: set[object] = set()
+
+    @staticmethod
+    def _safe_filename(value: str) -> str:
+        name = Path(str(value).replace("\\", "/")).name
+        name = re.sub(r"[^A-Za-z0-9._ -]", "_", name).strip(" .")[:120]
+        return name if name and name not in {".", ".."} else "download.bin"
+
+    def _upload_path(self, file_path: str) -> Path:
+        candidate = Path(file_path).expanduser().resolve(strict=True)
+        if self.uploads_dir not in candidate.parents or not candidate.is_file():
+            raise PermissionError("Uploads must be regular files inside CRAFTFISH_UPLOADS_DIR")
+        if candidate.stat().st_size > self.max_transfer_bytes:
+            raise ValueError("Upload exceeds the configured CraftFish file-size limit")
+        return candidate
 
     async def _page(self, profile: str):
         if not self.allowed_domains:
@@ -121,6 +143,44 @@ class BrowserController:
         page = await self._page(profile)
         await page.mouse.wheel(0, 500 if direction == "down" else -500)
         return await self.snapshot(profile)
+
+    async def download(self, profile: str, selector: str) -> dict[str, Any]:
+        """Click one visible download control and save the resulting file into the configured downloads directory."""
+        if self.public_mode:
+            raise PermissionError("File downloads are available only in private CraftFish mode")
+        if not selector or len(selector) > 500:
+            raise ValueError("selector must contain 1–500 characters")
+        page = await self._page(profile)
+        self.downloads_dir.mkdir(parents=True, exist_ok=True)
+        async with page.expect_download(timeout=30000) as pending:
+            await page.locator(selector).first.click(timeout=10000)
+        download = await pending.value
+        filename = self._safe_filename(download.suggested_filename)
+        destination = self.downloads_dir / f"{uuid.uuid4().hex[:12]}-{filename}"
+        await download.save_as(str(destination))
+        size = destination.stat().st_size
+        if size > self.max_transfer_bytes:
+            destination.unlink(missing_ok=True)
+            raise ValueError("Download exceeds the configured CraftFish file-size limit")
+        return {"profile": profile, "filename": filename, "file_path": str(destination), "size_bytes": size}
+
+    async def upload(self, profile: str, selector: str, file_path: str) -> dict[str, Any]:
+        """Attach one pre-staged file from CRAFTFISH_UPLOADS_DIR; does not submit the surrounding form."""
+        if self.public_mode:
+            raise PermissionError("File uploads are available only in private CraftFish mode")
+        if not selector or len(selector) > 500:
+            raise ValueError("selector must contain 1–500 characters")
+        candidate = self._upload_path(file_path)
+        locator = await self._locator(profile, selector)
+        field = await locator.first.evaluate(
+            "(el) => ({tag: el.tagName.toLowerCase(), type: (el.getAttribute('type') || '').toLowerCase(), disabled: !!el.disabled})"
+        )
+        if field["tag"] != "input" or field["type"] != "file" or field["disabled"]:
+            raise PermissionError("The selected element must be an enabled file input")
+        await locator.first.set_input_files(str(candidate), timeout=10000)
+        snapshot = await self.snapshot(profile)
+        return {**snapshot, "attached_file": candidate.name, "size_bytes": candidate.stat().st_size,
+                "note": "File attached only; CraftFish did not submit the form."}
 
     async def close(self, profile: str = "default") -> dict[str, str]:
         await self.manager.close(profile)
