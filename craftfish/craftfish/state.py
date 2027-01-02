@@ -5,9 +5,44 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+import urllib.parse
 import uuid
 from pathlib import Path
 from typing import Any
+
+_SENSITIVE_QUERY_KEYS = {
+    "access_token", "api_key", "apikey", "auth", "authorization", "client_assertion",
+    "client_secret", "code", "code_verifier", "id_token", "key", "password",
+    "refresh_token", "secret", "session", "sessionid", "sig", "signature", "state",
+    "token",
+}
+
+
+def _safe_checkpoint_url(value: str) -> str:
+    """Remove URL userinfo/fragments and redact credential-bearing query values."""
+    try:
+        parsed = urllib.parse.urlsplit(value)
+        if not parsed.scheme:
+            return "[invalid URL]"
+        host = parsed.hostname or ""
+        try:
+            port = parsed.port
+        except ValueError:
+            port = None
+        if ":" in host:
+            host = f"[{host}]"
+        if port:
+            host = f"{host}:{port}"
+        query = [
+            (key, "[REDACTED]" if key.casefold() in _SENSITIVE_QUERY_KEYS else item)
+            for key, item in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
+        ]
+        safe_url = urllib.parse.urlunsplit(
+            (parsed.scheme, host, parsed.path, urllib.parse.urlencode(query, doseq=True), "")
+        )
+        return safe_url[:2000]
+    except (TypeError, ValueError):
+        return "[invalid URL]"
 
 
 class TaskStore:
@@ -70,15 +105,18 @@ class TaskStore:
             raise KeyError(task_id)
         log = task["action_log"]
         if action is not None:
-            # Keep logs bounded; page content and secrets must not be placed in action records.
-            log = (log + [action])[-100:]
+            # Keep logs bounded and remove credentials from URLs before persistence.
+            safe_action = dict(action)
+            if isinstance(safe_action.get("url"), str):
+                safe_action["url"] = _safe_checkpoint_url(safe_action["url"])
+            log = (log + [safe_action])[-100:]
         with self._connect() as db:
             db.execute(
                 """UPDATE tasks SET status=?, current_url=?, step_count=?, action_log=?,
                    updated_at=?, error=? WHERE task_id=?""",
                 (
                     status,
-                    current_url if current_url is not None else task["current_url"],
+                    _safe_checkpoint_url(current_url) if current_url is not None else task["current_url"],
                     step_count if step_count is not None else task["step_count"],
                     json.dumps(log),
                     time.time(),
