@@ -54,7 +54,7 @@ test('AI Studio supports scene, frame-by-frame and continuation tasks and requir
   assert.match(server, /getSignedUrl\(b2/);
   assert.match(panel, /Apply editable result/);
   assert.match(panel, /capabilities\.creditsRequired !== false/);
-  assert.match(panel, /Free inference: no CraftOS credits are charged/);
+  assert.match(panel, /This provider has no API fee, but remote AI still uses CraftOS credits/);
   assert.match(panel, /availableTaskOptions/);
   assert.match(panel, /projectPreview/);
   assert.match(panel, /previewUrl/);
