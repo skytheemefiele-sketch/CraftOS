@@ -22,7 +22,7 @@ The notebook:
 7. exports logs and a manifest to Kaggle output;
 8. optionally uploads artifacts to a user-configured B2-compatible S3 bucket using Kaggle Secrets.
 
-It does **not** turn Kaggle into an always-on worker. Kaggle sessions are temporary. Production job dispatch still needs a separately hosted, authenticated worker endpoint or a user-started batch session.
+It does **not** turn Kaggle into an always-on worker. Kaggle sessions are temporary. The API now includes an authenticated pull-worker protocol (`/api/worker/v1/jobs/claim`, `/:id/heartbeat`, `/:id/complete`, `/:id/fail`) with expiring leases, bounded retries and existing credit settlement/refund hooks. Set `AI_PROVIDER_MODE=kaggle-batch` and a random 32+ byte `CRAFTOS_GPU_WORKER_TOKEN` in Render; configure the same token as a Kaggle Secret. The worker protocol is not an inference adapter: a model runtime and end-to-end job execution still need to be completed and tested before production use.
 
 ## Storage layout
 
@@ -36,3 +36,4 @@ It does **not** turn Kaggle into an always-on worker. Kaggle sessions are tempor
 ## Current truth
 
 No new model weights were downloaded by adding this registry/notebook. The exact revisions and checkpoint licences remain unapproved until reviewed. Model adapters and real GPU inference remain separate acceptance tasks.
+\n## Pull-worker protocol (implementation branch)\n\n- Backend mode: `AI_PROVIDER_MODE=kaggle-batch`.\n- Secret: `CRAFTOS_GPU_WORKER_TOKEN` (32+ random bytes; same value in Render and Kaggle Secrets; never commit it).\n- Migration: `db/migrations/013_kaggle_worker_leases.sql`.\n- Routes: `POST /api/worker/v1/jobs/claim`, `POST /api/worker/v1/jobs/:id/heartbeat`, `POST /api/worker/v1/jobs/:id/complete`, and `POST /api/worker/v1/jobs/:id/fail`.\n- Claims use `FOR UPDATE SKIP LOCKED`; leases expire; expired jobs are re-queued up to three attempts and then failed/refunded. Successful completion validates the existing editable Craft Motion project-patch contract before settling held credits.\n- This branch does not yet contain a model inference runtime, and should not be configured in production until CI and real Kaggle inference pass.\n
