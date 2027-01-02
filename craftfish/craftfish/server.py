@@ -173,6 +173,10 @@ if not PUBLIC_MODE:
 
 
     @mcp.tool()
+    async def browser_select(selector: str, value: str, profile: str = "default") -> dict:
+        """Select one option in an enabled native HTML select control."""
+        return await browser.select(profile, selector, value)
+    @mcp.tool()
     async def browser_press(selector: str, key: str, profile: str = "default") -> dict:
         """Press a safe navigation key in a selected non-password element."""
         return await browser.press(profile, selector, key)
