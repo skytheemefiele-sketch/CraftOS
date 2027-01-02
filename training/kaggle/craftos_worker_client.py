@@ -153,7 +153,20 @@ class CraftOSWorker:
         return True
 
 
+def kaggle_secret(name: str):
+    try:
+        from kaggle_secrets import UserSecretsClient
+        return UserSecretsClient().get_secret(name)
+    except Exception:
+        return None
+
+
 def main():
+    for secret_name in ("CRAFTOS_API_BASE_URL", "CRAFTOS_GPU_WORKER_TOKEN", "CRAFTOS_WORKER_ID", "CRAFTOS_FLUX_MODEL_PATH"):
+        if not os.environ.get(secret_name):
+            secret_value = kaggle_secret(secret_name)
+            if secret_value:
+                os.environ[secret_name] = secret_value
     parser = argparse.ArgumentParser()
     parser.add_argument("--once", action="store_true", help="Claim at most one job")
     parser.add_argument("--poll-seconds", type=int, default=20)
