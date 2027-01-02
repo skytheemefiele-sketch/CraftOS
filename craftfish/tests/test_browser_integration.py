@@ -59,6 +59,8 @@ async def test_real_chromium_select_fill_click_and_snapshot(tmp_path, monkeypatc
     try:
         snapshot = await controller.open("integration", url)
         assert "Language" in snapshot["text"]
+        with pytest.raises(PermissionError, match="allowlist"):
+            await controller.navigate("integration", "https://example.com/")
 
         await controller.select("integration", "select#language", "fr")
         await controller.fill("integration", "input#message", "hello")
@@ -69,6 +71,19 @@ async def test_real_chromium_select_fill_click_and_snapshot(tmp_path, monkeypatc
         page = session.context.pages[-1]
         assert await page.locator("#language").input_value() == "fr"
         assert await page.locator("#result").inner_text() == "fr:hello"
+        await page.evaluate(
+            "() => { localStorage.setItem('craftfish-persist', 'yes'); "
+            "document.cookie = 'craftfish_persist=ok; path=/'; }"
+        )
+
+        # A fresh manager represents a browser-process restart against the same profile.
+        await manager.close_all()
+        manager = browser_manager.BrowserManager(tmp_path / "profiles", headless=True)
+        session = await manager.open("integration")
+        page = session.context.pages[0] if session.context.pages else await session.context.new_page()
+        await page.goto(url)
+        assert await page.evaluate("() => localStorage.getItem('craftfish-persist')") == "yes"
+        assert "craftfish_persist=ok" in await page.evaluate("() => document.cookie")
     finally:
         await manager.close_all()
         server.shutdown()
