@@ -16,10 +16,15 @@ try {
   const voiceError = await page.locator('.ai-panel-error').allInnerTexts();
   if (voiceError.length) throw new Error('Kokoro inference failed in UI: ' + voiceError.join(' | '));
   await page.getByText(/Generated .* seconds locally using CPU.WASM/).waitFor({ timeout: 1000 });
-  await page.waitForFunction(() => {
-    const audio = document.querySelector('audio');
-    return !!audio && audio.src.startsWith('data:audio/wav;base64,');
-  }, { timeout: 30000 });
+  await page.waitForTimeout(1000);
+  const audioState = await page.locator('audio').evaluateAll(nodes => nodes.map(audio => ({
+    srcAttribute: audio.getAttribute('src'), src: audio.src, readyState: audio.readyState,
+    audioTrack: audio.getAttribute('data-craftos-audio-track')
+  })));
+  console.log('Audio element state after Kokoro import:', JSON.stringify(audioState));
+  if (!audioState.some(audio => audio.srcAttribute?.startsWith('data:audio/wav;base64,'))) {
+    throw new Error('Kokoro generation completed but the audio track source was not attached: ' + JSON.stringify(audioState));
+  }
   const result = await page.locator('audio').evaluate(audio => {
     const url = audio.src;
     const encoded = url.split(',')[1] || '';
