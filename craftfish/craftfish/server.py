@@ -12,9 +12,8 @@ from dotenv import load_dotenv
 from fastmcp import FastMCP
 from fastmcp.utilities.types import Image
 
-from .auth_config import build_auth_provider
-
 from .agent_runner import AgentRunner
+from .auth_config import build_auth_provider
 from .browser_control import BrowserController
 from .browser_manager import BrowserManager
 from .fast_web import web_fetch as fetch_page
