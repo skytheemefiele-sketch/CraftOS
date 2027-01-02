@@ -27,6 +27,11 @@ export function createKaggleWorkerRouter({ pool, finalizeAIJobCredits, env = pro
     if (!/^[a-zA-Z0-9._-]{3,80}$/.test(workerId) || !Number.isInteger(leaseSeconds) || leaseSeconds < 60 || leaseSeconds > 900) {
       return res.status(400).json({ error: 'invalid_worker_claim' });
     }
+    const configRows = await pool.query("select key,value from admin_config where key=any($1::text[])", [["ai_jobs_enabled", "daily_gpu_spend_cap"]]);
+    const config = Object.fromEntries(configRows.rows.map(row => [row.key, row.value]));
+    if (!(config.ai_jobs_enabled === true || config.ai_jobs_enabled === "true") || !(Number(config.daily_gpu_spend_cap) > 0)) {
+      return res.status(503).json({ error: "worker_dispatch_disabled" });
+    }
     const client = await pool.connect();
     const failed = [];
     try {
@@ -50,10 +55,11 @@ export function createKaggleWorkerRouter({ pool, finalizeAIJobCredits, env = pro
             started_at = coalesce(started_at, now()), progress = greatest(progress, 1),
             provider_job_id = 'kaggle:' || $1, updated_at = now()
         where id = (
-          select id from gpu_render_jobs
-          where status = 'queued' and attempt_count < max_attempts
-          order by created_at
-          for update skip locked limit 1
+          select j.id from gpu_render_jobs j
+          join ai_job_credit_holds h on h.job_id = j.id and h.status = 'held'
+          where j.status = 'queued' and j.attempt_count < j.max_attempts
+          order by j.created_at
+          for update of j skip locked limit 1
         )
         returning id, project_id, request_payload, attempt_count, max_attempts, lease_expires_at
       `, [workerId, leaseSeconds]);
