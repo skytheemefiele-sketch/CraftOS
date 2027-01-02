@@ -171,7 +171,8 @@ A separate implementation branch, `craftos/kaggle-pull-worker-protocol`, now con
 - `db/migrations/013_kaggle_worker_leases.sql`: worker ID, lease expiry, heartbeat and bounded attempt columns.
 - `server/aiProviderConfig.js`: `kaggle-batch` mode, configured only when a 32+ byte worker secret exists.
 - `server/index.js`: mounts the worker API and disables the legacy push-provider loop in Kaggle batch mode.
-- `tests/kaggle-worker.test.mjs`: authentication and safe empty-queue tests.\n- `training/kaggle/craftos_worker_client.py`: first FLUX.2 Klein 4B text-to-image worker adapter; it loads an already-downloaded local snapshot, claims jobs, heartbeats during inference, and returns a native-raster Craft Motion layer/cel patch. `training/kaggle/README.md` documents setup and limits. The static notebook validator parses the worker client.
+- `tests/kaggle-worker.test.mjs`: authentication and safe empty-queue tests.
+- `training/kaggle/craftos_worker_client.py`: first FLUX.2 Klein 4B text-to-image worker adapter; it loads an already-downloaded local snapshot, claims jobs, heartbeats during inference, and returns a native-raster Craft Motion layer/cel patch. `training/kaggle/README.md` documents setup and limits. The static notebook validator parses the worker client.
 - `.env.example` and `ai/README.md`: exact configuration contract.
 
 Protocol behaviour: claims use PostgreSQL `FOR UPDATE SKIP LOCKED`; each claim gets a 60–900 second lease; expired leases requeue up to three attempts and then fail/refund; heartbeat requires the current worker ID and unexpired lease; completion requires the existing editable project-patch validator and settles the creator-credit hold; failure refunds the hold. The protocol deliberately does not accept arbitrary model output or bypass credit reservation.
