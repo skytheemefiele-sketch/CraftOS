@@ -61,7 +61,7 @@ const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
   { value: 'storyboard', label: 'Storyboard', hint: 'Break a scene brief into editable shots and action beats.' }
 ];
 
-export default function AIStudioPanel({ open, projectId, projectRevision, documentWidth, documentHeight, durationFrames, selectionContext, onPatch, onInterpolateFrames, onGeneratedAudio, hasExistingAudio, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; documentWidth: number; documentHeight: number; durationFrames: number; hasExistingAudio: boolean; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onInterpolateFrames: (frame: number) => Promise<{ backend: 'webgpu' | 'wasm'; modelWidth: number; modelHeight: number }>; onGeneratedAudio: (blob: Blob, filename: string, markerLabel: string, markers: Array<{timeSeconds:number;label:string}>, durationSeconds:number) => Promise<void>; onClose: () => void }) {
+export default function AIStudioPanel({ open, projectId, projectRevision, documentWidth, documentHeight, durationFrames, selectionContext, onPatch, onInterpolateFrames, onGeneratedAudio, hasExistingAudio, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; documentWidth: number; documentHeight: number; durationFrames: number; hasExistingAudio: boolean; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onInterpolateFrames: (frame: number) => Promise<{ backend: 'wasm'; modelWidth: number; modelHeight: number }>; onGeneratedAudio: (blob: Blob, filename: string, markerLabel: string, markers: Array<{timeSeconds:number;label:string}>, durationSeconds:number) => Promise<void>; onClose: () => void }) {
   const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
   const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
   const [prompt, setPrompt] = useState('');
@@ -268,7 +268,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     setFrameInterpolationBusy(true); setError(''); setNotice('Preparing the previous and next composite frames locally…');
     try {
       const result = await onInterpolateFrames(frame);
-      setNotice(`Inbetween added on a new raster layer using ${result.backend === 'webgpu' ? 'WebGPU' : 'CPU/WASM'} at ${result.modelWidth}×${result.modelHeight}. Source frames were preserved.`);
+      setNotice(`Inbetween added on a new raster layer using ${'CPU/WASM'} at ${result.modelWidth}×${result.modelHeight}. Source frames were preserved.`);
     } catch (reason) { setError(friendlyAIError(reason)); setNotice(''); }
     finally { setFrameInterpolationBusy(false); }
   };
@@ -378,7 +378,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
       <section className="ai-job-card ai-frame-interpolation">
         <strong>Local AI frame interpolation</strong>
         <p className="ai-task-hint">Create the missing drawing at the selected timeline frame from the fully composited previous and next frames. RIFE runs on this device; source artwork is not uploaded. The model is about 21.5 MB and downloads on first use.</p>
-        <p className="ai-task-hint">Prefers WebGPU and falls back to CPU/WASM. Output is an opaque raster cel on a separate layer; transparency is not preserved. The original drawings remain untouched.</p>
+        <p className="ai-task-hint">Uses CPU/WASM only. It never uses WebGPU, so local inference stays on the browser CPU. Output is an opaque raster cel on a separate layer; transparency is not preserved. The original drawings remain untouched.</p>
         <button type="button" className="ai-secondary-button" disabled={frameInterpolationBusy || !projectId || projectRevision===null || selectionContext.frame<=0 || selectionContext.frame>=durationFrames-1} onClick={()=>void interpolateSelectedFrame()}>
           {frameInterpolationBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Interpolate frame {selectionContext.frame+1}
         </button>
