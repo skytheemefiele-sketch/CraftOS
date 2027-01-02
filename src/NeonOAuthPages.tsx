@@ -25,6 +25,11 @@ function isOAuthRequest(): boolean {
   return Boolean(params.get("client_id") && params.get("redirect_uri"));
 }
 
+function requiresFreshSignIn(): boolean {
+  const prompt = new URLSearchParams(window.location.search).get("prompt") ?? "";
+  return prompt.split(/\\s+/).some((value) => value === "login" || value === "create");
+}
+
 export default function NeonOAuthPages() {
   const auth = useMemo(() => createAuthClient(AUTH_BASE_URL), []);
   const isConsent = window.location.pathname.endsWith("/consent");
@@ -61,7 +66,7 @@ export default function NeonOAuthPages() {
           if (active) setLoadingClient(false);
         }
       })();
-    } else if (isOAuthRequest()) {
+    } else if (isOAuthRequest() && !requiresFreshSignIn()) {
       void auth.getSession().then(async (result) => {
         if (result.data?.user && active && !continued.current) {
           continued.current = true;
@@ -132,7 +137,8 @@ export default function NeonOAuthPages() {
 
   if (isConsent) {
     const params = new URLSearchParams(window.location.search);
-    const redirectUris = client?.redirect_uris ?? client?.redirectUris ?? [];
+    const redirectUri = params.get("redirect_uri");
+    const redirectUris = client?.redirect_uris ?? client?.redirectUris ?? (redirectUri ? [redirectUri] : []);
     const redirectHosts = redirectUris.map((uri) => {
       try { return new URL(uri).host; } catch { return uri; }
     });
