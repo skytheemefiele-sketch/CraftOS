@@ -74,7 +74,7 @@ See `.env.example`. Set `CRAFTFISH_ALLOWED_DOMAINS` to a comma-separated list of
 
 ## Persistence and recovery
 
-SQLite stores task goals, profile names, current URL, status, step count, and a compact action log. Cookies and browser storage are held by Chromium in the profile directory. The database does not store passwords or raw cookie values.
+SQLite stores task goals, profile names, current URL, status, step count, and a compact action log. Cookies and browser storage are held by Chromium in the profile directory. The database does not store passwords or raw cookie values. Checkpoint URLs strip fragments and redact common credential-bearing query parameters before persistence. Task goal text is persisted, so never include passwords, API keys, recovery codes or other secrets in a goal.
 
 A paused task can resume in the same process and browser context. After a process restart, CraftFish reopens the persistent profile and navigates to the saved URL; the page's transient in-memory state may not survive. The user may need to repeat the last action. Profile locks wait up to `CRAFTFISH_PROFILE_LOCK_TIMEOUT` seconds for another task to finish.
 
