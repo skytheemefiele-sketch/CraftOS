@@ -9,7 +9,7 @@ from urllib.parse import urlparse
 
 import pytest
 
-import craftfish.browser_control as browser_control
+from craftfish import browser_control
 from craftfish.browser_control import BrowserController
 from craftfish.browser_manager import BrowserManager
 
