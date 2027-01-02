@@ -112,3 +112,8 @@ Private mode additionally exposes `browser_download(selector, profile)` and `bro
 ## Scheduled monitoring
 
 Local/private CraftFish hosts can monitor allowlisted public pages on a schedule. A monitor records a baseline when created, then the local scheduler checks due pages every minute and records an event only when extracted page content changes. Failed fetches are recorded as check errors, not content changes. Monitor and event tables share the configured CraftFish state database; intervals are bounded from 15 minutes to 7 days. Public free mode does not register monitors or run the scheduler because its filesystem and process lifetime are ephemeral. Monitoring requires a non-empty CRAFTFISH_ALLOWED_DOMAINS allowlist and runs in local stdio and private HTTP modes. It stores no browser cookies or credentials, and deleting a monitor removes its event history.
+
+
+### Automated real-browser coverage (2 January 2027)
+
+The mainline CI now includes a real Patchright/Chromium integration test against a local fixture page. It exercises navigation, native single-select, text fill, click and a post-action snapshot. This verifies the headless browser-control path without accessing third-party accounts. It does not replace a headed host-machine acceptance test for manual login/2FA handoff, persistent profile reuse across process restarts, multi-process contention, or secure remote OAuth/ChatGPT connection.
