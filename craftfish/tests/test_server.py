@@ -55,9 +55,7 @@ def test_public_mode_exposes_only_read_only_research_tools(monkeypatch, tmp_path
     sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
 
-    assert set(server.mcp._tool_manager._tools) == {
-        "web_search", "web_fetch", "web_research", "create_dataset", "enrich_records"
-    }
+    assert set(server.mcp._tool_manager._tools) == {"web_search", "web_fetch", "web_research"}
     assert not hasattr(server, "browser")
     assert not hasattr(server, "agent")
 
