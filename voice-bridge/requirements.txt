@@ -1,0 +1,17 @@
+# Install KittenML separately with --no-deps to avoid pulling its optional PyTorch stack.
+torch>=2.6,<3
+transformers>=4.55,<5
+fastapi>=0.115,<1
+uvicorn[standard]>=0.34,<1
+numpy>=1.26,<3
+scipy>=1.13,<2
+soundfile>=0.12,<1
+huggingface_hub>=0.30,<2
+brotli>=1.1,<2
+kitten-text-processing>=0.1
+espeakng_loader>=0.2
+phonemizer>=3.4
+onnxruntime>=1.20,<2
+misaki>=0.9.4
+spacy>=3.8,<4
+num2words>=0.5

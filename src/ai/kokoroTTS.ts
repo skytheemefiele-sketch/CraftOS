@@ -120,11 +120,11 @@ async function loadInstance(backend:KokoroBackend):Promise<KokoroInstance>{
   return pending;
 }
 
-async function generateWithBackend(text:string,voice:KokoroVoice,backend:KokoroBackend){
+async function generateWithBackend(text:string,voice:KokoroVoice,backend:KokoroBackend,speed:number){
   const tts=await loadInstance(backend);
   const module=await loadModule();
   const splitter=new module.TextSplitterStream();
-  const stream=tts.stream(splitter,{voice,speed:1});
+  const stream=tts.stream(splitter,{voice,speed});
   splitter.push(text);
   splitter.close();
   const chunks:KokoroStreamChunk[]=[];
@@ -134,9 +134,9 @@ async function generateWithBackend(text:string,voice:KokoroVoice,backend:KokoroB
   return {blob,durationSeconds:combined.samples.length/combined.sampleRate,sampleRate:combined.sampleRate,markers:combined.markers,backend};
 }
 
-export async function generateKokoroSpeech(text:string,voice:KokoroVoice):Promise<{
+export async function generateKokoroSpeech(text:string,voice:KokoroVoice,speed=1):Promise<{
   blob:Blob;durationSeconds:number;sampleRate:number;markers:Array<{timeSeconds:number;label:string}>;backend:KokoroBackend
 }> {
   validateDialogue(text,voice);
-  return generateWithBackend(text.trim(),voice,'wasm');
+  return generateWithBackend(text.trim(),voice,'wasm',Math.max(0.6,Math.min(1.5,speed)));
 }
