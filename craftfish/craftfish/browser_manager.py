@@ -55,7 +55,7 @@ class BrowserManager:
                     user_data_dir=str(profile_path),
                     headless=self.headless,
                     viewport={"width": 1440, "height": 900},
-                    accept_downloads=False,
+                    accept_downloads=True,
                 )
             except Exception:
                 await playwright.stop()
