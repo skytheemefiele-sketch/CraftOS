@@ -5,6 +5,7 @@ import base64
 import io
 import os
 import re
+from pathlib import Path
 import threading
 from functools import lru_cache
 from typing import Any
@@ -12,6 +13,7 @@ from typing import Any
 import numpy as np
 import soundfile as sf
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
@@ -126,6 +128,26 @@ def voices(language: str | None = Query(default=None, min_length=2, max_length=8
         "voices": entries,
         "voice_count": len(entries),
     }
+
+
+@app.get("/voice-packs/{language}")
+def download_voice_pack(language: str):
+    """Download a selected language's locally cached preset voice embeddings."""
+    with _MODEL_LOCK:
+        model = get_model()
+        try:
+            model.voices(language)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        ensure_voice_pack(language)
+    pack = Path(MODEL_CACHE) / f"voices_{language}.npz"
+    if not pack.is_file():
+        raise HTTPException(status_code=503, detail="voice_pack_not_cached")
+    return FileResponse(
+        path=pack,
+        media_type="application/octet-stream",
+        filename=f"kitten-tts-2-mini-voices-{language}.npz",
+    )
 
 
 @app.post("/synthesize")
