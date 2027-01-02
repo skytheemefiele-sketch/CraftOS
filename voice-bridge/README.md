@@ -4,6 +4,8 @@ This is an optional local CPU inference helper for the CraftOS Character Voice S
 
 - Model: `KittenML/kitten-tts-2-mini`
 - Pinned revision: `8e89ae2a718ee4bb893c67d67657e520e6112faf`
+- ONNX int8 SHA-256: `fa821c1cdd8f7fbfdbd5d1cae0a767673871d62696b85af7db059a9bd26b42d2`
+- English voice-pack SHA-256: `5c18573d075f53f6f218c2056dfc84ad10e976e81e23d55e5a7a6adc6e9135a4`
 - Licence: Apache-2.0 (verify the pinned model card and included dependencies before redistribution).
 - Runtime: ONNX Runtime CPU, int8 weights.
 - Model weights: approximately 82.7 MB; int4 alternative is approximately 47.5 MB but is not enabled in this first bridge.
