@@ -17,8 +17,9 @@ const MAX_DIALOGUE_CHARACTERS=1200;
 
 type KokoroAudio={audio:Float32Array; sampling_rate:number};
 type KokoroStreamChunk={text:string;phonemes:string;audio:KokoroAudio};
-type KokoroInstance={stream:(text:string,options:{voice:string;speed:number})=>AsyncIterable<KokoroStreamChunk>};
-type KokoroModule={KokoroTTS:{from_pretrained:(model:string,options:Record<string,unknown>)=>Promise<KokoroInstance>}};
+type KokoroSplitter={push:(...chunks:string[])=>void;close:()=>void};
+type KokoroInstance={stream:(text:KokoroSplitter,options:{voice:string;speed:number})=>AsyncIterable<KokoroStreamChunk>};
+type KokoroModule={KokoroTTS:{from_pretrained:(model:string,options:Record<string,unknown>)=>Promise<KokoroInstance>};TextSplitterStream:new()=>KokoroSplitter};
 
 let modulePromise:Promise<KokoroModule>|null=null;
 const instancePromises=new Map<KokoroBackend,Promise<KokoroInstance>>();
@@ -119,8 +120,13 @@ async function loadInstance(backend:KokoroBackend):Promise<KokoroInstance>{
 
 async function generateWithBackend(text:string,voice:KokoroVoice,backend:KokoroBackend){
   const tts=await loadInstance(backend);
+  const module=await loadModule();
+  const splitter=new module.TextSplitterStream();
+  const stream=tts.stream(splitter,{voice,speed:1});
+  splitter.push(text);
+  splitter.close();
   const chunks:KokoroStreamChunk[]=[];
-  for await(const chunk of tts.stream(text,{voice,speed:1}))chunks.push(chunk);
+  for await(const chunk of stream)chunks.push(chunk);
   const combined=combineKokoroAudioChunks(chunks);
   const blob=encodePcm16Wav(combined.samples,combined.sampleRate);
   return {blob,durationSeconds:combined.samples.length/combined.sampleRate,sampleRate:combined.sampleRate,markers:combined.markers,backend};
