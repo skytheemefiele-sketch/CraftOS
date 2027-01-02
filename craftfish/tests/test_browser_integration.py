@@ -73,7 +73,7 @@ async def test_real_chromium_select_fill_click_and_snapshot(tmp_path, monkeypatc
         assert await page.locator("#result").inner_text() == "fr:hello"
         await page.evaluate(
             "() => { localStorage.setItem('craftfish-persist', 'yes'); "
-            "document.cookie = 'craftfish_persist=ok; path=/'; }"
+            "document.cookie = 'craftfish_persist=ok; path=/; max-age=3600; SameSite=Lax'; }"
         )
 
         # A fresh manager represents a browser-process restart against the same profile.
