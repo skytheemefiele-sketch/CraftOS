@@ -35,7 +35,7 @@ jobs:
       - name: Install CraftFish Chromium runtime
         if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
         working-directory: craftfish
-        run: patchright install chromium
+        run: patchright install chromium --with-deps
       - name: CraftFish real Chromium browser integration
         if: ${{ hashFiles('craftfish/pyproject.toml') != '' }}
         working-directory: craftfish
