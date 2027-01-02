@@ -4,6 +4,8 @@ This is an optional local CPU inference helper for the CraftOS Character Voice S
 
 - Model: `KittenML/kitten-tts-2-mini`
 - Pinned revision: `8e89ae2a718ee4bb893c67d67657e520e6112faf`
+- ONNX int8 SHA-256: `fa821c1cdd8f7fbfdbd5d1cae0a767673871d62696b85af7db059a9bd26b42d2`
+- English voice-pack SHA-256: `5c18573d075f53f6f218c2056dfc84ad10e976e81e23d55e5a7a6adc6e9135a4`
 - Licence: Apache-2.0 (verify the pinned model card and included dependencies before redistribution).
 - Runtime: ONNX Runtime CPU, int8 weights.
 - Model weights: approximately 82.7 MB; int4 alternative is approximately 47.5 MB but is not enabled in this first bridge.
@@ -15,7 +17,7 @@ This is an optional local CPU inference helper for the CraftOS Character Voice S
 
 Use Python 3.11+ and a machine with enough free RAM for the ONNX runtime, phonemizer and selected model assets. Benchmark on the target computer before relying on it. The model and selected language voice packs are downloaded from Hugging Face on first use and cached locally.
 
-**Windows:** install the same dependencies from `requirements.txt` after `python -m pip install --no-deps kittenml==0.9.9`, install `en_core_web_sm` with `python -m spacy download en_core_web_sm`, then start `python server.py`.
+**Windows:** install KittenML with `python -m pip install --no-deps kittenml==0.9.9`, install CPU-only PyTorch with `python -m pip install "torch>=2.6,<3" --index-url https://download.pytorch.org/whl/cpu`, then install `requirements.txt` and `en_core_web_sm` with `python -m spacy download en_core_web_sm`. Start with `python server.py`.
 
 **macOS/Linux:**
 
@@ -32,9 +34,9 @@ The bridge listens only on `127.0.0.1:8765`. It is not a public service and must
 
 - Health: `http://127.0.0.1:8765/health`
 - Voice catalog: `http://127.0.0.1:8765/voices`
-- Synthesis: `POST http://127.0.0.1:8765/synthesize`
+- Synthesis: `POST http://127.0.0.1:8765/synthesize`\n- Download a language voice pack: `GET http://127.0.0.1:8765/voice-packs/{language}`
 
-Only the production CraftOS origin and local development origins are allowed by CORS. The bridge also supports the browser Private Network Access preflight header. It does not accept uploaded voice checkpoints or audio references.
+Only the production CraftOS origin and local development origins are allowed by CORS. The bridge also supports the browser Private Network Access preflight header. The bridge exposes a download route for the selected language's preset voice pack. It does not accept uploaded voice checkpoints or audio references.
 
 The helper's local API can be stopped at any time by closing the terminal. CraftOS continues to offer Kokoro when the bridge is not running. Run `python smoke_test.py` after installation to verify all 118 voices, 16 languages, real CPU synthesis and the SHA-256 hashes of the pinned ONNX model and English voice pack.
 

@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react';
-import { AlertCircle, CheckCircle2, Clapperboard, LoaderCircle, Sparkles, X } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clapperboard, Download, LoaderCircle, Sparkles, Volume2, X } from 'lucide-react';
 import { cancelAIJob, createAIJob, getAICapabilities, getAIJob, type AICapabilities } from './client';
 import { getAssetUrl, listAssets, type CraftAsset } from '../api';
 import { createLocalPoseGuidePatch } from './localPoseGuide';
@@ -7,7 +7,7 @@ import { createLocalPersonCutoutPatch } from './localPersonCutout';
 import { createLocalObjectCutoutPatch, type ObjectPrompt } from './localObjectCutout';
 import { characterProfilePrompt, parseCharacterIdentityProfiles, serializeCharacterIdentityProfiles, type CharacterIdentityProfile } from './characterIdentityProfiles';
 import { generateKokoroSpeech, KOKORO_VOICES, type KokoroVoice } from './kokoroTTS';
-import { generateKittenSpeech, loadKittenVoiceCatalog, type KittenVoiceEntry } from './kittenTTSBridge';
+import { downloadKittenVoicePack, generateKittenSpeech, loadKittenVoiceCatalog, type KittenVoiceEntry } from './kittenTTSBridge';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
@@ -46,7 +46,8 @@ function friendlyAIError(reason: unknown): string {
     kitten_voice_catalog_failed: 'The local KittenTTS voice catalogue could not be loaded.',
     kitten_model_load_failed: 'KittenTTS could not load its local model. Check the helper terminal and available memory.',
     kitten_synthesis_failed: 'KittenTTS could not generate this dialogue. Check the helper terminal and try a shorter line.',
-    voice_not_available_for_language: 'That voice is not available for the selected language.'
+    voice_not_available_for_language: 'That voice is not available for the selected language.',
+    kitten_voice_pack_download_failed: 'The selected KittenTTS language voice pack could not be downloaded.'
   };
   return messages[code] || code.replaceAll('_',' ');
 }
@@ -90,6 +91,15 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   const [kittenVoice, setKittenVoice] = useState('Eleanor');
   const [kittenConnected, setKittenConnected] = useState(false);
   const [kittenConnectBusy, setKittenConnectBusy] = useState(false);
+  const [kittenDownloadBusy, setKittenDownloadBusy] = useState(false);
+  const [voicePreviewBlob, setVoicePreviewBlob] = useState<Blob|null>(null);
+  const [voicePreviewUrl, setVoicePreviewUrl] = useState('');
+  const [voicePreviewBusy, setVoicePreviewBusy] = useState(false);
+  useEffect(()=>{
+    if(!voicePreviewBlob){setVoicePreviewUrl('');return;}
+    const url=URL.createObjectURL(voicePreviewBlob);setVoicePreviewUrl(url);
+    return ()=>URL.revokeObjectURL(url);
+  },[voicePreviewBlob]);
   const [voiceBusy, setVoiceBusy] = useState(false);
   const [voiceStatus, setVoiceStatus] = useState('');
   const [replaceExistingAudio, setReplaceExistingAudio] = useState(false);
@@ -211,6 +221,28 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
     } catch (reason) { setKittenConnected(false); setError(friendlyAIError(reason)); setVoiceStatus(''); }
     finally { setKittenConnectBusy(false); }
   };
+  const previewVoice = async () => {
+    if (voiceEngine === 'kitten-mini' && (!kittenConnected || !kittenVoice)) { setError('Connect the local KittenTTS helper and choose a voice first.'); return; }
+    setVoicePreviewBusy(true); setError(''); setNotice('');
+    try {
+      const sample = 'Hello! This is a preview of the selected character voice.';
+      const result = voiceEngine === 'kokoro'
+        ? await generateKokoroSpeech(sample, voiceId, voiceSpeed)
+        : await generateKittenSpeech(sample, kittenVoice, kittenLanguage, voiceSpeed);
+      setVoicePreviewBlob(result.blob);
+      setNotice('Voice preview is ready. Press play to listen; it has not been added to your scene.');
+    } catch (reason) { setError(friendlyAIError(reason)); }
+    finally { setVoicePreviewBusy(false); }
+  };
+  const downloadVoicePack = async () => {
+    if (!kittenConnected) { setError('Connect the local KittenTTS helper before downloading a voice pack.'); return; }
+    setKittenDownloadBusy(true); setError('');
+    try {
+      await downloadKittenVoicePack(kittenLanguage);
+      setNotice(`Downloaded the KittenTTS ${kittenLanguage.toUpperCase()} language voice pack.`);
+    } catch (reason) { setError(friendlyAIError(reason)); }
+    finally { setKittenDownloadBusy(false); }
+  };
   const generateVoice = async () => {
     if (hasExistingAudio && !replaceExistingAudio) { setError('This scene already has an audio track. Confirm replacement before generating a new voice track.'); return; }
     if (voiceText.trim().length < 10) { setError('Add at least 10 characters of dialogue.'); return; }
@@ -324,10 +356,17 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
           <select id="ai-kitten-voice" value={kittenVoice} disabled={!kittenConnected} onChange={event=>setKittenVoice(event.target.value)}>
             {kittenVoices.filter(item=>item.language===kittenLanguage).map(voice=><option key={voice.key} value={voice.name}>{voice.name} · {voice.description}</option>)}
           </select>
+          <button type="button" className="ai-secondary-button" disabled={!kittenConnected || kittenDownloadBusy} onClick={()=>void downloadVoicePack()}>
+            {kittenDownloadBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Download size={15}/>} Download {kittenLanguage.toUpperCase()} voice pack
+          </button>
           <p className="ai-task-hint">82.7 MB int8 ONNX model, with language voice packs downloaded on demand. Swahili is included; Yoruba and Igbo are not. This is a preset library, not a named character or actor clone.</p>
         </>}
         <label className="ai-field-label" htmlFor="ai-voice-speed">Speaking speed · {voiceSpeed.toFixed(2)}×</label>
         <input id="ai-voice-speed" type="range" min="0.6" max="1.5" step="0.05" value={voiceSpeed} onChange={event=>setVoiceSpeed(Number(event.target.value))}/>
+        <button type="button" className="ai-secondary-button" disabled={voicePreviewBusy || voiceBusy || (voiceEngine==='kitten-mini' && (!kittenConnected || !kittenVoice))} onClick={()=>void previewVoice()}>
+          {voicePreviewBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Volume2 size={15}/>} Preview selected voice
+        </button>
+        {voicePreviewUrl && <audio controls aria-label="Character voice preview" src={voicePreviewUrl}/>}
         <label className="ai-field-label" htmlFor="ai-kokoro-dialogue">Character dialogue</label>
         <textarea id="ai-kokoro-dialogue" rows={4} maxLength={1200} value={voiceText} onChange={event=>setVoiceText(event.target.value)} placeholder="Write the line you want the character to speak…"/>
         {hasExistingAudio && <label className="ai-task-hint ai-voice-replace"><input type="checkbox" checked={replaceExistingAudio} onChange={event=>setReplaceExistingAudio(event.target.checked)}/> Replace the existing audio track and its sync markers. Current audio and markers will be overwritten.</label>}

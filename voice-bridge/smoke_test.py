@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import soundfile as sf
 
-from server import MODEL_CACHE, MODEL_ID, MODEL_REVISION, ensure_voice_pack, load_model
+from server import ENGLISH_VOICE_PACK_SHA256, MODEL_CACHE, MODEL_ID, MODEL_REVISION, MODEL_SHA256, ensure_voice_pack, load_model
 
 
 def sha256(path: Path) -> str:
@@ -48,6 +48,10 @@ def main() -> None:
     assert wav[:4] == b"RIFF" and wav[8:12] == b"WAVE"
     model_path = Path(MODEL_CACHE) / "kitten_tts_2_mini.onnx"
     voice_path = Path(MODEL_CACHE) / "voices_en.npz"
+    model_hash = sha256(model_path)
+    voice_hash = sha256(voice_path)
+    assert model_hash == MODEL_SHA256, "Pinned ONNX model checksum mismatch"
+    assert voice_hash == ENGLISH_VOICE_PACK_SHA256, "Pinned English voice-pack checksum mismatch"
     report = {
         "model": MODEL_ID,
         "revision": MODEL_REVISION,
@@ -57,8 +61,8 @@ def main() -> None:
         "sample_rate": model.sample_rate,
         "duration_seconds": round(audio.size / model.sample_rate, 3),
         "wav_bytes": len(wav),
-        "onnx_sha256": sha256(model_path),
-        "english_voice_pack_sha256": sha256(voice_path),
+        "onnx_sha256": model_hash,
+        "english_voice_pack_sha256": voice_hash,
     }
     print(json.dumps(report, indent=2))
 

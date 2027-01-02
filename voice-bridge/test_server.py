@@ -29,7 +29,10 @@ class FakeModel:
 
 
 @pytest.fixture
-def fake_model(monkeypatch):
+def fake_model(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "MODEL_CACHE", str(tmp_path))
+    (tmp_path / "voices_en.npz").write_bytes(b"fake-en-voice-pack")
+    (tmp_path / "voices_de.npz").write_bytes(b"fake-de-voice-pack")
     monkeypatch.setattr(server, "_MODEL", FakeModel())
     monkeypatch.setattr(server, "ensure_voice_pack", lambda language: None)
     return server._MODEL
@@ -100,3 +103,23 @@ def test_cors_is_limited_to_craftos_and_local_development(fake_model):
         },
     )
     assert "access-control-allow-origin" not in response.headers
+
+
+
+def test_voice_pack_download_returns_cached_language_pack(fake_model, monkeypatch, tmp_path):
+    pack = tmp_path / "voices_en.npz"
+    pack.write_bytes(b"test-voice-pack")
+    monkeypatch.setattr(server, "MODEL_CACHE", str(tmp_path))
+    client = TestClient(server.app)
+
+    response = client.get("/voice-packs/en")
+
+    assert response.status_code == 200
+    assert response.content == b"test-voice-pack"
+    assert "kitten-tts-2-mini-voices-en.npz" in response.headers["content-disposition"]
+
+
+def test_voice_pack_download_rejects_unsupported_language(fake_model, monkeypatch):
+    client = TestClient(server.app)
+    response = client.get("/voice-packs/xx")
+    assert response.status_code == 422

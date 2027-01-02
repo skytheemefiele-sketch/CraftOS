@@ -1,0 +1,33 @@
+{
+  "model_id": "KittenML/kitten-tts-2-mini",
+  "revision": "8e89ae2a718ee4bb893c67d67657e520e6112faf",
+  "license": "Apache-2.0",
+  "runtime": "ONNX Runtime CPU int8",
+  "sample_rate_hz": 24000,
+  "voice_count": 118,
+  "language_count": 16,
+  "languages": [
+    "en",
+    "de",
+    "es",
+    "it",
+    "pt",
+    "ru",
+    "hi",
+    "da",
+    "fi",
+    "fr",
+    "ja",
+    "ko",
+    "nl",
+    "sv",
+    "sw",
+    "tr"
+  ],
+  "model_file": "kitten_tts_2_mini.onnx",
+  "model_size_bytes_approx": 82700000,
+  "model_sha256": "fa821c1cdd8f7fbfdbd5d1cae0a767673871d62696b85af7db059a9bd26b42d2",
+  "tested_voice_pack": "voices_en.npz",
+  "tested_voice_pack_sha256": "5c18573d075f53f6f218c2056dfc84ad10e976e81e23d55e5a7a6adc6e9135a4",
+  "other_language_voice_pack_hashes": "computed and returned by the local bridge after download"
+}
