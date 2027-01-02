@@ -6,6 +6,8 @@ import asyncio
 from typing import Any
 from urllib.parse import urlparse
 
+import httpx
+
 from .fast_web import web_fetch, web_search
 
 
@@ -69,7 +71,7 @@ async def deep_research(
                 "evidence": _bounded_text(page.get("markdown"), 12000),
                 "fetch_status": "read",
             }
-        except Exception as exc:
+        except (ValueError, httpx.HTTPError, OSError, UnicodeError) as exc:
             return {**item, "evidence": "", "fetch_status": "unavailable", "fetch_note": str(exc)[:240]}
 
     sources = await asyncio.gather(*(read_source(item) for item in candidates))
@@ -118,7 +120,7 @@ async def enrich_records(
             try:
                 page = await web_fetch(item["url"], allowed_domains=allowed_domains)
                 return {**item, "evidence": _bounded_text(page.get("markdown"), 6000), "status": "read"}
-            except Exception as exc:
+            except (ValueError, httpx.HTTPError, OSError, UnicodeError) as exc:
                 return {**item, "evidence": "", "status": "unavailable", "note": str(exc)[:180]}
 
         evidence = await asyncio.gather(*(read(item) for item in selected))
@@ -169,7 +171,7 @@ async def create_dataset(
                 "evidence": _bounded_text(page.get("markdown"), 6000),
                 "status": "read",
             }
-        except Exception as exc:
+        except (ValueError, httpx.HTTPError, OSError, UnicodeError) as exc:
             return {**item, "evidence": "", "status": "unavailable", "note": str(exc)[:180]}
 
     rows = await asyncio.gather(*(read(item) for item in unique))
