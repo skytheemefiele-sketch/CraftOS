@@ -80,6 +80,14 @@ class BrowserController:
     async def click(self, profile: str, selector: str) -> dict[str, Any]:
         page = await self._page(profile)
         locator = page.locator(selector)
+        if self.public_mode:
+            target = await locator.first.evaluate(
+                "(el) => ({tag: el.tagName.toLowerCase(), href: el.href || '', target: el.getAttribute('target') || ''})"
+            )
+            if target["tag"] != "a" or not target["href"]:
+                raise PermissionError("Public browser mode can only follow visible links; form and button actions are disabled")
+            if not is_url_allowed(target["href"], self.allowed_domains, public_mode=True):
+                raise PermissionError("Link target is outside the public browser allowlist")
         await locator.first.click(timeout=10000)
         await page.wait_for_load_state("domcontentloaded", timeout=10000)
         if page.url != "about:blank" and not is_url_allowed(page.url, self.allowed_domains, self.public_mode):
