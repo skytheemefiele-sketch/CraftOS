@@ -59,3 +59,8 @@ The earlier [craftos_t4_dataset_and_sdxl_lora.ipynb](colab/craftos_t4_dataset_an
 
 
 The master notebook also requires the operator to set `DATASET_RIGHTS_APPROVED=True` after a human rights review. This is a separate gate from structural manifest validation and model licence approval. Do not enable it for datasets with unclear, NC, ND, revoked, or otherwise unapproved assets.
+
+
+## Runtime model installation (separate from training)
+
+The first free-first runtime catalogue is maintained in [`ai/model-registry.json`](../ai/model-registry.json). It is not a training dataset/model candidate approval list. Use [`training/kaggle/craftos_gpu_bootstrap.ipynb`](kaggle/craftos_gpu_bootstrap.ipynb) for Kaggle GPU preflight and gated acquisition. No runtime model is auto-approved by default; exact checkpoint revision and licence review are required before download. Kaggle working storage is temporary, so archive artifacts to configured B2-compatible storage before the session ends.
