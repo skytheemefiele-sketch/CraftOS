@@ -107,3 +107,8 @@ The research tools return evidence, not unsupported AI conclusions. Every result
 ## Private browser file transfer
 
 Private mode additionally exposes `browser_download(selector, profile)` and `browser_upload(selector, file_path, profile)`. Downloads are saved under `CRAFTFISH_DOWNLOADS_DIR`; uploads must be pre-staged as regular files under `CRAFTFISH_UPLOADS_DIR`. The default per-file cap is 25 MiB (`CRAFTFISH_MAX_TRANSFER_BYTES`, hard-capped at 100 MiB). Upload attaches a file to a file input but deliberately does not submit the form. Public mode never registers either tool. Review the target site and selected file before upload; form submission, payment, account changes and other consequential actions remain explicit user decisions.
+
+
+## Scheduled monitoring
+
+Local/private CraftFish hosts can monitor allowlisted public pages on a schedule. A monitor records a baseline when created, then the local scheduler checks due pages every minute and records an event only when extracted page content changes. Failed fetches are recorded as check errors, not content changes. Monitor and event tables share the configured CraftFish state database; intervals are bounded from 15 minutes to 7 days. Public free mode does not register monitors or run the scheduler because its filesystem and process lifetime are ephemeral. Monitoring requires a non-empty CRAFTFISH_ALLOWED_DOMAINS allowlist and runs in local stdio and private HTTP modes. It stores no browser cookies or credentials, and deleting a monitor removes its event history.
