@@ -11,7 +11,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { hasValidAIProviderPatch } from './aiProviderContract.js';
 import { resolveAIProviderConfig } from './aiProviderConfig.js';
-import { createPollinationsIllustrationPatch } from './pollinationsClassicProvider.js';\nimport { createKaggleWorkerRouter } from './kaggleWorker.js';
+import { createPollinationsIllustrationPatch } from './pollinationsClassicProvider.js';
+import { createKaggleWorkerRouter } from './kaggleWorker.js';
 const app=express(),{Pool}=pg,PORT=Number(process.env.PORT||10000),JWT_SECRET=process.env.JWT_SECRET;
 const pool=process.env.DATABASE_URL?new Pool({connectionString:process.env.DATABASE_URL,ssl:process.env.NODE_ENV==='production'?{rejectUnauthorized:false}:undefined,max:5,idleTimeoutMillis:30000,connectionTimeoutMillis:10000}):null;
 const b2Region=process.env.B2_REGION||'us-east-005';
@@ -173,7 +174,8 @@ async function finalizeAIJobCredits(jobId,status){
  }catch(error){await client.query('rollback');console.error('ai_credit_finalization_failed',jobId,error.message);}finally{client.release();}
 }
 
-app.use('/api/worker/v1/jobs', createKaggleWorkerRouter({ pool, finalizeAIJobCredits }));\napp.get('/healthz',async(_q,s)=>{try{if(pool)await pool.query('select 1');s.json({status:'ok',database:pool?'connected':'not_configured'})}catch{s.status(503).json({status:'degraded',database:'unavailable'})}});
+app.use('/api/worker/v1/jobs', createKaggleWorkerRouter({ pool, finalizeAIJobCredits }));
+app.get('/healthz',async(_q,s)=>{try{if(pool)await pool.query('select 1');s.json({status:'ok',database:pool?'connected':'not_configured'})}catch{s.status(503).json({status:'degraded',database:'unavailable'})}});
 app.get('/api/config',async(_q,s)=>{let flags={ai_jobs_enabled:false,earn_claims_enabled:false};if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','earn_claims_enabled']]);for(const x of r.rows)flags[x.key]=x.value===true||x.value==='true'}catch{}s.json({product:'CraftOS',version:'0.2.0',flags})});
 app.get('/api/ai/capabilities',async(_q,s)=>{
  let enabled=false,spendCap=0,taskCosts={},creditsReady=false;
