@@ -1,5 +1,7 @@
 # CraftOS release readiness — 25 December 2026
 
+> **Current status:** This is a dated historical checkpoint/template. The canonical, up-to-date implementation inventory, verification evidence, billing policy and remaining completion gates are in [CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md](CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md). Use that document for current platform status; retain this file only for its original acceptance requirements and historical evidence.
+
 ## Decision
 **Not cleared for public launch.** Craft Motion implementation ledger: 95/95 implemented, 94 verified, P0-15 provisionally accepted under owner waiver; zero partial or unimplemented. This does not imply all platform gates passed. No merge, deployment or provider enablement is authorized by this report.
 

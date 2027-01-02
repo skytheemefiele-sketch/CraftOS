@@ -64,7 +64,7 @@ async function auth(q,s,n){
  }catch{return s.status(401).json({error:'invalid_session'})}
 }
 async function requireVerifiedEmail(q,s,n){const r=await pool.query('select email_verified from users where id=$1 and status=\'active\'',[q.user.sub]);if(!r.rowCount)return s.status(401).json({error:'account_not_active'});if(!r.rows[0].email_verified)return s.status(403).json({error:'email_verification_required'});n();}
-async function requireAIProviderVerification(q,s,n){if(resolveAIProviderConfig().isFree)return n();return requireVerifiedEmail(q,s,n);}
+async function requireAIProviderVerification(q,s,n){if(resolveAIProviderConfig().billingRequired)return requireVerifiedEmail(q,s,n);return n();}
 async function requireFreeWorkspaceVerification(q,s,n){if(resolveAIProviderConfig().isFree)return n();return requireVerifiedEmail(q,s,n);}
 const admin=(q,s,n)=>q.user?.role==='admin'?n():s.status(403).json({error:'admin_required'});
 async function enforceProjectStorage(userId,document,excludeProjectId){
@@ -180,10 +180,10 @@ app.get('/api/ai/capabilities',async(_q,s)=>{
  if(pool)try{const r=await pool.query("select key,value from admin_config where key=any($1::text[])",[['ai_jobs_enabled','daily_gpu_spend_cap','ai_task_credit_costs']]);const config=Object.fromEntries(r.rows.map(x=>[x.key,x.value]));enabled=config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true';spendCap=Number(config.daily_gpu_spend_cap||0);taskCosts=config.ai_task_credit_costs&&typeof config.ai_task_credit_costs==='object'?config.ai_task_credit_costs:{};const migration=await pool.query("select to_regclass('public.ai_job_credit_holds') is not null ready");creditsReady=migration.rows[0]?.ready===true;}catch{}
  const provider=resolveAIProviderConfig();
  const providerConfigured=provider.configured;
- const billingReady=provider.isFree||creditsReady;
- const spendReady=provider.isFree||spendCap>0;
+ const billingReady=creditsReady;
+ const spendReady=spendCap>0;
  const supportedTasks=provider.mode==='pollinations'?['illustration']:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'];
- s.json({enabled:enabled&&spendReady&&providerConfigured&&billingReady,providerConfigured,providerMode:provider.mode,freeInference:provider.isFree===true,creditsRequired:provider.isFree?false:true,creditsReady:billingReady,taskCosts:provider.isFree?{}:taskCosts,supportedTasks,message:!enabled?'AI jobs are disabled by the administrator.':!providerConfigured?(provider.error||'No AI generation provider is connected yet.'):!billingReady?'AI credit migration 012 must be applied before metered jobs can run.':!spendReady?'The daily GPU spend cap is not configured.':undefined});
+ s.json({enabled:enabled&&spendReady&&providerConfigured&&billingReady,providerConfigured,providerMode:provider.mode,freeInference:provider.isFree===true,creditsRequired:true,creditsReady:billingReady,taskCosts,supportedTasks,message:!enabled?'AI jobs are disabled by the administrator.':!providerConfigured?(provider.error||'No AI generation provider is connected yet.'):!billingReady?'AI credit migration 012 must be applied before remote AI jobs can run.':!spendReady?'The daily GPU spend cap is not configured.':undefined});
 });
 app.post('/api/ai/jobs',auth,requireAIProviderVerification,userActionLimit('ai-job',12,60*60*1000),db,async(q,s)=>{
  const{projectId,baseRevision,taskType,prompt,requestKey,characterReferenceIds=[],sceneSettings={},selection={}}=q.body||{};
@@ -199,11 +199,11 @@ app.post('/api/ai/jobs',auth,requireAIProviderVerification,userActionLimit('ai-j
  const creditSchema=await pool.query("select to_regclass('public.ai_job_credit_holds') is not null ready");
  const provider=resolveAIProviderConfig();
  if(!provider.configured)return s.status(503).json({error:provider.error||'ai_provider_not_configured'});
- if(!provider.isFree&&creditSchema.rows[0]?.ready!==true)return s.status(503).json({error:'ai_credit_migration_required'});
- if(!provider.isFree&&!(Number(config.daily_gpu_spend_cap)>0))return s.status(503).json({error:'gpu_spend_cap_not_configured'});
+ if(creditSchema.rows[0]?.ready!==true)return s.status(503).json({error:'ai_credit_migration_required'});
+ if(!(Number(config.daily_gpu_spend_cap)>0))return s.status(503).json({error:'gpu_spend_cap_not_configured'});
  const taskCosts=config.ai_task_credit_costs&&typeof config.ai_task_credit_costs==='object'?config.ai_task_credit_costs:{};
- const creditCost=provider.isFree?0:Number(taskCosts[taskType]);
- if(!provider.isFree&&(!Number.isSafeInteger(creditCost)||creditCost<=0))return s.status(503).json({error:'ai_task_credit_cost_not_configured'});
+ const creditCost=Number(taskCosts[taskType]);
+ if(!Number.isSafeInteger(creditCost)||creditCost<=0)return s.status(503).json({error:'ai_task_credit_cost_not_configured'});
  if(characterReferenceIds.length){const refs=await pool.query("select id from assets where id=any($1::uuid[]) and user_id=$2 and upload_status='ready'",[characterReferenceIds,q.user.sub]);if(refs.rowCount!==characterReferenceIds.length)return s.status(404).json({error:'character_reference_asset_not_found'});}
  await grantDailyCredits(q.user.sub);
  const client=await pool.connect();
@@ -233,7 +233,7 @@ app.post('/api/ai/jobs',auth,requireAIProviderVerification,userActionLimit('ai-j
   if(taskType==='component_edit'&&!selection.layerId){await client.query('rollback');return s.status(400).json({error:'select_a_layer_before_component_edit'});}
   const payload={projectId,taskType,baseRevision,prompt:prompt.trim(),characterReferenceIds,sceneSettings,selection,scene:document,outputContract:'craft-motion-project-patch-v1'};
   const created=await client.query("insert into gpu_render_jobs(user_id,project_id,request_key,request_payload) values($1,$2,$3,$4) returning id,project_id,status,progress,created_at",[q.user.sub,projectId,requestKey||null,payload]);
-  if(!provider.isFree)await reserveAIJobCredits(client,q.user.sub,created.rows[0].id,creditCost);
+  await reserveAIJobCredits(client,q.user.sub,created.rows[0].id,creditCost);
   await client.query('commit');
   s.status(202).json({job:{id:created.rows[0].id,taskType,status:created.rows[0].status,progress:created.rows[0].progress,creditsRequired:creditCost}});
  }catch(error){
@@ -391,10 +391,10 @@ async function syncGpuRenderJobs(){
   if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true')||!provider.configured)return;
   const cap=Number(config.daily_gpu_spend_cap||0);
   if(provider.mode==='pollinations'&&Date.now()-lastPollinationsRequestAt<45000)return;
-  if(!provider.isFree&&!(cap>0))return;
-  const spentResult=provider.isFree?{rows:[{spent:0}]}:await pool.query("select coalesce(sum(actual_cost),0)::numeric spent from gpu_render_jobs where created_at>=date_trunc('day',now())");
-  const spent=Number(spentResult.rows[0].spent||0),remaining=provider.isFree?Number.MAX_SAFE_INTEGER:Math.max(0,cap-spent);
-  if(provider.isFree||remaining>0){
+  if(!(cap>0))return;
+  const spentResult=await pool.query("select coalesce(sum(actual_cost),0)::numeric spent from gpu_render_jobs where created_at>=date_trunc('day',now())");
+  const spent=Number(spentResult.rows[0].spent||0),remaining=Math.max(0,cap-spent);
+  if(remaining>0){
    const claimed=await pool.query("update gpu_render_jobs set status='submitted',started_at=coalesce(started_at,now()),updated_at=now() where id=(select id from gpu_render_jobs where status='queued' order by created_at for update skip locked limit 1) returning id,project_id,user_id,request_payload");
    if(claimed.rowCount){
     const job=claimed.rows[0];
@@ -416,7 +416,7 @@ async function syncGpuRenderJobs(){
       providerId=String(data.id||'');
      }else{
       const providerHeaders={'Content-Type':'application/json'};if(provider.token)providerHeaders.Authorization='Bearer '+provider.token;
-      const response=await fetch(endpoint+'/jobs',{method:'POST',headers:providerHeaders,body:JSON.stringify({jobId:job.id,projectId:job.project_id,...requestPayload,budgetRemaining:provider.isFree?0:remaining,providerMode:provider.mode}),signal:AbortSignal.timeout(20000)});
+      const response=await fetch(endpoint+'/jobs',{method:'POST',headers:providerHeaders,body:JSON.stringify({jobId:job.id,projectId:job.project_id,...requestPayload,budgetRemaining:remaining,providerMode:provider.mode}),signal:AbortSignal.timeout(20000)});
       if(!response.ok)throw new Error('gpu_provider_submit_'+response.status);
       data=await response.json();providerId=String(data.id||data.jobId||'');
      }
@@ -442,7 +442,7 @@ async function syncGpuRenderJobs(){
     const invalidAIOutput=!!job.request_payload?.taskType&&status==='succeeded'&&!hasValidAIProviderPatch(data.projectPatch,job.request_payload.baseRevision);
     if(invalidAIOutput)status='failed';
     const outputUrl=typeof data.outputUrl==='string'&&data.outputUrl.startsWith('https://')?data.outputUrl:null;
-    const actualCost=provider.isFree?0:(Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0);
+    const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
     await pool.query("update gpu_render_jobs set status=$2,progress=$3,output_url=coalesce($4,output_url),error_message=$5,actual_cost=greatest(actual_cost,$6),provider_payload=$7,updated_at=now(),completed_at=case when $2 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(invalidAIOutput?'provider_missing_or_invalid_editable_project_patch':data.error||'').slice(0,500),actualCost,data]);
     if(['succeeded','failed','cancelled'].includes(status))await finalizeAIJobCredits(job.id,status);
    }catch(error){console.warn('gpu_job_poll_failed',job.id,error.message);}

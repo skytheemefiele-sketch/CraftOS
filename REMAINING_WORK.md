@@ -1,5 +1,7 @@
 # Remaining work
 
+> **Current status:** This is a dated historical checkpoint/template. The canonical, up-to-date implementation inventory, verification evidence, billing policy and remaining completion gates are in [CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md](CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md). Use that document for current platform status; retain this file only for its original acceptance requirements and historical evidence.
+
 ## Current release queue — 25 December 2026
 
 Use [RELEASE_READINESS.md](RELEASE_READINESS.md) for the consolidated platform acceptance and external blockers. The studio ledger has zero partial or unimplemented criteria; P0-15 is provisionally accepted pending physical-device testing. Do not interpret older M6–M15 partial notes below as a current studio backlog. Remaining work: reconcile platform requirements, complete integrated acceptance, validate external providers before enabling them, and complete final handoff. No merge or production deployment is authorized by this note.

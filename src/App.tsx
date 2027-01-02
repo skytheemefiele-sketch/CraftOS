@@ -2297,7 +2297,7 @@ export default function App() {
     setSaved('local');
   };
 
-  const interpolateTimelineFrame=async(frame:number):Promise<{backend:'webgpu'|'wasm';modelWidth:number;modelHeight:number}>=>{
+  const interpolateTimelineFrame=async(frame:number):Promise<{backend:'wasm';modelWidth:number;modelHeight:number}>=>{
     if(!animationDocument||cloudRevision===null)throw new Error('Save this project to the cloud before applying an interpolated frame.');
     if(!Number.isInteger(frame)||frame<=0||frame>=animationDocument.durationFrames-1)throw new Error('Choose a frame with a previous and next frame in the timeline.');
     const canvas=canvasRef.current;if(!canvas)throw new Error('Animation canvas is unavailable.');
