@@ -1,5 +1,23 @@
 # CraftOS — Live Build Status
 
+
+## Verified platform checkpoint — 2 January 2027
+
+This addendum supersedes the 25 December release-checkpoint date above for platform/integration status. The 95-criterion Craft Motion ledger remains a separate, criterion-level acceptance record; this addendum does not silently change its counts.
+
+- **Main:** `731f848b7c068cd917d3c5d286e395e7201f2e1a` (PR #35, KittenTTS 2 Mini model registry and pinned checksums).
+- **Main CI:** [run 53276423418](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53276423418) passed. It includes CraftFish Python tests and Ruff, KittenTTS local bridge tests and real ONNX CPU inference, Node tests, notebook validation, TypeScript typecheck, production build, Studio/workspace/hub browser acceptance, RIFE inference acceptance, Kokoro inference acceptance, KittenTTS browser inference/audio import, and production offline-shell acceptance.
+- **CraftOS Render:** the Free Frankfurt service `craftos-mrdk-mrdk` is configured to deploy from `main`; deployment `dep-dcsbta3ncjis73ckgfig` for the main commit above is reported `live` by Render. This is a control-plane deployment state, not a separately verified HTTP health probe.
+- **AI generation:** Pollinations Classic remains the free hosted illustration path. It is not a custom-trained model and does not establish reference-image editing/inpainting support. No CraftOS foundation model or LoRA has been trained; training remains deferred until an evaluation proves it is needed and the dataset is rights-cleared.
+- **Local visual tools:** MediaPipe pose/person segmentation and object cutout run browser-side; RIFE frame interpolation is browser-local. These are distinct from full video generation.
+- **Voice:** Kokoro is the browser-local TTS engine. KittenTTS 2 Mini is an optional user-run local CPU bridge with 118 preset voices/16 languages; CI now verifies real ONNX CPU synthesis. Neither is voice cloning. Qwen3-TTS and RVC remain unintegrated candidates; voice likeness checkpoints require explicit rights and consent.
+- **CraftFish:** the public Render Free prototype remains read-only public research (search/fetch/research), with ephemeral storage. Private browser automation is implemented for local/private mode, but is not exposed through the connected ChatGPT tool registry in this session. Do not claim hosted authenticated browser automation or durable browser profiles.
+- **Open work:** PR #36 adds a guarded native-select browser action and a real Patchright/Chromium integration test. It is not merged; the latest branch head must pass the full CI suite before merge. PR #6 is an older offline studio persistence test on a stale branch and needs a current-main port/retest. PR #9 is closed unmerged; its CraftFish work was superseded by later mainline changes and should not be counted as a merged PR.
+
+### Release truth
+
+CraftOS is not complete or publicly launch-cleared. The core editor and several AI/voice/visual tools are implemented and CI-verified, but production-ready AI image editing, native editable AI project import beyond the existing vector patch contract, full video generation, robust authenticated remote CraftFish browser automation, and final device/security acceptance remain open. Report each capability as implemented, integrated, tested, deployed, or candidate separately.
+
 ## Current release checkpoint — 25 December 2026
 
 The studio ledger records 94 verified and one provisionally accepted physical-device criterion (P0-15); zero partial or unimplemented. CI [51694542181](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/51694542181) passed on code head 67cf1431c10c0f3639b7d109508620e8bb52f4c2. The wider platform is not yet cleared for public launch. See [RELEASE_READINESS.md](RELEASE_READINESS.md) for current evidence and blockers. The dated implementation notes below are historical and may describe superseded limitations.
