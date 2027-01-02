@@ -13,10 +13,11 @@ A plain GET to `/mcp` may return HTTP 406 because Streamable HTTP expects MCP ne
 
 ## Public-mode tool boundary
 
-When `CRAFTFISH_PUBLIC_MODE=true`, CraftFish registers only:
+When `CRAFTFISH_PUBLIC_MODE=true`, CraftFish registers only read-only public research tools:
 
 - `web_search(query, max_results)`
 - `web_fetch(url)`
+- `web_research(query, max_sources)`
 
 The public endpoint does **not** register browser controls, browser profiles, task execution, resume/cancel operations, or the LLM planner. This keeps the unauthenticated endpoint limited to public research.
 
@@ -53,9 +54,9 @@ A private plugin can connect to the verified Streamable HTTP endpoint using `mcp
 }
 ```
 
-The user must explicitly install/connect the private plugin in ChatGPT. Creating a plugin does not silently attach it to an existing conversation. After connection, verify that only `web_search` and `web_fetch` are exposed before claiming success.
+The user must explicitly install/connect the private plugin in ChatGPT. Creating a plugin does not silently attach it to an existing conversation. After connection, verify that only `web_search`, `web_fetch` and `web_research` are exposed before claiming success.
 
-This public connector is for public web research only. It does not provide browser automation, private-account access, login, or authenticated multi-tenant service access. A production browser-automation connector needs OAuth 2.1 (or a supported OpenAI-managed mTLS flow), issuer/audience validation, tenant isolation, token expiry/refresh, and TLS.
+This public connector is for public web research only. It does not provide browser automation, private-account access, login, or authenticated multi-tenant service access. The current private mode uses a single-owner short-lived bearer JWT. A multi-user production browser-automation connector still needs OAuth 2.1 (or an equivalent managed identity flow), per-user profile isolation, audit trails, token rotation and TLS.
 
 ## Free-plan constraints
 
