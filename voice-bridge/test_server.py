@@ -2,6 +2,7 @@ import base64
 import io
 
 import numpy as np
+import pytest
 from fastapi.testclient import TestClient
 
 import server
@@ -27,17 +28,22 @@ class FakeModel:
         return np.full(2400, 0.1, dtype=np.float32)
 
 
-def setup_function():
-    server._MODEL = FakeModel()
+@pytest.fixture
+def fake_model(monkeypatch):
+    monkeypatch.setattr(server, "_MODEL", FakeModel())
+    monkeypatch.setattr(server, "ensure_voice_pack", lambda language: None)
+    return server._MODEL
 
 
-def test_health_does_not_download_or_load_model():
+def test_health_does_not_download_or_load_model(monkeypatch):
+    monkeypatch.setattr(server, "_MODEL", None)
+    monkeypatch.setattr(server, "load_model", lambda: (_ for _ in ()).throw(AssertionError("must stay lazy")))
     response = TestClient(server.app).get("/health")
     assert response.status_code == 200
-    assert response.json()["model_loaded"] is True
+    assert response.json()["model_loaded"] is False
 
 
-def test_voice_catalogue_exposes_multilingual_voice_metadata():
+def test_voice_catalogue_exposes_multilingual_voice_metadata(fake_model):
     response = TestClient(server.app).get("/voices")
     assert response.status_code == 200
     data = response.json()
@@ -46,7 +52,7 @@ def test_voice_catalogue_exposes_multilingual_voice_metadata():
     assert data["voices"][0]["name"] == "Eleanor"
 
 
-def test_synthesis_returns_pcm_wav_and_sentence_markers():
+def test_synthesis_returns_pcm_wav_and_sentence_markers(fake_model):
     response = TestClient(server.app).post("/synthesize", json={
         "text": "Hello there. Welcome to CraftOS!",
         "voice": "Eleanor",
@@ -66,7 +72,7 @@ def test_synthesis_returns_pcm_wav_and_sentence_markers():
     assert rate == 24000 and samples.ndim == 1 and len(samples) > 0
 
 
-def test_invalid_voice_is_rejected():
+def test_invalid_voice_is_rejected(fake_model):
     response = TestClient(server.app).post("/synthesize", json={
         "text": "This is a sufficiently long test line.",
         "voice": "Unknown",
@@ -76,7 +82,7 @@ def test_invalid_voice_is_rejected():
     assert response.json()["detail"] == "voice_not_available_for_language"
 
 
-def test_invalid_language_is_rejected():
+def test_invalid_language_is_rejected(fake_model):
     response = TestClient(server.app).post("/synthesize", json={
         "text": "This is a sufficiently long test line.",
         "voice": "Eleanor",
@@ -85,7 +91,7 @@ def test_invalid_language_is_rejected():
     assert response.status_code == 422
 
 
-def test_cors_is_limited_to_craftos_and_local_development():
+def test_cors_is_limited_to_craftos_and_local_development(fake_model):
     response = TestClient(server.app).options(
         "/synthesize",
         headers={
