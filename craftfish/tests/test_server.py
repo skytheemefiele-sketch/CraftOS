@@ -53,8 +53,12 @@ def test_public_mode_exposes_only_read_only_research_tools(monkeypatch, tmp_path
     sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
 
-    assert set(server.mcp._tool_manager._tools) == {"web_search", "web_fetch"}
-    assert not hasattr(server, "browser")
+    assert set(server.mcp._tool_manager._tools) == {
+        "web_search", "web_fetch", "browser_status", "browser_open", "browser_navigate",
+        "browser_snapshot", "browser_screenshot", "browser_click", "browser_scroll", "browser_close",
+    }
+    assert not {"browser_fill", "browser_press", "run_browser_task"}.intersection(server.mcp._tool_manager._tools)
+    assert hasattr(server, "browser")
     assert not hasattr(server, "agent")
 
 
