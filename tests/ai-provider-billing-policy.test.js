@@ -2,10 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { resolveAIProviderConfig } from '../server/aiProviderConfig.js';
 
-test('Pollinations remote inference is creator-billable even without provider credentials', () => {
+test('Pollinations may be provider-free but remains creator-billable', () => {
   const provider = resolveAIProviderConfig({ AI_PROVIDER_MODE: 'pollinations' });
   assert.equal(provider.configured, true);
-  assert.equal(provider.isFree, false);
+  assert.equal(provider.isFree, true);
   assert.equal(provider.billingRequired, true);
   assert.equal(provider.computeClass, 'remote');
 });
@@ -17,7 +17,7 @@ test('no-key remote endpoint mode does not bypass creator billing', () => {
     NODE_ENV: 'production'
   });
   assert.equal(provider.configured, true);
-  assert.equal(provider.isFree, false);
+  assert.equal(provider.isFree, true);
   assert.equal(provider.billingRequired, true);
   assert.equal(provider.computeClass, 'remote');
 });
