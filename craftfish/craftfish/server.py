@@ -146,6 +146,18 @@ if not PUBLIC_MODE:
 
 
     @mcp.tool()
+    async def browser_download(selector: str, profile: str = "default") -> dict:
+        """Click a download control and save the file in CRAFTFISH_DOWNLOADS_DIR (private mode only)."""
+        return await browser.download(profile, selector)
+
+
+    @mcp.tool()
+    async def browser_upload(selector: str, file_path: str, profile: str = "default") -> dict:
+        """Attach a staged file from CRAFTFISH_UPLOADS_DIR without submitting the form (private mode only)."""
+        return await browser.upload(profile, selector, file_path)
+
+
+    @mcp.tool()
     async def browser_close(profile: str = "default") -> dict:
         """Close a browser profile and release its lock."""
         return await browser.close(profile)
