@@ -87,6 +87,7 @@ def web_search(query: str, max_results: int = 5) -> list[dict[str, str]]:
 @mcp.tool()
 async def web_fetch(url: str) -> dict[str, str]:
     """Fetch a public HTTP(S) page and extract readable text."""
+    _enforce_public_rate_limit()
     return await fetch_page(url, allowed_domains=ALLOWED if PUBLIC_MODE else None)
 
 
