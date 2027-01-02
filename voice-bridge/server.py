@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
 import os
 import re
@@ -20,6 +21,8 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 MODEL_ID = "KittenML/kitten-tts-2-mini"
 MODEL_REVISION = "8e89ae2a718ee4bb893c67d67657e520e6112faf"
+MODEL_SHA256 = "fa821c1cdd8f7fbfdbd5d1cae0a767673871d62696b85af7db059a9bd26b42d2"
+ENGLISH_VOICE_PACK_SHA256 = "5c18573d075f53f6f218c2056dfc84ad10e976e81e23d55e5a7a6adc6e9135a4"
 SAMPLE_RATE = 24_000
 MAX_TEXT_CHARS = 1_200
 MAX_AUDIO_SECONDS = 180
@@ -54,6 +57,19 @@ class SynthesisRequest(BaseModel):
     speed: float = Field(default=1.0, ge=0.6, le=1.5)
 
 
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as source:
+        for chunk in iter(lambda: source.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def cached_model_sha256() -> str | None:
+    model_file = Path(MODEL_CACHE) / "kitten_tts_2_mini.onnx"
+    return sha256_file(model_file) if model_file.is_file() else None
+
+
 def load_model():
     """Load the Apache-2.0 KittenTTS 2 Mini ONNX int8 model lazily."""
     from huggingface_hub import snapshot_download
@@ -65,6 +81,9 @@ def load_model():
         local_dir=MODEL_CACHE,
         allow_patterns=["config.json", "vocab.json", "kitten_tts_2_mini.onnx", "g2p/*", "g2p/**/*"],
     )
+    model_file = Path(MODEL_CACHE) / "kitten_tts_2_mini.onnx"
+    if not model_file.is_file() or sha256_file(model_file) != MODEL_SHA256:
+        raise RuntimeError("model_checksum_mismatch")
     return KittenTTS(
         MODEL_CACHE,
         cache_dir=MODEL_CACHE,
@@ -83,6 +102,11 @@ def ensure_voice_pack(language: str) -> None:
         local_dir=MODEL_CACHE,
         allow_patterns=[f"voices_{language}.npz"],
     )
+    pack = Path(MODEL_CACHE) / f"voices_{language}.npz"
+    if not pack.is_file():
+        raise RuntimeError("voice_pack_missing")
+    if language == "en" and sha256_file(pack) != ENGLISH_VOICE_PACK_SHA256:
+        raise RuntimeError("voice_pack_checksum_mismatch")
 
 
 def get_model():
@@ -110,7 +134,7 @@ async def private_network_access_headers(request, call_next):
 
 @app.get("/health")
 def health():
-    return {"ok": True, "model": MODEL_ID, "revision": MODEL_REVISION, "model_loaded": _MODEL is not None, "runtime": "onnx-cpu"}
+    return {"ok": True, "model": MODEL_ID, "revision": MODEL_REVISION, "model_sha256": cached_model_sha256(), "model_loaded": _MODEL is not None, "runtime": "onnx-cpu"}
 
 
 @app.get("/voices")
@@ -123,6 +147,8 @@ def voices(language: str | None = Query(default=None, min_length=2, max_length=8
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {
         "model": MODEL_ID,
+        "revision": MODEL_REVISION,
+        "model_sha256": cached_model_sha256(),
         "sample_rate": SAMPLE_RATE,
         "languages": model.languages,
         "voices": entries,
@@ -147,6 +173,7 @@ def download_voice_pack(language: str):
         path=pack,
         media_type="application/octet-stream",
         filename=f"kitten-tts-2-mini-voices-{language}.npz",
+        headers={"X-CraftOS-Model-Revision": MODEL_REVISION, "X-CraftOS-Voice-Pack-SHA256": sha256_file(pack)},
     )
 
 
@@ -196,6 +223,9 @@ def synthesize(payload: SynthesisRequest):
     sf.write(output, combined, SAMPLE_RATE, format="WAV", subtype="PCM_16")
     return {
         "model": MODEL_ID,
+        "revision": MODEL_REVISION,
+        "model_sha256": cached_model_sha256(),
+        "voice_pack_sha256": sha256_file(Path(MODEL_CACHE) / f"voices_{payload.language}.npz"),
         "voice": payload.voice,
         "language": payload.language,
         "sample_rate": SAMPLE_RATE,
