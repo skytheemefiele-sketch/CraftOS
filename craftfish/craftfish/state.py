@@ -5,10 +5,10 @@ from __future__ import annotations
 import json
 import sqlite3
 import time
+import urllib.parse
 import uuid
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 
 _SENSITIVE_QUERY_KEYS = {
@@ -22,7 +22,7 @@ _SENSITIVE_QUERY_KEYS = {
 def _safe_checkpoint_url(value: str) -> str:
     """Remove URL userinfo/fragments and redact credential-bearing query values."""
     try:
-        parsed = urlsplit(value)
+        parsed = urllib.parse.urlsplit(value)
         if not parsed.scheme:
             return "[invalid URL]"
         host = parsed.hostname or ""
@@ -36,9 +36,9 @@ def _safe_checkpoint_url(value: str) -> str:
             host = f"{host}:{port}"
         query = [
             (key, "[REDACTED]" if key.casefold() in _SENSITIVE_QUERY_KEYS else item)
-            for key, item in parse_qsl(parsed.query, keep_blank_values=True)
+            for key, item in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
         ]
-        return urlunsplit((parsed.scheme, host, parsed.path, urlencode(query, doseq=True), ""))[:2000]
+        return urllib.parse.urlunsplit((parsed.scheme, host, parsed.path, urllib.parse.urlencode(query, doseq=True), ""))[:2000]
     except (TypeError, ValueError):
         return "[invalid URL]"
 
