@@ -10,7 +10,7 @@ try {
   await page.getByText('Local character voice', { exact: true }).waitFor();
   await page.getByLabel('Character dialogue').fill('Hello CraftOS. This is a local voice synthesis check for an animated character speaking a short line clearly and naturally.');
   await page.getByRole('button', { name: 'Generate and add to audio track', exact: true }).click();
-  await page.getByText(/Generated .* seconds locally using CPU\\/WASM/).waitFor({ timeout: 180000 });
+  await page.getByText(/Generated .* seconds locally using CPU.WASM/).waitFor({ timeout: 180000 });
   await page.waitForFunction(() => {
     const audio = document.querySelector('audio');
     return !!audio && audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0.25;
