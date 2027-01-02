@@ -66,3 +66,32 @@ async def test_public_browser_controller_refuses_existing_auth_page():
     controller = BrowserController(manager, {"github.com"}, public_mode=True)
     with pytest.raises(PermissionError, match="Current browser page"):
         await controller.snapshot()
+
+
+@pytest.mark.asyncio
+async def test_upload_rejects_paths_outside_staging_directory(tmp_path):
+    uploads = tmp_path / "uploads"
+    uploads.mkdir()
+    outside = tmp_path / "secret.txt"
+    outside.write_text("not staged")
+    controller = BrowserController(FakeManager(FakeSession(FakeContext(FakePage()))),
+                                   {"example.com"}, uploads_dir=uploads)
+    with pytest.raises(PermissionError, match="inside CRAFTFISH_UPLOADS_DIR"):
+        controller._upload_path(str(outside))
+
+
+@pytest.mark.asyncio
+async def test_upload_rejects_oversized_staged_files(tmp_path):
+    uploads = tmp_path / "uploads"
+    uploads.mkdir()
+    staged = uploads / "large.bin"
+    staged.write_bytes(b"12345")
+    controller = BrowserController(FakeManager(FakeSession(FakeContext(FakePage()))),
+                                   {"example.com"}, uploads_dir=uploads, max_transfer_bytes=4)
+    with pytest.raises(ValueError, match="file-size limit"):
+        controller._upload_path(str(staged))
+
+
+def test_download_filename_is_sanitized():
+    assert BrowserController._safe_filename("../../bad\\\\name?.zip") == "name_.zip"
+    assert BrowserController._safe_filename("../") == "download.bin"
