@@ -8,9 +8,13 @@ try {
   await page.locator('canvas.rig-canvas').waitFor();
   await page.getByRole('button', { name: 'AI Studio' }).click();
   await page.getByRole('heading', { name: 'Creative assistant' }).waitFor();
-  await page.getByText('Local character voice', { exact: true }).waitFor();
+  await page.getByText('Character Voice Studio', { exact: true }).waitFor();
   const generate = page.getByRole('button', { name: 'Generate and add to audio track', exact: true });
   assert.equal(await generate.isDisabled(), true, 'dialogue is required before synthesis');
+  await page.getByLabel('Voice engine').selectOption('kitten-mini');
+  await page.getByRole('button', { name: 'Connect and load voices' }).waitFor();
+  await page.getByLabel('KittenTTS local language').count().catch(()=>0);
+  await page.getByLabel('Voice engine').selectOption('kokoro');
   await page.getByLabel('Character dialogue').fill('Hello CraftOS. This character is speaking a clear line for a local text to speech test.');
   assert.equal(await generate.isEnabled(), true, 'a valid dialogue line enables local synthesis');
   await page.getByLabel('English voice preset').selectOption('bf_emma');
