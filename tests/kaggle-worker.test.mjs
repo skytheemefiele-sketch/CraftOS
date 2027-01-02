@@ -70,3 +70,20 @@ test('Kaggle batch mode exposes and accepts only the implemented FLUX illustrati
   assert.match(serverSource, /provider\.mode==='kaggle-batch'&&taskType!=='illustration'/);
   assert.match(serverSource, /kaggle_worker_task_not_supported/);
 });
+
+test('Kaggle worker cannot claim jobs when administrator billing controls are disabled', async () => {
+  let connects = 0;
+  await withServer({
+    env: { AI_PROVIDER_MODE: 'kaggle-batch', CRAFTOS_GPU_WORKER_TOKEN: TOKEN },
+    pool: {
+      query: async () => ({ rows: [{ key: 'ai_jobs_enabled', value: false }, { key: 'daily_gpu_spend_cap', value: 1 }] }),
+      connect: async () => { connects++; throw new Error('must not claim'); }
+    },
+    finalizeAIJobCredits: async () => {}
+  }, async base => {
+    const response = await fetch(base + '/claim', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ workerId: 'kaggle-free-1' }) });
+    assert.equal(response.status, 503);
+    assert.deepEqual(await response.json(), { error: 'worker_dispatch_disabled' });
+    assert.equal(connects, 0);
+  });
+});
