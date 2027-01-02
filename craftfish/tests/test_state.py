@@ -45,3 +45,12 @@ def test_checkpoint_urls_redact_credentials_and_remove_fragments(tmp_path):
     expected = "https://example.org/docs?lang=en&access_token=%5BREDACTED%5D&code=%5BREDACTED%5D"
     assert saved["current_url"] == expected
     assert saved["action_log"] == [{"type": "navigate", "url": expected}]
+
+    store.update(
+        task["task_id"],
+        status="paused_limit",
+        current_url="https://user:pass@example.org:bad/docs?token=still-secret",
+    )
+    saved = store.get(task["task_id"])
+    assert saved is not None
+    assert saved["current_url"] == "https://example.org/docs?token=%5BREDACTED%5D"
