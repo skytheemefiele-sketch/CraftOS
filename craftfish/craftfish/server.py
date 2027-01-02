@@ -18,6 +18,9 @@ from .browser_control import BrowserController
 from .browser_manager import BrowserManager
 from .fast_web import web_fetch as fetch_page
 from .fast_web import web_search as search_web
+from .research import create_dataset as build_dataset
+from .research import deep_research as run_deep_research
+from .research import enrich_records as run_enrichment
 from .state import TaskStore
 
 load_dotenv(Path(__file__).resolve().parents[1] / ".env")
@@ -69,6 +72,27 @@ def web_search(query: str, max_results: int = 5) -> list[dict[str, str]]:
 async def web_fetch(url: str) -> dict[str, str]:
     """Fetch a public HTTP(S) page and extract readable text."""
     return await fetch_page(url, allowed_domains=ALLOWED if PUBLIC_MODE else None)
+
+
+@mcp.tool()
+async def web_research(query: str, max_sources: int = 6) -> dict:
+    """Gather source-backed public web evidence from complementary searches."""
+    _enforce_public_rate_limit()
+    return await run_deep_research(query, max_sources, allowed_domains=ALLOWED if PUBLIC_MODE else None)
+
+
+@mcp.tool()
+async def create_dataset(topic: str, fields: list[str], max_rows: int = 10) -> dict:
+    """Discover a bounded dataset with source URLs and extracted evidence."""
+    _enforce_public_rate_limit()
+    return await build_dataset(topic, fields, max_rows, allowed_domains=ALLOWED if PUBLIC_MODE else None)
+
+
+@mcp.tool()
+async def enrich_records(records: list[dict], fields: list[str], max_sources_per_record: int = 2) -> dict:
+    """Enrich supplied rows with public evidence; never invent unsupported field values."""
+    _enforce_public_rate_limit()
+    return await run_enrichment(records, fields, max_sources_per_record, allowed_domains=ALLOWED if PUBLIC_MODE else None)
 
 
 if not PUBLIC_MODE:
