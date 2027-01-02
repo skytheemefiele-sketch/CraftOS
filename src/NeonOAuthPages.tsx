@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { createAuthClient } from "@neon/auth";
 import "./neonOAuth.css";
 
@@ -28,6 +28,7 @@ function isOAuthRequest(): boolean {
 export default function NeonOAuthPages() {
   const auth = useMemo(() => createAuthClient(AUTH_BASE_URL), []);
   const isConsent = window.location.pathname.endsWith("/consent");
+  const continued = useRef(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -62,10 +63,12 @@ export default function NeonOAuthPages() {
       })();
     } else if (isOAuthRequest()) {
       void auth.getSession().then(async (result) => {
-        if (result.data?.user && active) {
+        if (result.data?.user && active && !continued.current) {
+          continued.current = true;
           try {
             await auth.oauth2.continue({ selected: true });
           } catch (reason) {
+            continued.current = false;
             if (active) setError(messageOf(reason, "This sign-in request expired. Return to ChatGPT and reconnect."));
           }
         }
@@ -88,7 +91,8 @@ export default function NeonOAuthPages() {
         const result = await auth.signUp.email({ email, password, name: name.trim() || email.split("@")[0] });
         if (result.error) throw new Error(result.error.message || "Account creation failed.");
         if (result.data?.redirect) return;
-        if (isOAuthRequest()) {
+        if (isOAuthRequest() && !continued.current) {
+          continued.current = true;
           await auth.oauth2.continue({ selected: true });
           return;
         }
