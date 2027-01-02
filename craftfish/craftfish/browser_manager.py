@@ -46,7 +46,7 @@ class BrowserManager:
             profile_path = self._profile_path(name)
             lock = FileLock(str(self.lock_dir / f"{name}.lock"))
             try:
-                await asyncio.to_thread(lock.acquire, timeout=0)
+                lock.acquire(timeout=0)
             except Timeout as exc:
                 raise RuntimeError(f"Profile '{name}' is already in use by another process") from exc
             playwright = None
