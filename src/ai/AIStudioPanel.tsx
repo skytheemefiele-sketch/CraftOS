@@ -6,6 +6,7 @@ import { createLocalPoseGuidePatch } from './localPoseGuide';
 import { createLocalPersonCutoutPatch } from './localPersonCutout';
 import { createLocalObjectCutoutPatch, type ObjectPrompt } from './localObjectCutout';
 import { characterProfilePrompt, parseCharacterIdentityProfiles, serializeCharacterIdentityProfiles, type CharacterIdentityProfile } from './characterIdentityProfiles';
+import { generateKokoroSpeech, KOKORO_VOICES, type KokoroVoice } from './kokoroTTS';
 import type { AIJob, AITaskType } from './contracts';
 import './aiStudioPanel.css';
 
@@ -29,7 +30,16 @@ function friendlyAIError(reason: unknown): string {
     onnx_runtime_unavailable: 'The browser could not start the local inference runtime.',
     interpolation_frame_dimensions_mismatch: 'The two source frames have different dimensions.',
     interpolation_export_failed: 'The interpolated frame could not be exported.',
-    interpolation_output_too_large: 'This document is too large for local interpolation. Reduce its dimensions to 4.5 megapixels or less and try again.'
+    interpolation_output_too_large: 'This document is too large for local interpolation. Reduce its dimensions to 4.5 megapixels or less and try again.',
+    kokoro_runtime_download_failed: 'The local voice runtime could not be downloaded. Check your connection and try again.',
+    kokoro_model_load_failed: 'The local voice model could not be loaded. Check available memory and try again.',
+    kokoro_synthesis_failed: 'The local voice model could not generate this dialogue. Try a shorter line or another voice.',
+    kokoro_text_too_short: 'Add a little more dialogue. The voice model is less natural on very short lines.',
+    kokoro_text_too_long: 'Keep each generated dialogue block under 1,200 characters.',
+    kokoro_voice_not_supported: 'Choose one of the available English voice presets.',
+    kokoro_audio_output_invalid: 'The local voice model returned an invalid audio result.',
+    invalid_kokoro_audio: 'The local voice model returned an unsupported audio format.',
+    kokoro_audio_too_long: 'The generated dialogue exceeds the three-minute safety limit.'
   };
   return messages[code] || code.replaceAll('_',' ');
 }
@@ -43,7 +53,7 @@ const taskOptions: Array<{ value: AITaskType; label: string; hint: string }> = [
   { value: 'storyboard', label: 'Storyboard', hint: 'Break a scene brief into editable shots and action beats.' }
 ];
 
-export default function AIStudioPanel({ open, projectId, projectRevision, documentWidth, documentHeight, durationFrames, selectionContext, onPatch, onInterpolateFrames, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; documentWidth: number; documentHeight: number; durationFrames: number; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onInterpolateFrames: (frame: number) => Promise<{ backend: 'webgpu' | 'wasm'; modelWidth: number; modelHeight: number }>; onClose: () => void }) {
+export default function AIStudioPanel({ open, projectId, projectRevision, documentWidth, documentHeight, durationFrames, selectionContext, onPatch, onInterpolateFrames, onGeneratedAudio, hasExistingAudio, onClose }: { open: boolean; projectId: string | null; projectRevision: number | null; documentWidth: number; documentHeight: number; durationFrames: number; hasExistingAudio: boolean; selectionContext: { layerId: string | null; frame: number; strokeIndices: number[] }; onPatch: (patch: unknown) => void; onInterpolateFrames: (frame: number) => Promise<{ backend: 'webgpu' | 'wasm'; modelWidth: number; modelHeight: number }>; onGeneratedAudio: (blob: Blob, filename: string, markerLabel: string, markers: Array<{timeSeconds:number;label:string}>, durationSeconds:number) => Promise<void>; onClose: () => void }) {
   const [capabilities, setCapabilities] = useState<AICapabilities | null>(null);
   const [taskType, setTaskType] = useState<AITaskType>('scene_animation');
   const [prompt, setPrompt] = useState('');
@@ -64,6 +74,12 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
   const [cutoutBusy, setCutoutBusy] = useState(false);
   const [objectCutoutBusy, setObjectCutoutBusy] = useState(false);
   const [frameInterpolationBusy, setFrameInterpolationBusy] = useState(false);
+  const [voiceText, setVoiceText] = useState('');
+  const [voiceId, setVoiceId] = useState<KokoroVoice>('af_heart');
+  const [voiceBusy, setVoiceBusy] = useState(false);
+  const [voiceStatus, setVoiceStatus] = useState('');
+  const [replaceExistingAudio, setReplaceExistingAudio] = useState(false);
+  useEffect(()=>{if(!hasExistingAudio)setReplaceExistingAudio(false)},[hasExistingAudio]);
   const [objectPromptMode, setObjectPromptMode] = useState<'positive'|'negative'>('positive');
   const [objectPrompts, setObjectPrompts] = useState<ObjectPrompt[]>([]);
   const [busy, setBusy] = useState(false);
@@ -169,6 +185,19 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
       setError('');
     } catch (reason) { setError(friendlyAIError(reason)); }
   };
+  const generateVoice = async () => {
+    if (hasExistingAudio && !replaceExistingAudio) { setError('This scene already has an audio track. Confirm replacement before generating a new voice track.'); return; }
+    if (voiceText.trim().length < 10) { setError('Add at least 10 characters of dialogue.'); return; }
+    setVoiceBusy(true); setError(''); setNotice(''); setVoiceStatus('Loading the local voice runtime and model (about 90 MB of model weights on first use)…');
+    try {
+      const result = await generateKokoroSpeech(voiceText, voiceId);
+      await onGeneratedAudio(result.blob, `CraftOS-${voiceId}.wav`, `Voice · ${voiceId}`, result.markers, result.durationSeconds);
+      setNotice(`Generated ${result.durationSeconds.toFixed(1)} seconds locally using CPU/WASM and added ${result.markers.length} sentence sync markers at frame ${selectionContext.frame+1}. The timeline was extended to fit. Use Cloud save to persist the audio.`);
+      setVoiceStatus(''); setReplaceExistingAudio(false);
+    } catch (reason) { setError(friendlyAIError(reason)); setVoiceStatus(''); }
+    finally { setVoiceBusy(false); }
+  };
+
   const interpolateSelectedFrame = async () => {
     const frame = selectionContext.frame;
     if (frame <= 0 || frame >= durationFrames - 1) { setError('Choose a frame with a previous and next frame in the timeline.'); return; }
@@ -238,6 +267,22 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
         {availableTaskOptions.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
       </select>
       <p className="ai-task-hint">{selected.hint}</p>
+      <section className="ai-job-card ai-kokoro-voice">
+        <div className="ai-job-title"><strong>Local character voice</strong><span>On-device TTS</span></div>
+        <p className="ai-task-hint">Generate dialogue audio in this browser and place it on the current scene's single audio track at the selected frame. The model and runtime download on first use; your dialogue text is not sent to a hosted inference provider.</p>
+        <label className="ai-field-label" htmlFor="ai-kokoro-voice">English voice preset</label>
+        <select id="ai-kokoro-voice" value={voiceId} onChange={event=>setVoiceId(event.target.value as KokoroVoice)}>
+          {KOKORO_VOICES.map(voice=><option key={voice.id} value={voice.id}>{voice.label}</option>)}
+        </select>
+        <label className="ai-field-label" htmlFor="ai-kokoro-dialogue">Character dialogue</label>
+        <textarea id="ai-kokoro-dialogue" rows={4} maxLength={1200} value={voiceText} onChange={event=>setVoiceText(event.target.value)} placeholder="Write the line you want the character to speak…"/>
+        {hasExistingAudio && <label className="ai-task-hint ai-voice-replace"><input type="checkbox" checked={replaceExistingAudio} onChange={event=>setReplaceExistingAudio(event.target.checked)}/> Replace the existing audio track and its sync markers. Current audio and markers will be overwritten.</label>}
+        <p className="ai-task-hint">About 90 MB of quantized model weights plus runtime/voice files on first use. English presets are American and British only; no Nigerian/African English voice is included yet. This uses preset voices, not voice cloning.</p>
+        {voiceStatus && <p className="ai-task-hint" role="status">{voiceStatus}</p>}
+        <button type="button" className="ai-secondary-button" disabled={voiceBusy || voiceText.trim().length<10 || (hasExistingAudio && !replaceExistingAudio)} onClick={()=>void generateVoice()}>
+          {voiceBusy ? <LoaderCircle className="ai-spin" size={15}/> : <Sparkles size={15}/>} Generate and add to audio track
+        </button>
+      </section>
       <section className="ai-job-card ai-frame-interpolation">
         <strong>Local AI frame interpolation</strong>
         <p className="ai-task-hint">Create the missing drawing at the selected timeline frame from the fully composited previous and next frames. RIFE runs on this device; source artwork is not uploaded. The model is about 21.5 MB and downloads on first use.</p>

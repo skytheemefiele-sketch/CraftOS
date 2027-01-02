@@ -3,7 +3,7 @@ name: CraftOS CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, craftos/build-2026-12-23, craft-motion-harmony-workspace, craftos-pr6-pr7-implementation, craftfish-scheduled-monitoring-v2, craftfish-scheduled-monitoring-v3]
+    branches: [main, craftos/build-2026-12-23, craft-motion-harmony-workspace, craftos-pr6-pr7-implementation, craftfish-scheduled-monitoring-v2, craftfish-scheduled-monitoring-v3, craftos-kokoro-local-voice-mainline]
   pull_request:
     branches: [main, craftos-pr6-pr7-implementation]
 
@@ -101,6 +101,28 @@ jobs:
             sleep 1
           done
           node e2e/rife-model-inference.mjs
+      - name: Kokoro voice UI browser smoke acceptance
+        if: ${{ success() }}
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-kokoro-ui-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/kokoro-tts-ui.mjs
+      - name: Kokoro model inference smoke acceptance
+        if: ${{ success() }}
+        run: |
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-kokoro-model-vite.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/kokoro-tts-inference.mjs
       - name: Production offline shell acceptance
         if: ${{ success() }}
         run: |
