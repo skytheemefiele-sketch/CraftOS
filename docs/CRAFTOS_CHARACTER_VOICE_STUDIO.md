@@ -77,3 +77,13 @@ Unknown provenance means local-only quarantine; do not publish to the shared cat
 - **Verification:** GitHub CI performs actual KittenTTS CPU synthesis, validates the 118-voice catalogue and 16 languages, tests the local bridge API, and runs a browser test that downloads a language pack, previews a voice, generates dialogue and verifies the imported 24 kHz mono WAV and sentence markers. Kokoro has its own real browser inference and timeline-import test.
 - **Not yet integrated:** Qwen3-TTS Base/VoiceDesign, RVC conversion, user-uploaded checkpoint packs, named archetype presets and Yoruba/Igbo voice support. No named actor or fictional-character clones are shipped. Use original descriptions or user-provided voice packs only when the source recordings and intended use are authorised.
 - **Timing limitation:** markers are sentence-level only; they are not phoneme, viseme or mouth-shape alignment.
+
+
+## Verified KittenTTS 2 Mini artifact checksums
+
+The pinned int8 ONNX model and English voice pack were downloaded and exercised by GitHub CPU inference acceptance. The local bridge verifies both checksums before use:
+
+- ONNX model `kitten_tts_2_mini.onnx`: `fa821c1cdd8f7fbfdbd5d1cae0a767673871d62696b85af7db059a9bd26b42d2`
+- English voice pack `voices_en.npz`: `5c18573d075f53f6f218c2056dfc84ad10e976e81e23d55e5a7a6adc6e9135a4`
+
+Other language voice packs are revision-pinned and their SHA-256 is returned with the local download response after retrieval.
