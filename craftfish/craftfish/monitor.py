@@ -15,7 +15,6 @@ import httpx
 
 from .fast_web import web_fetch
 
-
 MIN_INTERVAL_MINUTES = 15
 MAX_INTERVAL_MINUTES = 10080
 
