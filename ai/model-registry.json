@@ -47,7 +47,52 @@
         "https://github.com/black-forest-labs/flux2"
       ],
       "approxDownloadBytes": 7751109744,
-      "revisionVerifiedAt": "2027-01-02"
+      "revisionVerifiedAt": "2027-01-02",
+      "checkpoint": {
+        "files": [
+          "model_index.json",
+          "transformer/",
+          "text_encoder/",
+          "vae/",
+          "tokenizer/"
+        ],
+        "selectedVariant": "4B distilled",
+        "sourceRevisionPinned": true
+      },
+      "sizeBytes": 7751109744,
+      "diskRequirementBytes": null,
+      "ramMinimumGiB": null,
+      "vramMinimumGiB": 13,
+      "dependencies": [
+        "Python",
+        "PyTorch",
+        "Diffusers (Flux2KleinPipeline)",
+        "Transformers",
+        "Accelerate",
+        "Pillow"
+      ],
+      "quantization": {
+        "verified": [],
+        "candidates": [
+          "FP16",
+          "BF16",
+          "8-bit/4-bit transformer quantization (benchmark required)"
+        ]
+      },
+      "inputFormats": [
+        "text/plain",
+        "image/png",
+        "image/jpeg (reference editing not yet wired)"
+      ],
+      "outputFormats": [
+        "image/png"
+      ],
+      "checksums": [],
+      "checksumStatus": "per-file SHA-256 generated at download; upstream full snapshot checksum inventory not verified",
+      "acceptanceStatus": "adapter-implemented-not-hardware-tested",
+      "installationStatus": "not-installed",
+      "commercialUseStatus": "review-required",
+      "checkpointLicenseStatus": "not-independently-verified"
     },
     {
       "id": "video.wan22-ti2v-5b",
@@ -74,7 +119,47 @@
       "licenseEvidenceUrls": [
         "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B"
       ],
-      "revisionVerifiedAt": "2027-01-02"
+      "revisionVerifiedAt": "2027-01-02",
+      "checkpoint": {
+        "files": [
+          "full repository snapshot"
+        ],
+        "selectedVariant": "TI2V 5B",
+        "sourceRevisionPinned": true
+      },
+      "sizeBytes": null,
+      "diskRequirementBytes": null,
+      "ramMinimumGiB": null,
+      "vramMinimumGiB": null,
+      "dependencies": [
+        "Python",
+        "PyTorch",
+        "Wan2.2 upstream inference code",
+        "Diffusers/Transformers (version compatibility to verify)"
+      ],
+      "quantization": {
+        "verified": [],
+        "candidates": [
+          "FP16",
+          "BF16",
+          "quantized transformer (benchmark required)"
+        ]
+      },
+      "inputFormats": [
+        "text/plain",
+        "image/png",
+        "image/jpeg"
+      ],
+      "outputFormats": [
+        "video/mp4",
+        "video frames"
+      ],
+      "checksums": [],
+      "checksumStatus": "not-downloaded-no-upstream-file-hash-inventory",
+      "acceptanceStatus": "not-integrated",
+      "installationStatus": "not-installed",
+      "commercialUseStatus": "review-required",
+      "checkpointLicenseStatus": "not-independently-verified"
     },
     {
       "id": "vision.sam2.1",
@@ -102,7 +187,55 @@
       "licenseEvidenceUrls": [
         "https://huggingface.co/facebook/sam2.1-hiera-small",
         "https://github.com/facebookresearch/sam2"
-      ]
+      ],
+      "checkpoint": {
+        "files": [
+          "sam2.1_hiera_small.pt",
+          "model.safetensors"
+        ],
+        "selectedVariant": "Hiera Small",
+        "sourceRevisionPinned": true
+      },
+      "sizeBytes": 369000000,
+      "diskRequirementBytes": null,
+      "ramMinimumGiB": null,
+      "vramMinimumGiB": null,
+      "dependencies": [
+        "Python",
+        "PyTorch",
+        "SAM2 upstream package",
+        "Transformers (for safetensors pipeline)"
+      ],
+      "quantization": {
+        "verified": [],
+        "candidates": [
+          "FP16",
+          "BF16 (hardware/runtime dependent)"
+        ]
+      },
+      "inputFormats": [
+        "image/png",
+        "image/jpeg",
+        "video/mp4"
+      ],
+      "outputFormats": [
+        "binary mask",
+        "mask sequence",
+        "tracking IDs"
+      ],
+      "checksums": [
+        {
+          "file": "sam2.1_hiera_small.pt",
+          "algorithm": "sha256",
+          "value": "6d1aa6f30de5c92224f8172114de081d104bbd23dd9dc5c58996f0cad5dc4d38",
+          "bytes": 184416285
+        }
+      ],
+      "checksumStatus": "official Hugging Face file page exposes SHA-256 for .pt checkpoint; other files not fully hashed",
+      "acceptanceStatus": "not-integrated",
+      "installationStatus": "not-installed",
+      "commercialUseStatus": "review-required",
+      "checkpointLicenseStatus": "not-independently-verified"
     },
     {
       "id": "pose.dwpose",
@@ -130,7 +263,54 @@
       "licenseEvidenceUrls": [
         "https://huggingface.co/RedHash/DWPose",
         "https://github.com/IDEA-Research/DWPose"
-      ]
+      ],
+      "checkpoint": {
+        "files": [
+          "dw-ll_ucoco_384.onnx",
+          "yolox_l.onnx"
+        ],
+        "selectedVariant": "ONNX whole-body pose pair",
+        "sourceRevisionPinned": false
+      },
+      "sizeBytes": 351000000,
+      "diskRequirementBytes": null,
+      "ramMinimumGiB": null,
+      "vramMinimumGiB": null,
+      "dependencies": [
+        "Python",
+        "ONNX Runtime",
+        "NumPy",
+        "Pillow/OpenCV preprocessing"
+      ],
+      "quantization": {
+        "verified": [],
+        "candidates": [
+          "ONNX Runtime CPU execution",
+          "ONNX Runtime CUDA execution (provider-dependent)"
+        ]
+      },
+      "inputFormats": [
+        "image/png",
+        "image/jpeg",
+        "video/mp4"
+      ],
+      "outputFormats": [
+        "whole-body keypoints JSON",
+        "pose overlay PNG"
+      ],
+      "checksums": [
+        {
+          "file": "dw-ll_ucoco_384.onnx",
+          "algorithm": "sha256",
+          "value": "724f4ff2439ed61afb86fb8a1951ec39c6220682803b4a8bd4f598cd913b1843",
+          "bytes": 140509184
+        }
+      ],
+      "checksumStatus": "SHA-256 exposed for pose ONNX file; detector file and immutable repository revision still unverified",
+      "acceptanceStatus": "not-integrated",
+      "installationStatus": "not-installed",
+      "commercialUseStatus": "review-required",
+      "checkpointLicenseStatus": "not-independently-verified"
     },
     {
       "id": "speech.whisper",
@@ -157,7 +337,47 @@
       "licenseEvidenceUrls": [
         "https://github.com/openai/whisper/blob/main/LICENSE",
         "https://github.com/openai/whisper"
-      ]
+      ],
+      "checkpoint": {
+        "files": [],
+        "selectedVariant": null,
+        "sourceRevisionPinned": false
+      },
+      "sizeBytes": null,
+      "diskRequirementBytes": null,
+      "ramMinimumGiB": null,
+      "vramMinimumGiB": null,
+      "dependencies": [
+        "Python",
+        "PyTorch",
+        "OpenAI Whisper package",
+        "ffmpeg"
+      ],
+      "quantization": {
+        "verified": [],
+        "candidates": [
+          "CPU FP32",
+          "CUDA FP16",
+          "CTranslate2 int8 via faster-whisper (separate adapter)"
+        ]
+      },
+      "inputFormats": [
+        "audio/wav",
+        "audio/mp3",
+        "audio/m4a",
+        "audio/webm"
+      ],
+      "outputFormats": [
+        "transcript JSON",
+        "word/segment timestamps",
+        "text/plain"
+      ],
+      "checksums": [],
+      "checksumStatus": "checkpoint size variant not selected; official package downloads weights on demand",
+      "acceptanceStatus": "not-integrated",
+      "installationStatus": "not-installed",
+      "commercialUseStatus": "review-required",
+      "checkpointLicenseStatus": "not-independently-verified"
     },
     {
       "id": "audio.qwen3-tts",
@@ -186,7 +406,47 @@
         "https://github.com/QwenLM/Qwen3-TTS"
       ],
       "approxDownloadBytes": 4515695644,
-      "revisionVerifiedAt": "2027-01-02"
+      "revisionVerifiedAt": "2027-01-02",
+      "checkpoint": {
+        "files": [
+          "full repository snapshot"
+        ],
+        "selectedVariant": "12Hz 1.7B VoiceDesign",
+        "sourceRevisionPinned": true
+      },
+      "sizeBytes": 4515695644,
+      "diskRequirementBytes": null,
+      "ramMinimumGiB": null,
+      "vramMinimumGiB": null,
+      "dependencies": [
+        "Python",
+        "PyTorch",
+        "Transformers",
+        "Qwen3-TTS package/runtime",
+        "Accelerate"
+      ],
+      "quantization": {
+        "verified": [],
+        "candidates": [
+          "FP16",
+          "BF16",
+          "4-bit/8-bit quantization (quality benchmark required)"
+        ]
+      },
+      "inputFormats": [
+        "text/plain",
+        "voice description text"
+      ],
+      "outputFormats": [
+        "audio/wav",
+        "audio"
+      ],
+      "checksums": [],
+      "checksumStatus": "per-file SHA-256 generated at download; upstream full snapshot checksum inventory not verified",
+      "acceptanceStatus": "not-integrated",
+      "installationStatus": "not-installed",
+      "commercialUseStatus": "review-required",
+      "checkpointLicenseStatus": "not-independently-verified"
     },
     {
       "id": "vector.vtracer",
@@ -212,7 +472,39 @@
       "licenseEvidenceUrls": [
         "https://github.com/visioncortex/vtracer/blob/master/Cargo.toml",
         "https://github.com/visioncortex/vtracer/blob/master/LICENSE"
-      ]
+      ],
+      "checkpoint": {
+        "files": [
+          "VTracer release binary or Rust source"
+        ],
+        "selectedVariant": null,
+        "sourceRevisionPinned": false
+      },
+      "sizeBytes": null,
+      "diskRequirementBytes": null,
+      "ramMinimumGiB": null,
+      "vramMinimumGiB": 0,
+      "dependencies": [
+        "Rust toolchain or prebuilt VTracer CLI"
+      ],
+      "quantization": {
+        "verified": [],
+        "candidates": []
+      },
+      "inputFormats": [
+        "image/png",
+        "image/jpeg",
+        "image/webp"
+      ],
+      "outputFormats": [
+        "image/svg+xml"
+      ],
+      "checksums": [],
+      "checksumStatus": "release artifact not selected; verify release checksum before installation",
+      "acceptanceStatus": "not-integrated",
+      "installationStatus": "not-installed",
+      "commercialUseStatus": "review-required",
+      "checkpointLicenseStatus": "not-independently-verified"
     },
     {
       "id": "voice.rvc",
@@ -238,7 +530,44 @@
       "licenseEvidenceUrls": [
         "https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/LICENSE",
         "https://huggingface.co/lj1995/VoiceConversionWebUI/tree/main"
-      ]
+      ],
+      "checkpoint": {
+        "files": [],
+        "selectedVariant": null,
+        "sourceRevisionPinned": false
+      },
+      "sizeBytes": null,
+      "diskRequirementBytes": null,
+      "ramMinimumGiB": null,
+      "vramMinimumGiB": null,
+      "dependencies": [
+        "Python",
+        "PyTorch",
+        "RVC inference runtime",
+        "FFmpeg",
+        "checkpoint-specific dependencies"
+      ],
+      "quantization": {
+        "verified": [],
+        "candidates": [
+          "FP16",
+          "FP32 (checkpoint/runtime dependent)"
+        ]
+      },
+      "inputFormats": [
+        "audio/wav",
+        "audio/flac",
+        "audio/mp3"
+      ],
+      "outputFormats": [
+        "audio/wav"
+      ],
+      "checksums": [],
+      "checksumStatus": "no generic checkpoint selected; user-provided checkpoint must be reviewed and hashed",
+      "acceptanceStatus": "not-integrated",
+      "installationStatus": "not-installed",
+      "commercialUseStatus": "review-required",
+      "checkpointLicenseStatus": "not-independently-verified"
     }
   ]
 }
