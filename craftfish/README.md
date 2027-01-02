@@ -116,4 +116,4 @@ Local/private CraftFish hosts can monitor allowlisted public pages on a schedule
 
 ### Automated real-browser coverage (2 January 2027)
 
-PR #36 adds a real Patchright/Chromium integration test against a local fixture page. Once merged, the mainline CI will exercise navigation, native single-select, text fill, click and a post-action snapshot. This verifies the headless browser-control path without accessing third-party accounts. It does not replace a headed host-machine acceptance test for manual login/2FA handoff, persistent profile reuse across process restarts, multi-process contention, or secure remote OAuth/ChatGPT connection.
+PR #36 is merged. Mainline CI run 53278838958 passed a real Patchright/Chromium integration test against a local fixture page, exercising navigation, native single-select, text fill, click and a post-action snapshot. This verifies the headless browser-control path without accessing third-party accounts. It does not replace a headed host-machine acceptance test for manual login/2FA handoff, persistent profile reuse across process restarts, multi-process contention, or secure remote OAuth/ChatGPT connection.
