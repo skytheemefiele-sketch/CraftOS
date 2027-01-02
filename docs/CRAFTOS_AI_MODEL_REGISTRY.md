@@ -72,4 +72,4 @@ No custom CraftOS foundation model, LoRA or character-style adapter has been tra
 
 Qwen3-TTS remains a candidate local GPU voice-design/authorised-cloning adapter, not an integrated engine. RVC remains a candidate conversion adapter; the RVC software licence does not grant rights to third-party voice checkpoints or recordings. Do not advertise either as available until an actual inference adapter, rights gate and CI/runtime benchmark pass.
 
-For current deployment and release blockers, see [BUILD_STATUS.md](../BUILD_STATUS.md). The native AI patch importer remains vector-focused; raster/hybrid output must not be described as editable native content until raster cel creation and round-trip tests are implemented.
+For current deployment and release blockers, see [BUILD_STATUS.md](../BUILD_STATUS.md). Raster AI patches are supported as editable single-frame native raster cels. Reference-guided editing/inpainting, multi-frame AI output and mixed vector/raster hybrid generation remain unimplemented.
