@@ -1,4 +1,5 @@
-import asyncio\nfrom datetime import datetime, timezone
+import asyncio
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import jwt
