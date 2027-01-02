@@ -108,11 +108,11 @@ The Neon OAuth login and consent pages are:
 - Login: `https://craftos-mrdk-mrdk.onrender.com/auth/sign-in`
 - Consent: `https://craftos-mrdk-mrdk.onrender.com/auth/consent`
 
-These routes must be deployed and the Neon OAuth server enabled before completing this step. The OAuth resource must be exactly `http://127.0.0.1:8000/mcp`; the server verifies the issuer, EdDSA signature, audience and `openid` scope.
+These routes are deployed and the Neon OAuth server is enabled. Discovery has been verified to advertise CIMD, authorization-code and refresh-token grants, PKCE S256, EdDSA signing, and the `offline_access` scope. The OAuth resource must be exactly `http://127.0.0.1:8000/mcp`; the server verifies the issuer, EdDSA signature, audience and `openid` scope.
 
 On ChatGPT web, open the workspace's Apps/Connectors settings, add a custom MCP app, choose the Tunnel connection, select/paste the tunnel ID, and configure OAuth. The authorization server should be discovered from the MCP protected-resource metadata and point to Neon Auth. Review the requested scopes and tool permissions before creating the app.
 
-The first user must create the dedicated CraftFish access account through the login page. This is separate from the normal CraftOS application account. After that account is created, tell the project maintainer so public sign-up can be disabled; do not share the password.
+The first user must create the dedicated CraftFish access account through the deployed login page. This is separate from the normal CraftOS application account. After that account is created, tell the project maintainer so public sign-up can be disabled; do not share the password.
 
 ## Acceptance checks
 
