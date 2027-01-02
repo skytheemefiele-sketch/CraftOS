@@ -39,7 +39,9 @@
       "sourceType": "huggingface",
       "downloadMethod": "huggingface-snapshot",
       "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
-      "hardware": "Approx. 13 GB VRAM per current model card; Kaggle 16 GB T4 may be tight; benchmark with offload/quantization before use."
+      "hardware": "Approx. 13 GB VRAM per current model card; Kaggle 16 GB T4 may be tight; benchmark with offload/quantization before use.",
+      "requiresGpu": true,
+      "minimumVramGiB": 13
     },
     {
       "id": "video.wan22-ti2v-5b",
@@ -60,7 +62,9 @@
       "sourceType": "huggingface",
       "downloadMethod": "huggingface-snapshot",
       "sourceUrl": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B",
-      "hardware": "Large video model; verify actual checkpoint size and VRAM needs against Kaggle quota before download."
+      "hardware": "Large video model; verify actual checkpoint size and VRAM needs against Kaggle quota before download.",
+      "requiresGpu": true,
+      "minimumVramGiB": null
     },
     {
       "id": "vision.sam2.1",
@@ -82,7 +86,9 @@
       "sourceType": "huggingface",
       "downloadMethod": "huggingface-snapshot",
       "sourceUrl": "https://huggingface.co/facebook/sam2.1-hiera-small",
-      "hardware": "Small checkpoint; confirm upstream repository and weight terms before acquisition."
+      "hardware": "Small checkpoint; confirm upstream repository and weight terms before acquisition.",
+      "requiresGpu": true,
+      "minimumVramGiB": null
     },
     {
       "id": "pose.dwpose",
@@ -104,7 +110,9 @@
       "downloadMethod": "huggingface-snapshot",
       "sourceUrl": "https://huggingface.co/RedHash/DWPose",
       "hardware": "ONNX checkpoints; confirm provenance and exact upstream checkpoint lineage.",
-      "upstreamRepository": "IDEA-Research/DWPose"
+      "upstreamRepository": "IDEA-Research/DWPose",
+      "requiresGpu": true,
+      "minimumVramGiB": null
     },
     {
       "id": "speech.whisper",
@@ -125,7 +133,9 @@
       "sourceType": "github-plus-runtime-weights",
       "downloadMethod": "manual-checkpoint-review",
       "sourceUrl": "https://github.com/openai/whisper",
-      "hardware": "Choose tiny/base/small/medium/large by GPU memory and accuracy benchmark."
+      "hardware": "Choose tiny/base/small/medium/large by GPU memory and accuracy benchmark.",
+      "requiresGpu": true,
+      "minimumVramGiB": null
     },
     {
       "id": "audio.qwen3-tts",
@@ -146,7 +156,9 @@
       "sourceType": "huggingface",
       "downloadMethod": "huggingface-snapshot",
       "sourceUrl": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
-      "hardware": "1.7B voice-design model; likely too large for standard free Kaggle T4 without optimization. Benchmark before acquisition."
+      "hardware": "1.7B voice-design model; likely too large for standard free Kaggle T4 without optimization. Benchmark before acquisition.",
+      "requiresGpu": true,
+      "minimumVramGiB": null
     },
     {
       "id": "vector.vtracer",
@@ -166,7 +178,9 @@
       "sourceType": "github-source",
       "downloadMethod": "manual-checkpoint-review",
       "sourceUrl": "https://github.com/visioncortex/vtracer",
-      "hardware": "CPU utility; no GPU required."
+      "hardware": "CPU utility; no GPU required.",
+      "requiresGpu": false,
+      "minimumVramGiB": 0
     },
     {
       "id": "voice.rvc",
@@ -186,7 +200,9 @@
       "sourceType": "github-source-plus-user-checkpoint",
       "downloadMethod": "manual-checkpoint-review",
       "sourceUrl": "https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
-      "hardware": "GPU recommended for inference/training; depends on selected checkpoint."
+      "hardware": "GPU recommended for inference/training; depends on selected checkpoint.",
+      "requiresGpu": true,
+      "minimumVramGiB": null
     }
   ]
 }
