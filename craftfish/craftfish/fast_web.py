@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import ipaddress
+import os
 import socket
 from urllib.parse import urljoin, urlparse
 
@@ -75,8 +76,13 @@ def web_search(query: str, max_results: int = 5) -> list[dict[str, str]]:
     if len(query) > 500:
         raise ValueError("query exceeds 500 characters")
     limit = max(1, min(int(max_results), 10))
-    with DDGS() as ddgs:
-        rows = list(ddgs.text(query, max_results=limit))
+    backends = (
+        os.getenv("CRAFTFISH_SEARCH_BACKENDS", "bing,google,brave").strip()
+        or "bing,google,brave"
+    )
+    timeout = max(2, min(int(os.getenv("CRAFTFISH_SEARCH_TIMEOUT", "8")), 20))
+    with DDGS(timeout=timeout) as ddgs:
+        rows = list(ddgs.text(query, max_results=limit, backend=backends))
     return [
         {
             "title": str(row.get("title", ""))[:300],
