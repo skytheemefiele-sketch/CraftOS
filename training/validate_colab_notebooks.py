@@ -54,7 +54,6 @@ required = {
         "sha256",
         "B2_ENDPOINT",
         "No models selected",
-        "temporary",
     ],
 }
 
