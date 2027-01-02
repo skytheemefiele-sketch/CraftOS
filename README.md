@@ -41,7 +41,7 @@ Apply migrations in order:
 11. `db/migrations/011_gpu_render_jobs.sql`
 12. `db/migrations/012_ai_job_credit_holds.sql`
 
-The dedicated CraftOS Neon database currently has migrations 001–011 applied. Migration 012 adds transactional AI job credit holds and must be applied before enabling AI jobs. Six published curriculum lessons are seeded with full lesson content, per-account lesson progress is enabled, and the database includes expiring password-reset tokens, email-verification tokens, earn-claim review metadata, and durable GPU render jobs.
+The dedicated CraftOS Neon database has migrations 001–012 applied, including transactional AI job credit holds. AI jobs remain disabled until positive per-task creator credit prices and a positive daily GPU spend cap are configured and tested. Six published curriculum lessons are seeded with full lesson content, per-account lesson progress is enabled, and the database includes expiring password-reset tokens, email-verification tokens, earn-claim review metadata, and durable GPU render jobs.
 
 ## Local development
 ```bash
@@ -62,7 +62,7 @@ npm start
 ## Safety and feature flags
 - `earn_claims_enabled=false` and `ai_jobs_enabled=false` by default. AI task credit costs are unconfigured (`{}`) until an administrator sets them in Admin.
 - No fake wallet credits or ad rewards are issued.
-- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials, bucket settings and bucket CORS rules are supplied. YouTube/Monetag, email, GPU and AI model integrations remain disabled until credentials and provider verification flows are configured. All remote AI inference—including hosted no-key or zero-invoice providers such as Pollinations—requires migration 012, a positive credit price for each enabled task in Admin, sufficient user credits and a configured daily GPU spend cap. The only zero-credit AI inference exception is a verified browser-local CPU-only implementation with no remote fallback; normal drawing and deterministic browser editing are also free.
+- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials, bucket settings and bucket CORS rules are supplied. YouTube/Monetag, email, GPU and AI model integrations remain disabled until credentials and provider verification flows are configured. All remote AI inference—including hosted no-key or zero-invoice providers such as Pollinations—requires migration 012, a positive credit price for each enabled task in Admin, sufficient user credits and a configured daily GPU spend cap. The production database has migration 012 applied, but AI jobs are currently disabled because task prices and the daily cap are intentionally unset. The only zero-credit AI inference exception is a verified browser-local CPU-only implementation with no remote fallback; normal drawing and deterministic browser editing are also free.
 - Cloud project quota defaults to 5 active projects; free asset storage defaults to 50 MB per user.
 
 
