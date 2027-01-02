@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@vitejs/plugin-react": "^4.3.4",
-    "@neon/auth": "^0.8.0",
+    "@neon/auth": "^0.10.0",
     "vite": "^6.0.7",
     "typescript": "~5.7.2",
     "react": "^18.3.1",
