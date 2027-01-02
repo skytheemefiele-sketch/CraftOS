@@ -17,6 +17,7 @@ from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 MODEL_ID = "KittenML/kitten-tts-2-mini"
+MODEL_REVISION = "8e89ae2a718ee4bb893c67d67657e520e6112faf"
 SAMPLE_RATE = 24_000
 MAX_TEXT_CHARS = 1_200
 MAX_AUDIO_SECONDS = 180
@@ -53,14 +54,32 @@ class SynthesisRequest(BaseModel):
 
 def load_model():
     """Load the Apache-2.0 KittenTTS 2 Mini ONNX int8 model lazily."""
+    from huggingface_hub import snapshot_download
     from kittenml import KittenTTS
 
+    snapshot_download(
+        repo_id=MODEL_ID,
+        revision=MODEL_REVISION,
+        local_dir=MODEL_CACHE,
+        allow_patterns=["config.json", "vocab.json", "kitten_tts_2_mini.onnx", "g2p/*", "g2p/**/*"],
+    )
     return KittenTTS(
-        MODEL_ID,
+        MODEL_CACHE,
         cache_dir=MODEL_CACHE,
         backend="onnx",
         device="cpu",
         weights="int8",
+    )
+
+
+def ensure_voice_pack(language: str) -> None:
+    from huggingface_hub import snapshot_download
+
+    snapshot_download(
+        repo_id=MODEL_ID,
+        revision=MODEL_REVISION,
+        local_dir=MODEL_CACHE,
+        allow_patterns=[f"voices_{language}.npz"],
     )
 
 
@@ -83,14 +102,13 @@ def split_sentences(text: str) -> list[str]:
 @app.middleware("http")
 async def private_network_access_headers(request, call_next):
     response = await call_next(request)
-    if request.headers.get("access-control-request-private-network", "").lower() == "true":
-        response.headers["Access-Control-Allow-Private-Network"] = "true"
+    response.headers["Access-Control-Allow-Private-Network"] = "true"
     return response
 
 
 @app.get("/health")
 def health():
-    return {"ok": True, "model": MODEL_ID, "model_loaded": _MODEL is not None, "runtime": "onnx-cpu"}
+    return {"ok": True, "model": MODEL_ID, "revision": MODEL_REVISION, "model_loaded": _MODEL is not None, "runtime": "onnx-cpu"}
 
 
 @app.get("/voices")
@@ -125,6 +143,7 @@ def synthesize(payload: SynthesisRequest):
         valid_names.update(str(item.get("key", "")).casefold() for item in available)
         if payload.voice.casefold() not in valid_names:
             raise HTTPException(status_code=422, detail="voice_not_available_for_language")
+        ensure_voice_pack(payload.language)
         segments: list[np.ndarray] = []
         markers: list[dict[str, Any]] = []
         cursor = 0
