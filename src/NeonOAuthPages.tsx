@@ -36,6 +36,7 @@ export default function NeonOAuthPages() {
   const auth = useMemo(() => createAuthClient(AUTH_BASE_URL), []);
   const isConsent = window.location.pathname.endsWith("/consent");
   const continued = useRef(false);
+  const allowSignUp = import.meta.env.VITE_NEON_AUTH_ALLOW_SIGN_UP !== "false";
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -201,9 +202,9 @@ export default function NeonOAuthPages() {
           <label>Password<input type="password" autoComplete={register ? "new-password" : "current-password"} minLength={register ? 10 : 1} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 10 characters" /></label>
           <button className="neon-auth-primary" type="submit" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
         </form>
-        <button className="neon-auth-link" type="button" onClick={() => { setRegister((value) => !value); setError(""); setNotice(""); }}>
+        {allowSignUp && <button className="neon-auth-link" type="button" onClick={() => { setRegister((value) => !value); setError(""); setNotice(""); }}>
           {register ? "Already have an account? Sign in" : "First time here? Create an access account"}
-        </button>
+        </button>}
         {notice && <p className="neon-auth-success" role="status">{notice}</p>}
         {error && <p className="neon-auth-error" role="alert">{error}</p>}
       </section>
