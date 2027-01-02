@@ -30,14 +30,13 @@ declare global {
 
 let runtimePromise: Promise<OrtRuntime> | null = null;
 let modelBytesPromise: Promise<Uint8Array> | null = null;
-let sessionPromise: Promise<{ session: OrtSession; runtime: OrtRuntime; backend: 'webgpu' | 'wasm' }> | null = null;
+let sessionPromise: Promise<{ session: OrtSession; runtime: OrtRuntime; backend: 'wasm' }> | null = null;
 
 function loadRuntime(): Promise<OrtRuntime> {
   if (window.ort) return Promise.resolve(window.ort);
   if (runtimePromise) return runtimePromise;
   runtimePromise = new Promise<OrtRuntime>((resolve, reject) => {
-    const webGpu = 'gpu' in navigator;
-    const src = ORT_CDN + (webGpu ? 'ort.webgpu.min.js' : 'ort.min.js');
+    const src = ORT_CDN + 'ort.min.js';
     const existing = document.querySelector<HTMLScriptElement>('script[data-craftos-ort]');
     const script = existing ?? document.createElement('script');
     const finish = () => {
@@ -87,19 +86,10 @@ async function loadModelBytes(): Promise<Uint8Array> {
   return modelBytesPromise;
 }
 
-async function loadSession(): Promise<{ session: OrtSession; runtime: OrtRuntime; backend: 'webgpu' | 'wasm' }> {
+async function loadSession(): Promise<{ session: OrtSession; runtime: OrtRuntime; backend: 'wasm' }> {
   if (!sessionPromise) {
     sessionPromise = (async () => {
       const [runtime, model] = await Promise.all([loadRuntime(), loadModelBytes()]);
-      if ('gpu' in navigator) {
-        try {
-          const session = await runtime.InferenceSession.create(model, { executionProviders: ['webgpu'], graphOptimizationLevel: 'all' });
-          return { session, runtime, backend: 'webgpu' as const };
-        } catch {
-          // WebGPU can be exposed by a browser while the device/driver lacks a
-          // required operator. Fall back to the portable single-thread WASM EP.
-        }
-      }
       const session = await runtime.InferenceSession.create(model, { executionProviders: ['wasm'], graphOptimizationLevel: 'all' });
       return { session, runtime, backend: 'wasm' as const };
     })().catch(error => {
@@ -161,7 +151,7 @@ async function prepareFrame(blob: Blob): Promise<PreparedFrame> {
 }
 
 /** Generate the midpoint between two full-frame images as a PNG Blob. */
-export async function interpolateRifeFrames(first: Blob, second: Blob, documentWidth: number, documentHeight: number): Promise<{ blob: Blob; backend: 'webgpu' | 'wasm'; modelWidth: number; modelHeight: number }> {
+export async function interpolateRifeFrames(first: Blob, second: Blob, documentWidth: number, documentHeight: number): Promise<{ blob: Blob; backend: 'wasm'; modelWidth: number; modelHeight: number }> {
   if (!(first instanceof Blob) || !(second instanceof Blob) ||
       !Number.isInteger(documentWidth) || !Number.isInteger(documentHeight) ||
       documentWidth < 1 || documentHeight < 1 || documentWidth > 8192 || documentHeight > 8192 || documentWidth * documentHeight > 4_500_000) {
