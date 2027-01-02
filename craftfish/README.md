@@ -61,9 +61,12 @@ For local HTTP MCP, set `CRAFTFISH_MCP_TRANSPORT=http`, generate a high-entropy 
 
 - `web_search(query, max_results)`
 - `web_fetch(url)`
+- `web_research(query, max_sources)` — complementary searches with source-backed page evidence.
+- `create_dataset(topic, fields, max_rows)` — bounded rows with source URLs and evidence.
+- `enrich_records(records, fields, max_sources_per_record)` — enrich each supplied row with public evidence, leaving unsupported fields blank.
 - In **local/private mode** only: `run_browser_task`, `resume_browser_task`, `browser_status`, `cancel_browser_task`, and direct `browser_*` controls.
 
-The unauthenticated **public mode registers only `web_search` and `web_fetch`**. Browser profiles, browser control, and the LLM planner are not exposed by the public MCP endpoint.
+The unauthenticated **public mode registers only read-only research tools**: `web_search`, `web_fetch`, `web_research`, `create_dataset`, and `enrich_records`. Public fetches are restricted to the configured domain allowlist. Browser profiles, browser control, and the LLM planner are not exposed by the public MCP endpoint.
 
 ## Configuration
 
@@ -94,3 +97,8 @@ This is a self-hosted foundation, not a claim of full production equivalence to 
 ## Free public MCP prototype
 
 The Render free-tier prototype runs the MCP HTTP transport with `CRAFTFISH_PUBLIC_MODE=true` and an explicit `CRAFTFISH_ALLOWED_DOMAINS` list. This mode is unauthenticated: anyone who discovers the endpoint can call its **read-only public research tools** (`web_search` and `web_fetch`). In public mode, browser controls, browser profiles, task execution, and the LLM planner are not registered. Public `web_fetch` is restricted to the configured domain allowlist, rejects private/loopback/link-local destinations and redirects, accepts only HTML/plain text, and caps each response at 5 MB. Do not use it for private accounts, credentials, secrets, downloads, or sensitive content. Free instances have ephemeral storage and may sleep/restart. The public prototype is for public web research only; it is not a secure multi-user browser automation service. Use local stdio mode for interactive browser automation until authenticated remote access and tenant isolation are implemented.
+
+
+## Research and datasets
+
+The research tools return evidence, not unsupported AI conclusions. Every result row includes the URL it came from. `web_research` runs complementary searches and fetches a bounded set of pages. `create_dataset` discovers up to 25 rows for a topic and requested fields. `enrich_records` preserves every supplied input row and attaches public evidence for each requested field; it deliberately does not fabricate field values when sources are missing. In public mode, page fetches are restricted to `CRAFTFISH_ALLOWED_DOMAINS`; use local/private mode with an operator-reviewed allowlist for broader research.
