@@ -160,3 +160,22 @@ A new implementation branch `craftos/ai-registry-kaggle-bootstrap` introduces th
 4. Implement model-specific inference adapters and tests, then connect them to an authenticated, resumable job workflow.
 5. Configure B2 through Kaggle Secrets and verify an upload/download round-trip. No B2 credentials are currently available to this implementation.
 6. Keep all remote or GPU inference creator-credit-billable; do not enable production jobs until positive task prices, positive spend cap and end-to-end hold/settle/refund acceptance are complete.
+
+
+## 12. Follow-up: Kaggle pull-worker protocol (2 January 2027)
+
+PR #50 was merged after its rerun CI passed. Merge commit: `35aa09b3997a1380a7f92dc38977ac27dc659c76`. It adds the eight-entry gated runtime registry, Kaggle bootstrap notebook, registry validation and the initial storage/acquisition documentation. No model downloads or GPU inference were performed by that PR.
+
+A separate implementation branch, `craftos/kaggle-pull-worker-protocol`, now contains:
+- `server/kaggleWorker.js`: bearer-token authenticated claim, heartbeat, completion and failure routes.
+- `db/migrations/013_kaggle_worker_leases.sql`: worker ID, lease expiry, heartbeat and bounded attempt columns.
+- `server/aiProviderConfig.js`: `kaggle-batch` mode, configured only when a 32+ byte worker secret exists.
+- `server/index.js`: mounts the worker API and disables the legacy push-provider loop in Kaggle batch mode.
+- `tests/kaggle-worker.test.mjs`: authentication and safe empty-queue tests.
+- `.env.example` and `ai/README.md`: exact configuration contract.
+
+Protocol behaviour: claims use PostgreSQL `FOR UPDATE SKIP LOCKED`; each claim gets a 60–900 second lease; expired leases requeue up to three attempts and then fail/refund; heartbeat requires the current worker ID and unexpired lease; completion requires the existing editable project-patch validator and settles the creator-credit hold; failure refunds the hold. The protocol deliberately does not accept arbitrary model output or bypass credit reservation.
+
+**Not yet complete or verified:** this is a pull-worker control plane, not a finished Kaggle inference runtime. The notebook does not yet poll these endpoints; model-specific adapters and the task-to-model routing remain unimplemented. Migration 013 has not been applied to Neon; Render/Kaggle worker secrets are not configured; no Kaggle session, model weights, B2 upload round-trip or real inference has been run. Do not enable `kaggle-batch` in production until the PR CI passes, migration is applied, secrets are set and the worker/model acceptance tests pass.
+
+The eight runtime model entries remain download-disabled. Licence/checkpoint review, source-specific installers, quantization and hardware benchmarks remain required. This update must not be interpreted as completion of the AI integration or Craft Motion professional-tool backlog.
