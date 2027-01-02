@@ -8,6 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NOTEBOOKS = [
     ROOT / "training/colab/craftos_master_ai_model_orchestrator.ipynb",
     ROOT / "training/colab/craftos_t4_dataset_and_sdxl_lora.ipynb",
+    ROOT / "training/kaggle/craftos_gpu_bootstrap.ipynb",
 ]
 required = {
     "craftos_master_ai_model_orchestrator.ipynb": [
@@ -45,6 +46,15 @@ required = {
         "CARTOONSET_RIGHTS_APPROVED = False",
         "CARTOONSET_RIGHTS_APPROVED",
         "--max_train_steps",
+    ],
+    "craftos_gpu_bootstrap.ipynb": [
+        "approvedForDownload",
+        "pinned revision required",
+        "huggingface-snapshot",
+        "sha256",
+        "B2_ENDPOINT",
+        "No models selected",
+        "temporary",
     ],
 }
 
