@@ -236,3 +236,124 @@ Benchmarks reviewed: [Moho Pro 14.5 official feature list](https://moho.lostmarb
 - **No:** all planned AI features are not integrated. The candidate model registry must not be presented as an installed model catalogue.
 
 The next implementation tranche should be scoped from Sections 10.2, 10.5 and 10.6, starting with the missing high-value Craft Motion drawing/vector tools and rigging capabilities, then selecting and integrating an actual remote GPU provider only if the product wants more than the currently hosted illustration endpoint. Keep the existing billing gate closed until that provider and the complete financial controls have passed acceptance.
+
+
+---
+
+## 11. AI model acquisition, GPU provider decision and deployment plan — 2 January 2027
+
+This is the proposed implementation contract for the next AI-integration tranche. It records the requested "set up once" model bootstrap, the free-first GPU decision, the licensing filter and the durable model-storage layout. **This section is a plan, not a claim that models have already been downloaded, a GPU provider provisioned, or new model adapters integrated.** Do not enable a model merely because its weights can be downloaded.
+
+### 11.1 Decision summary
+
+1. **Free-first development GPU:** use Kaggle Notebooks as the first GPU test/build environment, subject to current account quota and availability. Kaggle's official documentation describes free NVIDIA GPU access, a 12-hour session ceiling, temporary session storage and queueing; its GPU tips describe up to 30 hours/week and up to 9 hours/session. These are notebook resources, not a guaranteed always-on production API. Preserve every artifact outside the session before it ends.
+2. **Do not use free Colab as CraftOS's production inference server.** Google's own FAQ says free resources are not guaranteed, sessions may terminate, and free managed runtimes may be terminated for web-UI/remote-control/distributed-worker patterns. Colab remains useful for notebook experiments, not a persistent CraftOS worker.
+3. **Hugging Face ZeroGPU is demo/benchmark capacity only.** The documented free-account quota is five GPU minutes per day; this is too small and unpredictable for production animation/image workloads.
+4. **No honest, stable, unrestricted, always-on free public GPU host has been established.** For zero recurring cloud GPU spend, the viable long-term option is an opt-in GPU worker running on a creator/developer-owned machine, with a secure outbound connection to CraftOS. If no suitable owned GPU is available, use free notebook time for experiments and later select a metered GPU host with a strict budget.
+5. **Do not purchase, create or enable a paid GPU service without an explicit budget decision.** The existing generic `GPU_ENDPOINT_URL` adapter is not a provisioned GPU.
+6. **Use a permissive-license-first model policy.** Prefer Apache-2.0 or MIT weights and code. Reject non-commercial weights from the production model catalogue unless a separate, explicit non-commercial-only product mode is approved. Model-card terms, code dependencies, training data, fonts, codecs and voice samples are separate licence/rights checks. "Open weights" does not mean unrestricted rights to use any person's face or voice, or exemption from applicable law.
+
+### 11.2 Model selection — proposed first wave
+
+| Product capability | Proposed model / repository | Licence status checked | Why select it / integration boundary |
+|---|---|---|---|
+| Image generation + reference editing | **FLUX.2 [klein] 4B** — `black-forest-labs/FLUX.2-klein-4B` | Apache-2.0, including commercial use according to the model card | First remote image engine. Text-to-image, single/multi-reference editing. Requires a real GPU; the model card cites about 13 GB VRAM, so run hardware preflight/quantization before deployment. Do not silently substitute the 9B version: 9B is under the FLUX Non-Commercial License. |
+| Text/image-to-video | **Wan2.2 TI2V-5B** — `Wan-AI/Wan2.2-TI2V-5B` | Apache-2.0 per official model card/repository | First video model candidate because 5B is the smaller combined text/image-to-video route. It is still a heavy GPU job; use queueing, low-resolution/short-duration presets and strict per-job caps. The 14B variants are not the free-first default. |
+| Video object segmentation/tracking | **SAM 2.1 Hiera Tiny/Small** — official `facebookresearch/sam2` checkpoints | Apache-2.0 for checkpoints, code and training per official repository | Start with Tiny/Small for tracking/masks across frames; add larger variants only after quality/VRAM benchmarks. This is segmentation/tracking, not automatic rigging. |
+| Whole-body pose | **DWPose ONNX** — `IDEA-Research/DWPose` | Apache-2.0 repository | Whole-body pose/hand keypoints for guides and motion extraction. Audit checkpoint provenance and any bundled ControlNet assets independently. |
+| Speech recognition / dialogue transcription | **Whisper** — `openai/whisper` | MIT for code and weights per official repository | Add transcription, timestamps and dialogue workflow. It can run on CPU for smaller models; route to GPU only where measured benefit justifies it. |
+| Advanced voice generation/design | **Qwen3-TTS** — `QwenLM/Qwen3-TTS` | Apache-2.0 | Add expressive voice design and speech generation. Voice cloning must require documented permission from the voice owner and clear disclosure. Language quality, especially Yoruba/Igbo, must be tested rather than assumed. |
+| Raster-to-vector | **VTracer** — `visioncortex/vtracer` | MIT / Apache-2.0 dual licence in current workspace | Deterministic vectorization, not a generative AI model. Build a separate editable SVG/path conversion workflow and benchmark cleanup on line art, flat colour and textured art. |
+| Voice conversion | **RVC** — `RVC-Project/Retrieval-based-Voice-Conversion-WebUI` | MIT for the cited project code; each downloaded voice checkpoint/dataset has its own rights | Optional later phase. Only consented voices and rights-cleared weights; never bundle community voice checkpoints as if the code licence covers them. |
+
+**Not selected for the first commercial-capable catalogue:** FLUX.2 Klein 9B / FLUX.2 Dev because their weights are under the FLUX Non-Commercial License; do not put them into a commercial CraftOS runtime by default. Do not automatically add every attractive repository: each model needs an explicit task, output contract, licence/terms review, hardware profile, security review and quality benchmark.
+
+Official sources checked:
+- Kaggle GPU notebooks and limits: https://www.kaggle.com/docs/notebooks and https://www.kaggle.com/page/GPU-tips-and-tricks
+- Google Colab free-tier restrictions: https://research.google.com/colaboratory/faq.html
+- Hugging Face ZeroGPU quotas: https://huggingface.co/docs/hub/main/en/spaces-zerogpu
+- FLUX.2 model overview and 4B/9B licence split: https://docs.bfl.ai/flux_2/flux2_overview and https://huggingface.co/black-forest-labs/FLUX.2-klein-4B
+- Wan2.2 model card/repository: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B and https://github.com/Wan-Video/Wan2.2
+- SAM 2 official licence/checkpoints: https://github.com/facebookresearch/sam2
+- DWPose: https://github.com/IDEA-Research/DWPose
+- Whisper: https://github.com/openai/whisper
+- Qwen3-TTS: https://github.com/QwenLM/Qwen3-TTS
+- VTracer: https://github.com/visioncortex/vtracer
+- RVC: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI
+
+### 11.3 One-time model bootstrap — install all approved models, do not load all into VRAM
+
+The requested experience should be one explicit, repeatable setup operation, not a series of ad-hoc notebooks. Implement a versioned model manifest and a single idempotent bootstrap command, for example:
+
+- `craftos-ai preflight`: detect OS, Python/CUDA/driver, GPU model, total/free VRAM, disk space, network, architecture support and compatible package versions.
+- `craftos-ai plan --profile free-first`: resolve the approved model manifest, estimate download/storage needs, show each model's licence, size, intended task and hardware fit, and identify models that cannot run on the selected GPU.
+- `craftos-ai install --profile free-first`: install pinned runtimes, download every approved first-wave model to the durable model store, verify hashes/signatures where available, save model cards/licences/commit revisions, and write a machine-readable install report.
+- `craftos-ai worker start`: start the GPU worker and register its capabilities with CraftOS.
+- `craftos-ai verify`: run real smoke inference for every installed model, check output contracts, VRAM peaks, latency, cancellation, timeouts and cleanup; mark only passing models as available.
+
+The setup must be resumable, idempotent, version-pinned and safe to rerun. A failed model download must not invalidate models already installed. A model with unaccepted terms, unresolved licence, inadequate disk/VRAM or a failed smoke test must be marked unavailable rather than silently skipped or advertised.
+
+**Important:** download all approved weights during setup if disk/storage budget permits, but never load all models simultaneously into GPU VRAM. The worker should load one model (or compatible small group) on demand, unload/evict it after an idle window, and maintain a small hot-model cache only when VRAM allows. Wan and FLUX must not compete for the same limited VRAM at the same time by default.
+
+### 11.4 Where the downloaded models should live
+
+Use three layers, with different responsibilities:
+
+1. **Canonical durable model archive — B2-compatible object storage.** Store immutable model artifacts by repository, revision and file hash, for example `models/<vendor>/<repo>/<revision>/<file>`. Store the model manifest, licence texts, model card snapshot, source URL, SHA-256, download timestamp, architecture, precision/quantization and validation report alongside each artifact. Do not store model binaries in Neon/Postgres, Git, or the application container filesystem.
+2. **GPU worker local cache — persistent disk/NVMe when available.** Download/copy from the archive to `/var/lib/craftos/models` (Linux worker) or a configurable `CRAFTOS_MODEL_CACHE`. On Kaggle, the working disk is temporary; download from the canonical archive at session start and upload any new validated artifact before session termination. Do not assume notebook disk survives.
+3. **Runtime memory — GPU VRAM/RAM.** Only the currently scheduled model is loaded. Model weights are evicted when necessary; user projects, prompts and generated assets are stored separately from model weights.
+
+For local creator-owned workers, use a configurable local model directory such as `~/.cache/craftos/models`; never copy private creator projects to the model archive. The browser should not download multi-gigabyte model weights. It should call the authenticated CraftOS AI job API and receive progress/result references.
+
+**Current caveat:** the production B2-compatible storage credentials are not configured/verified. Until B2 is connected, use the upstream Hugging Face repository as the download source and the worker's persistent disk as a temporary cache; this is not a durable CraftOS-owned archive. Set up B2 before claiming model weights are centrally saved.
+
+### 11.5 GPU provider architecture and free-first rollout
+
+Use one provider-neutral job protocol rather than binding the application to Kaggle, Colab, or a single GPU vendor:
+
+`CraftOS API -> queue -> GPU worker adapter -> model runtime -> validated result -> CraftOS asset/project storage`
+
+- The API authenticates the creator, checks feature flags and credit price, reserves creator credits and creates a job.
+- The queue records job type, model ID/revision, input asset references, output contract, resource estimate, timeout, idempotency key and cancellation state.
+- The worker pulls only authorized input assets, fetches the required model from the model archive/cache, executes inference and reports progress.
+- The result validator checks dimensions, file type, frame count, safety/metadata policy, project patch schema and output-size limits.
+- Settlement occurs only after validated success; failed, cancelled and timed-out jobs release/refund the hold. Provider spend is recorded independently of creator-credit revenue.
+- Workers use outbound TLS connections or a private authenticated tunnel; do not expose a notebook port, unauthenticated inference endpoint, Hugging Face token or object-store credentials to the browser.
+- Autoscale to zero when there are no jobs. Enforce concurrency, VRAM admission, per-model limits, per-user quotas, daily provider spend caps and emergency kill switch.
+
+**Free-first phases:**
+- Phase A — Kaggle free notebook: use for model downloads, compatibility tests, quantization experiments and measured smoke benchmarks. It is not the production job endpoint and may disappear when the notebook session ends.
+- Phase B — developer/creator-owned local GPU worker: preferred zero-cloud-cost inference option if a suitable GPU is available. The owner supplies power, bandwidth and hardware; CraftOS provides the secure worker software. A small CPU-only local worker remains available for eligible lightweight tasks.
+- Phase C — if a hosted endpoint is required, compare paid GPU providers only after a real workload benchmark. Select by VRAM, region/latency, disk persistence, scale-to-zero, hourly/second billing, cold-start time, egress, data retention, abuse policy and cancellation. Set a hard monthly ceiling before connecting. No provider has been selected or provisioned yet.
+
+### 11.6 Creator billing and compute classes
+
+The billing policy remains:
+- Browser CPU inference: may be zero creator credits.
+- Local CPU editing/AI: may be zero creator credits.
+- Browser WebGPU/local GPU: do not assume zero-cost; decide after measured device power/thermal policy and abuse controls.
+- Any remote GPU/hosted inference: creator credits required, including provider free-tier usage.
+- A local GPU worker on the creator's own machine may be zero creator credits only when it is genuinely local, does not relay to hosted inference, and the user has opted in. Any third-party hosted fallback must trigger the remote credit gate.
+- Provider compute expenditure and creator-credit prices are separate ledgers. No remote job may run if task price is missing, daily spend cap is zero, provider budget is exhausted, or credit reservation fails.
+
+### 11.7 Main blockers before "install all and run"
+
+1. Select and provision the first GPU execution path (Kaggle for test only; owned local worker for true zero-cloud-cost service; paid host only after budget approval).
+2. Connect and test durable B2 model archive.
+3. Implement the model manifest, licence acceptance/audit records, pinned downloader, SHA-256 verification and resumable bootstrap.
+4. Build worker authentication, job queue, progress, cancellation, heartbeats, health, VRAM admission and scale-to-zero.
+5. Integrate FLUX.2 Klein 4B adapter with reference-image editing and validated raster output; define a separate vector conversion path using VTracer.
+6. Integrate SAM 2.1 and DWPose into actual timeline/selection/rig UI tools.
+7. Integrate Wan2.2 TI2V-5B with explicit clip duration/resolution/frame limits and editable frame import; generated video is not automatically editable vector animation.
+8. Integrate Whisper transcription and Qwen3-TTS voice generation into dialogue/timeline workflows; voice cloning and RVC require consent and rights validation.
+9. Add one named UI control per actual capability, with a unique label/icon/tooltip, model readiness, local/remote indicator, estimated credit cost, progress, cancel and error state. Never expose a planned or unavailable model as an enabled button.
+10. Run real GPU inference benchmarks and full financial acceptance: submit, poll, cancellation, retries, duplicate idempotency, failure, timeout, refunds, actual provider cost and spend-cap enforcement.
+
+### 11.8 Explicit decisions still required from the project owner
+
+- Whether the first free GPU path should be Kaggle notebooks for development only, or a creator-owned local GPU worker for real zero-cloud-cost inference. The recommended answer is **Kaggle for evaluation + local worker for free service**, with a hosted provider later if needed.
+- Whether B2-compatible storage can be configured now for the canonical model archive.
+- Whether the first-wave model list above is approved, with FLUX.2 Klein **4B only** (not 9B), Wan2.2 TI2V-5B, SAM2.1 Tiny/Small, DWPose, Whisper, Qwen3-TTS and VTracer.
+- What monthly ceiling, if any, may be used when a free GPU is unavailable. Until explicitly set, the production policy is no paid GPU spend.
+
+**Status:** architecture and selection proposal documented; model downloads, new adapters, GPU worker, B2 archive and provider provisioning remain unimplemented/unverified. The production AI flag remains off.
