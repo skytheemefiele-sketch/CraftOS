@@ -8,6 +8,8 @@ const AUTH_BASE_URL =
 type PublicClient = {
   name?: string;
   client_name?: string;
+  client_uri?: string;
+  logo_uri?: string;
   redirect_uris?: string[];
   redirectUris?: string[];
 };
@@ -22,7 +24,7 @@ function messageOf(error: unknown, fallback: string): string {
 
 function isOAuthRequest(): boolean {
   const params = new URLSearchParams(window.location.search);
-  return Boolean(params.get("client_id") && params.get("redirect_uri"));
+  return Boolean(params.get("sig") && params.get("ba_param"));
 }
 
 function requiresFreshSignIn(): boolean {
@@ -144,7 +146,9 @@ export default function NeonOAuthPages() {
     });
     const scope = params.get("scope") || "openid profile email offline_access";
     const resource = params.get("resource") || "CraftFish private browser tools";
-    const clientName = client?.name || client?.client_name || "An MCP application";
+    const clientName = client?.client_name || client?.name || "An MCP application";
+    let clientHost = "";
+    try { clientHost = client?.client_uri ? new URL(client.client_uri).host : ""; } catch { clientHost = ""; }
 
     return (
       <main className="neon-auth-page">
@@ -155,6 +159,7 @@ export default function NeonOAuthPages() {
           {loadingClient ? <p className="neon-auth-muted">Checking the requesting application…</p> : (
             <>
               <p><strong>{clientName}</strong> is requesting access to your CraftFish connection.</p>
+              {clientHost && <div className="neon-auth-detail"><span>Application host</span><strong>{clientHost}</strong></div>}
               <div className="neon-auth-detail">
                 <span>Requested permissions</span>
                 <strong>{scope}</strong>
@@ -167,7 +172,7 @@ export default function NeonOAuthPages() {
                 <span>Redirect destination</span>
                 <strong>{redirectHosts.length ? redirectHosts.join(", ") : "Not supplied"}</strong>
               </div>
-              {redirectHosts.length > 0 && redirectHosts.every((host) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host)) && (
+              {redirectHosts.length > 0 && redirectHosts.every((host) => /^(localhost|127\.0\.0\.1|\[?::1\]?)(:\d+)?$/i.test(host)) && (
                 <p className="neon-auth-warning">This app redirects to a local address. Continue only if you initiated this connection in ChatGPT.</p>
               )}
               <p className="neon-auth-muted">Only approve this request if you started connecting CraftFish yourself. Your browser profile remains on the machine running CraftFish.</p>
