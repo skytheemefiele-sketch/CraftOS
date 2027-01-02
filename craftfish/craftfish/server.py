@@ -97,21 +97,19 @@ async def web_research(query: str, max_sources: int = 6) -> dict:
     return await run_deep_research(query, max_sources, allowed_domains=ALLOWED if PUBLIC_MODE else None)
 
 
-@mcp.tool()
-async def create_dataset(topic: str, fields: list[str], max_rows: int = 10) -> dict:
-    """Discover a bounded dataset with source URLs and extracted evidence."""
-    _enforce_public_rate_limit()
-    return await build_dataset(topic, fields, max_rows, allowed_domains=ALLOWED if PUBLIC_MODE else None)
-
-
-@mcp.tool()
-async def enrich_records(records: list[dict], fields: list[str], max_sources_per_record: int = 2) -> dict:
-    """Enrich supplied rows with public evidence; never invent unsupported field values."""
-    _enforce_public_rate_limit()
-    return await run_enrichment(records, fields, max_sources_per_record, allowed_domains=ALLOWED if PUBLIC_MODE else None)
-
-
 if not PUBLIC_MODE:
+    @mcp.tool()
+    async def create_dataset(topic: str, fields: list[str], max_rows: int = 10) -> dict:
+        """Discover a bounded dataset with source URLs and extracted evidence."""
+        return await build_dataset(topic, fields, max_rows, allowed_domains=None)
+
+
+    @mcp.tool()
+    async def enrich_records(records: list[dict], fields: list[str], max_sources_per_record: int = 2) -> dict:
+        """Enrich supplied rows with public evidence; never invent unsupported field values."""
+        return await run_enrichment(records, fields, max_sources_per_record, allowed_domains=None)
+
+
     @mcp.tool()
     async def run_browser_task(goal: str, profile: str = "default", max_steps: int = 20) -> dict:
         """Run a browser task on configured allowed domains; pauses for human verification."""
