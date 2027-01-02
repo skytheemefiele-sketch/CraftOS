@@ -23,20 +23,24 @@ def _safe_checkpoint_url(value: str) -> str:
     """Remove URL userinfo/fragments and redact credential-bearing query values."""
     try:
         parsed = urlsplit(value)
-        if not parsed.scheme or not parsed.hostname:
-            return value[:2000]
-        host = parsed.hostname
+        if not parsed.scheme:
+            return "[invalid URL]"
+        host = parsed.hostname or ""
+        try:
+            port = parsed.port
+        except ValueError:
+            port = None
         if ":" in host:
             host = f"[{host}]"
-        if parsed.port:
-            host = f"{host}:{parsed.port}"
+        if port:
+            host = f"{host}:{port}"
         query = [
             (key, "[REDACTED]" if key.casefold() in _SENSITIVE_QUERY_KEYS else item)
             for key, item in parse_qsl(parsed.query, keep_blank_values=True)
         ]
         return urlunsplit((parsed.scheme, host, parsed.path, urlencode(query, doseq=True), ""))[:2000]
     except (TypeError, ValueError):
-        return str(value)[:2000]
+        return "[invalid URL]"
 
 
 class TaskStore:
