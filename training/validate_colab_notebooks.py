@@ -5,6 +5,26 @@ import json
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+
+# Validate the runtime acquisition registry independently from training candidates.
+registry_path = ROOT / "ai/model-registry.json"
+registry = json.loads(registry_path.read_text(encoding="utf-8"))
+if registry.get("schemaVersion") != 2 or not isinstance(registry.get("models"), list):
+    raise SystemExit("ai/model-registry.json: invalid schema")
+model_ids = [m.get("id") for m in registry["models"]]
+if not model_ids or len(model_ids) != len(set(model_ids)):
+    raise SystemExit("ai/model-registry.json: model IDs must be present and unique")
+for model in registry["models"]:
+    for key in ("repository", "sourceUrl", "sourceType", "downloadMethod", "license", "approvedForDownload", "downloadStatus", "integrationStatus"):
+        if key not in model:
+            raise SystemExit(f"ai/model-registry.json: {model.get('id')} missing {key}")
+    if model.get("approvedForDownload"):
+        revision = model.get("revision") or ""
+        if len(revision) != 40 or any(c not in "0123456789abcdef" for c in revision.lower()):
+            raise SystemExit(f"ai/model-registry.json: approved model {model['id']} needs a full immutable commit SHA")
+        if model.get("downloadMethod") != "huggingface-snapshot" or model.get("sourceType") != "huggingface":
+            raise SystemExit(f"ai/model-registry.json: approved source method is not supported for {model['id']}")
+print(f"PASS ai/model-registry.json: {len(model_ids)} unique model entries; download gates valid")
 NOTEBOOKS = [
     ROOT / "training/colab/craftos_master_ai_model_orchestrator.ipynb",
     ROOT / "training/colab/craftos_t4_dataset_and_sdxl_lora.ipynb",
