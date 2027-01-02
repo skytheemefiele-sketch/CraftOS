@@ -120,7 +120,9 @@ PR #36 is merged. Mainline CI run 53278838958 passed a real Patchright/Chromium 
 
 PR #39 is merged. Mainline CI run 53284242151 passed browser-manager restart persistence, profile-lock recovery, navigation allowlist and checkpoint URL-redaction regression tests. This verifies local headless profile persistence and recovery across manager restarts; it does not replace a headed host-machine acceptance test for manual login/2FA handoff or a real third-party account session.
 
-The public Render CraftFish service remains read-only research. Private authenticated browser automation is intended to run locally behind the OpenAI Secure MCP Tunnel; the ChatGPT connection is not complete until the user creates and runs that tunnel.
+PR #41 is merged. CI verified the Neon EdDSA JWKS token verifier, including issuer, audience and scope rejection, while preserving the public read-only mode. PR #42 is merged; the Neon login and consent routes are deployed, and OAuth discovery advertises CIMD, PKCE S256, refresh tokens and offline_access. The authorization-code flow has not yet been exercised with a real user or tunnel.
+
+The public Render CraftFish service remains read-only research. Private authenticated browser automation runs locally behind the OpenAI Secure MCP Tunnel; the ChatGPT connection remains pending until the user creates and runs that tunnel. A transient DuckDuckGo search timeout is being addressed in PR #44.
 
 ### Private authenticated ChatGPT connection
 
