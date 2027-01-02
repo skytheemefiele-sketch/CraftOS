@@ -43,7 +43,7 @@ class NeonEdDSATokenVerifier(TokenVerifier):
             )
         except jwt.PyJWTError:
             return None
-        except Exception:
+        except (OSError, TypeError, ValueError):
             # JWKS network/key errors fail closed; never accept an unverified token.
             return None
 
