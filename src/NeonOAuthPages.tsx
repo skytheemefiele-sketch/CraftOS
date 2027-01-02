@@ -95,7 +95,6 @@ export default function NeonOAuthPages() {
       if (register) {
         const result = await auth.signUp.email({ email, password, name: name.trim() || email.split("@")[0] });
         if (result.error) throw new Error(result.error.message || "Account creation failed.");
-        if (result.data?.redirect) return;
         if (isOAuthRequest() && !continued.current) {
           continued.current = true;
           await auth.oauth2.continue({ selected: true });
