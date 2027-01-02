@@ -2,6 +2,7 @@
 
 Run with CRAFTFISH_BROWSER_E2E=1 after installing Patchright's Chromium runtime.
 """
+import importlib
 import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -9,8 +10,6 @@ from urllib.parse import urlparse
 
 import pytest
 
-from craftfish import browser_control
-from craftfish.browser_manager import BrowserManager
 
 
 pytestmark = pytest.mark.skipif(
@@ -43,6 +42,8 @@ class FixtureHandler(BaseHTTPRequestHandler):
 
 @pytest.mark.asyncio
 async def test_real_chromium_select_fill_click_and_snapshot(tmp_path, monkeypatch):
+    browser_control = importlib.import_module("craftfish.browser_control")
+    BrowserManager = importlib.import_module("craftfish.browser_manager").BrowserManager
     server = ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
