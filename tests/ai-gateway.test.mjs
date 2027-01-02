@@ -11,19 +11,21 @@ const providerContract = await readFile(new URL('../server/aiProviderContract.js
 
 
 
-test('free AI provider mode permits tokenless HTTPS inference and bypasses metered credit holds', () => {
-  assert.match(server, /provider\.isFree\|\|creditsReady/);
-  assert.match(server, /if\(!provider\.isFree\)await reserveAIJobCredits/);
+test('no-key remote AI may have zero provider invoice but always requires creator credits', () => {
+  assert.match(server, /const billingReady=creditsReady/);
+  assert.match(server, /const spendReady=spendCap>0/);
+  assert.match(server, /const creditCost=Number\(taskCosts\[taskType\]\)/);
+  assert.match(server, /await reserveAIJobCredits\(client,q\.user\.sub,created\.rows\[0\]\.id,creditCost\)/);
   assert.match(server, /provider\.isFree\?0/);
-  assert.match(server, /provider\.isFree\?Number\.MAX_SAFE_INTEGER/);
   assert.match(server, /if\(provider\.token\)providerHeaders\.Authorization/);
+  assert.match(server, /billingRequired/);
 });
-
 test('AI job creation is authenticated and rate-limited; metered jobs retain verification and spend controls', () => {
   assert.match(server, /app\.post\('\/api\/ai\/jobs',auth,requireAIProviderVerification,userActionLimit\('ai-job'/);
   assert.match(server, /config\.ai_jobs_enabled===true\|\|config\.ai_jobs_enabled==='true'/);
   assert.match(server, /Number\(config\.daily_gpu_spend_cap\)>0/);
   assert.match(server, /resolveAIProviderConfig\(\)/);
+  assert.match(server, /resolveAIProviderConfig\(\)\.billingRequired\)return requireVerifiedEmail/);
   assert.match(server, /requireAIProviderVerification/);
   assert.match(server, /requireFreeWorkspaceVerification/);
   assert.match(server, /app\.post\('\/api\/projects',auth,requireFreeWorkspaceVerification,db/);
@@ -54,7 +56,8 @@ test('AI Studio supports scene, frame-by-frame and continuation tasks and requir
   assert.match(server, /getSignedUrl\(b2/);
   assert.match(panel, /Apply editable result/);
   assert.match(panel, /capabilities\.creditsRequired !== false/);
-  assert.match(panel, /Free inference: no CraftOS credits are charged/);
+  assert.match(panel, /capabilities\?\.freeInference === true/);
+  assert.match(panel, /The provider has no API fee for CraftOS, but this remote AI task still consumes CraftOS credits/);
   assert.match(panel, /availableTaskOptions/);
   assert.match(panel, /projectPreview/);
   assert.match(panel, /previewUrl/);

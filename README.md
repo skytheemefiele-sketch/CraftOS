@@ -1,5 +1,7 @@
 # CraftOS
 
+> **Canonical current status:** see [CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md](CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md) for the consolidated implementation inventory, verification evidence, billing policy, contradictions and remaining release gates. Older status documents are historical or criterion-specific.
+
 > Current status (25 December 2026): Historical limitations and milestones below describe earlier checkpoints. For the current studio criterion record see [CRAFTOS_95_CRITERIA_LEDGER.md](CRAFTOS_95_CRITERIA_LEDGER.md); for platform-wide acceptance and external blockers see [RELEASE_READINESS.md](RELEASE_READINESS.md). The studio ledger records 94 verified and one provisional physical-device criterion, P0-15. Public launch is not yet cleared.
 
 CraftOS is a mobile-first creative ecosystem delivered as a PWA. Craft Motion is the flagship animation studio.
@@ -60,7 +62,7 @@ npm start
 ## Safety and feature flags
 - `earn_claims_enabled=false` and `ai_jobs_enabled=false` by default. AI task credit costs are unconfigured (`{}`) until an administrator sets them in Admin.
 - No fake wallet credits or ad rewards are issued.
-- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials, bucket settings and bucket CORS rules are supplied. YouTube/Monetag, email, GPU and AI model integrations remain disabled until credentials and provider verification flows are configured. AI generation also requires migration 012, a positive cost for each enabled task in Admin, sufficient user credits and a configured daily GPU spend cap.
+- Payment checkout and webhook settlement code is implemented but stays unavailable until provider secrets are configured and at least one credit pack is published in Admin. B2 presigned upload/download, owner checks, upload completion verification, quota accounting and expired-upload cleanup are implemented but remain unavailable until B2 credentials, bucket settings and bucket CORS rules are supplied. YouTube/Monetag, email, GPU and AI model integrations remain disabled until credentials and provider verification flows are configured. All remote AI inference—including hosted no-key or zero-invoice providers such as Pollinations—requires migration 012, a positive credit price for each enabled task in Admin, sufficient user credits and a configured daily GPU spend cap. The only zero-credit AI inference exception is a verified browser-local CPU-only implementation with no remote fallback; normal drawing and deterministic browser editing are also free.
 - Cloud project quota defaults to 5 active projects; free asset storage defaults to 50 MB per user.
 
 

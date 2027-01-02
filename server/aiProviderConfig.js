@@ -6,7 +6,7 @@ export function resolveAIProviderConfig(env = process.env) {
     return { mode, configured: false, error: 'ai_provider_mode_invalid' };
   }
 
-  if (mode === 'pollinations') return { mode, configured: true, endpoint: 'https://image.pollinations.ai', token: null, isFree: true, providerKind: 'pollinations-classic' };
+  if (mode === 'pollinations') return { mode, configured: true, endpoint: 'https://image.pollinations.ai', token: null, isFree: true, billingRequired: true, computeClass: 'remote', providerKind: 'pollinations-classic' };
 
   const rawEndpoint = String(env.GPU_ENDPOINT_URL || '').trim();
   if (!rawEndpoint) {
@@ -37,6 +37,8 @@ export function resolveAIProviderConfig(env = process.env) {
     configured: true,
     endpoint: endpoint.toString().replace(/\/+$/, ''),
     token: token || null,
-    isFree: mode === 'free'
+    isFree: mode === 'free',
+    billingRequired: true,
+    computeClass: 'remote'
   };
 }
