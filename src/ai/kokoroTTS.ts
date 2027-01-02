@@ -11,7 +11,6 @@ export const KOKORO_VOICES: Array<{id:KokoroVoice;label:string}> = [
   {id:'bm_george',label:'British male · George'}
 ];
 
-const KOKORO_MODULE_URL='https://esm.sh/kokoro-js@1.2.1?bundle&target=es2022';
 const KOKORO_MODEL_ID='onnx-community/Kokoro-82M-v1.0-ONNX';
 const KOKORO_MODEL_REVISION='468588286ebb2dd77c25b9771e5d165896538cce';
 const MAX_DIALOGUE_CHARACTERS=1200;
@@ -95,7 +94,7 @@ function validateDialogue(text:string,voice:string):void {
 
 async function loadModule():Promise<KokoroModule>{
   if(!modulePromise){
-    modulePromise=import(/* @vite-ignore */ KOKORO_MODULE_URL) as Promise<KokoroModule>;
+    modulePromise=import('kokoro-js') as Promise<KokoroModule>;
     modulePromise=modulePromise.catch(error=>{modulePromise=null;throw new Error('kokoro_runtime_download_failed',{cause:error});});
   }
   return modulePromise;
