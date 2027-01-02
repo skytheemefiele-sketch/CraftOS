@@ -30,6 +30,9 @@ STATE_DB = Path(os.getenv("CRAFTFISH_STATE_DB", str(ROOT / "state" / "craftfish.
 ALLOWED = {item.strip().lower() for item in os.getenv("CRAFTFISH_ALLOWED_DOMAINS", "").split(",") if item.strip()}
 HEADLESS = os.getenv("CRAFTFISH_HEADLESS", "false").lower() in {"1", "true", "yes"}
 PUBLIC_MODE = os.getenv("CRAFTFISH_PUBLIC_MODE", "false").lower() in {"1", "true", "yes"}
+DOWNLOADS_DIR = Path(os.getenv("CRAFTFISH_DOWNLOADS_DIR", "./downloads")).expanduser()
+UPLOADS_DIR = Path(os.getenv("CRAFTFISH_UPLOADS_DIR", "./uploads")).expanduser()
+MAX_TRANSFER_BYTES = max(1, min(int(os.getenv("CRAFTFISH_MAX_TRANSFER_BYTES", str(25 * 1024 * 1024))), 100 * 1024 * 1024))
 
 AUTH_TOKEN = os.getenv("CRAFTFISH_MCP_AUTH_TOKEN", "").strip()
 AUTH = (
@@ -58,7 +61,7 @@ if not PUBLIC_MODE:
     manager = BrowserManager(PROFILES, headless=HEADLESS)
     store = TaskStore(STATE_DB)
     agent = AgentRunner(manager, store, ALLOWED, public_mode=False)
-    browser = BrowserController(manager, ALLOWED, public_mode=False)
+    browser = BrowserController(manager, ALLOWED, public_mode=False, downloads_dir=DOWNLOADS_DIR, uploads_dir=UPLOADS_DIR, max_transfer_bytes=MAX_TRANSFER_BYTES)
 
 
 @mcp.tool()
@@ -167,6 +170,18 @@ if not PUBLIC_MODE:
     async def browser_scroll(direction: str = "down", profile: str = "default") -> dict:
         """Scroll the current browser page up or down."""
         return await browser.scroll(profile, direction)
+
+
+    @mcp.tool()
+    async def browser_download(selector: str, profile: str = "default") -> dict:
+        """Click a download control and save the file in CRAFTFISH_DOWNLOADS_DIR (private mode only)."""
+        return await browser.download(profile, selector)
+
+
+    @mcp.tool()
+    async def browser_upload(selector: str, file_path: str, profile: str = "default") -> dict:
+        """Attach a staged file from CRAFTFISH_UPLOADS_DIR without submitting the form (private mode only)."""
+        return await browser.upload(profile, selector, file_path)
 
 
     @mcp.tool()
