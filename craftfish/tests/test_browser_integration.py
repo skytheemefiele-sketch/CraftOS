@@ -9,9 +9,9 @@ from urllib.parse import urlparse
 
 import pytest
 
+from craftfish import browser_control
 from craftfish.browser_control import BrowserController
 from craftfish.browser_manager import BrowserManager
-from craftfish import browser_control
 
 
 pytestmark = pytest.mark.skipif(
