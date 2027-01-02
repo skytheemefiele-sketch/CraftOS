@@ -43,7 +43,7 @@ class FixtureHandler(BaseHTTPRequestHandler):
 @pytest.mark.asyncio
 async def test_real_chromium_select_fill_click_and_snapshot(tmp_path, monkeypatch):
     browser_control = importlib.import_module("craftfish.browser_control")
-    BrowserManager = importlib.import_module("craftfish.browser_manager").BrowserManager
+    browser_manager = importlib.import_module("craftfish.browser_manager")
     server = ThreadingHTTPServer(("127.0.0.1", 0), FixtureHandler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
@@ -55,7 +55,7 @@ async def test_real_chromium_select_fill_click_and_snapshot(tmp_path, monkeypatc
         return parsed.hostname == "127.0.0.1" and parsed.port == port
 
     monkeypatch.setattr(browser_control, "is_url_allowed", allow_fixture)
-    manager = BrowserManager(tmp_path / "profiles", headless=True)
+    manager = browser_manager.BrowserManager(tmp_path / "profiles", headless=True)
     controller = browser_control.BrowserController(manager, {"127.0.0.1"})
 
     try:
