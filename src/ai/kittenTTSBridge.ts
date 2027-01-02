@@ -70,3 +70,29 @@ export async function generateKittenSpeech(
   });
   return { blob, durationSeconds: data.duration_seconds, sampleRate: 24000, markers };
 }
+
+
+export async function downloadKittenVoicePack(language: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${LOCAL_BRIDGE}/voice-packs/${encodeURIComponent(language)}`, {
+      method: 'GET', mode: 'cors', credentials: 'omit', cache: 'no-store'
+    });
+  } catch (error) {
+    throw new Error('kitten_bridge_unavailable', { cause: error });
+  }
+  if (!response.ok) {
+    const data = await readJson(response);
+    throw new Error(String(data.detail || 'kitten_voice_pack_download_failed'));
+  }
+  const blob = await response.blob();
+  if (!blob.size || blob.size > 50 * 1024 * 1024) throw new Error('kitten_bridge_invalid_response');
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `kitten-tts-2-mini-voices-${language}.npz`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
