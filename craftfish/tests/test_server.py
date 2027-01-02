@@ -66,9 +66,11 @@ def test_local_mode_registers_browser_automation_tools(monkeypatch, tmp_path):
     sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
 
-    assert {"web_search", "web_fetch", "run_browser_task", "browser_open", "browser_navigate"}.issubset(
-        set(server.mcp._tool_manager._tools)
-    )
+    assert {
+        "web_search", "web_fetch", "web_research", "create_dataset", "enrich_records",
+        "run_browser_task", "browser_open", "browser_navigate", "browser_download", "browser_upload",
+        "create_monitor", "list_monitors", "check_monitor_now", "list_monitor_events", "delete_monitor",
+    }.issubset(set(server.mcp._tool_manager._tools))
 
 
 def test_public_mode_applies_a_shared_rate_limit(monkeypatch, tmp_path):
