@@ -102,7 +102,8 @@ export default function NeonOAuthPages() {
         const result = await auth.signIn.email({ email, password });
         if (result.error) throw new Error(result.error.message || "Sign-in failed.");
         if (result.data?.redirect) return;
-        if (isOAuthRequest()) {
+        if (isOAuthRequest() && !continued.current) {
+          continued.current = true;
           await auth.oauth2.continue({ selected: true });
           return;
         }
@@ -110,6 +111,7 @@ export default function NeonOAuthPages() {
       }
       setPassword("");
     } catch (reason) {
+      continued.current = false;
       setError(messageOf(reason, "Authentication failed."));
     } finally {
       setBusy(false);
