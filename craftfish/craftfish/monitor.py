@@ -11,6 +11,8 @@ import uuid
 from pathlib import Path
 from typing import Any
 
+import httpx
+
 from .fast_web import web_fetch
 
 
@@ -163,7 +165,7 @@ class MonitorScheduler:
         while not self._stop.is_set():
             try:
                 asyncio.run(self.check_due())
-            except Exception:
+            except (RuntimeError, sqlite3.Error, OSError, ValueError, httpx.HTTPError):
                 # A transient fetch or scheduler error must not stop future checks.
                 pass
             self._stop.wait(60)
@@ -180,7 +182,7 @@ class MonitorScheduler:
         for monitor in self.store.due():
             try:
                 results.append(await self.check_one(monitor["monitor_id"]))
-            except Exception as exc:
+            except (KeyError, RuntimeError, sqlite3.Error, OSError, ValueError, httpx.HTTPError) as exc:
                 results.append({
                     "monitor_id": monitor["monitor_id"],
                     "url": monitor["url"],
