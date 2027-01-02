@@ -7,7 +7,36 @@ import sqlite3
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from typing import Any
+
+
+_SENSITIVE_QUERY_KEYS = {
+    "access_token", "api_key", "apikey", "auth", "authorization", "client_assertion",
+    "client_secret", "code", "code_verifier", "id_token", "key", "password",
+    "refresh_token", "secret", "session", "sessionid", "sig", "signature", "state",
+    "token",
+}
+
+
+def _safe_checkpoint_url(value: str) -> str:
+    """Remove URL userinfo/fragments and redact credential-bearing query values."""
+    try:
+        parsed = urlsplit(value)
+        if not parsed.scheme or not parsed.hostname:
+            return value[:2000]
+        host = parsed.hostname
+        if ":" in host:
+            host = f"[{host}]"
+        if parsed.port:
+            host = f"{host}:{parsed.port}"
+        query = [
+            (key, "[REDACTED]" if key.casefold() in _SENSITIVE_QUERY_KEYS else item)
+            for key, item in parse_qsl(parsed.query, keep_blank_values=True)
+        ]
+        return urlunsplit((parsed.scheme, host, parsed.path, urlencode(query, doseq=True), ""))[:2000]
+    except (TypeError, ValueError):
+        return str(value)[:2000]
 
 
 class TaskStore:
@@ -70,15 +99,18 @@ class TaskStore:
             raise KeyError(task_id)
         log = task["action_log"]
         if action is not None:
-            # Keep logs bounded; page content and secrets must not be placed in action records.
-            log = (log + [action])[-100:]
+            # Keep logs bounded and remove credentials from URLs before persistence.
+            safe_action = dict(action)
+            if isinstance(safe_action.get("url"), str):
+                safe_action["url"] = _safe_checkpoint_url(safe_action["url"])
+            log = (log + [safe_action])[-100:]
         with self._connect() as db:
             db.execute(
                 """UPDATE tasks SET status=?, current_url=?, step_count=?, action_log=?,
                    updated_at=?, error=? WHERE task_id=?""",
                 (
                     status,
-                    current_url if current_url is not None else task["current_url"],
+                    _safe_checkpoint_url(current_url) if current_url is not None else task["current_url"],
                     step_count if step_count is not None else task["step_count"],
                     json.dumps(log),
                     time.time(),
