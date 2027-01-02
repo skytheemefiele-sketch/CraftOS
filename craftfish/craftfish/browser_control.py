@@ -28,7 +28,7 @@ class BrowserController:
 
     @staticmethod
     def _safe_filename(value: str) -> str:
-        name = Path(str(value).replace("\\\\", "/")).name
+        name = Path(str(value).replace("\\", "/")).name
         name = re.sub(r"[^A-Za-z0-9._ -]", "_", name).strip(" .")[:120]
         return name if name and name not in {".", ".."} else "download.bin"
 
