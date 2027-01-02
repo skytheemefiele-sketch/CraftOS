@@ -15,9 +15,9 @@
 - PR #46 (Neon OAuth / Secure MCP Tunnel runbook and status refresh) merged as `66375d89823313aa7413de910885189c44734d70`.
 - PR #45 CI run [53288457237](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53288457237) passed all jobs, including CraftFish tests/lint, real Chromium, KittenTTS ONNX CPU inference, Node tests, typecheck, build and browser acceptance.
 - PR #46 CI run [53288128364](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53288128364) passed the same full suite.
-- Mainline post-merge CI run [53289987928](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53289987928) was in progress at the time of this document's creation. Do not call that post-merge run passed until its final conclusion is success.
-- CraftOS Render service `craftos-mrdk-mrdk` is on the Free plan, Frankfurt, configured to auto-deploy from `main`. Its last confirmed live deployment was commit `8a7b982a170b8e7c3eac66bb9fadf06d558afc94`, with `/healthz` returning `{"status":"ok","database":"connected"}`. After the #45/#46 merges, Render had queued/building newer deployments; the merged commits were not yet confirmed live at the time of writing. Recheck deployment status and health after auto-deploy.
-- Public CraftFish remains a separate Render Free service on `craftfish-self-hosted-browser`; it is not the same deployment as CraftOS main.
+- Mainline post-merge CI run [53289987928](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53289987928) passed, including CraftFish tests/lint, real Chromium, KittenTTS ONNX CPU inference, Node tests, typecheck, build and browser acceptance.
+- CraftOS Render service `craftos-mrdk-mrdk` is on the Free plan, Frankfurt, configured to auto-deploy from `main`. Deployment `dep-dcsdqag9v81s73978b60` for commit `66375d89823313aa7413de910885189c44734d70` is live; a fresh `/healthz` fetch returned `{"status":"ok","database":"connected"}`.
+- Public CraftFish remains a separate Render Free service on `craftfish-self-hosted-browser`; PR #44 is merged as `6a3000bece57f7231eeddb8ba42e9889d1422b78`, and its Render deployment was still building at the time of this update. A direct GET to `/mcp` returned 406, which is expected without Streamable HTTP initialization; a real MCP initialize and `web_search` tool call have not yet been verified.
 
 ## 2. Billing and execution policy — authoritative
 
@@ -84,7 +84,7 @@ These are real launch gates, not reasons to rebuild existing code:
 Priority is to complete the usable product path, not train models prematurely.
 
 ### P0 — finish the existing integrations
-- Complete and deploy the resilient keyless CraftFish public search fallback on the `craftfish-self-hosted-browser` branch; live-test search, fetch success and allowlist rejection.
+- Verify the newly merged keyless CraftFish public search fallback deployment; then run an MCP initialize and live `web_search`, `web_fetch` success and allowlist-rejection tests.
 - Complete CraftFish private connection: user-created Secure MCP Tunnel, OAuth login/consent, discovery, token exchange/refresh and one real authenticated browser call. Keep private browser state local and private.
 - Verify mainline after PR #45/#46 merges and confirm Render auto-deploy health.
 - Enforce Section 2 billing policy in code, tests, UI/capabilities response and admin setup. No zero-credit remote GPU fallback.
@@ -116,11 +116,11 @@ Priority is to complete the usable product path, not train models prematurely.
 
 A feature is only “done” when the evidence matches its claim. Record the exact commit, environment, test, result and remaining limitations.
 
-- [ ] Post-merge mainline CI run 53289987928 concludes success; rerun if later commits supersede it.
+- [x] Post-merge mainline CI run 53289987928 passed; rerun for subsequent changes.
 - [ ] Billing-policy branch CI passes; tests prove remote no-key/Pollinations/metered jobs all reserve credits, and local browser CPU inference remains zero-credit without remote fallback.
 - [ ] Billing-policy PR is merged; deployment is live; AI jobs remain disabled until migration 012, prices, cap and provider tests pass.
 - [ ] Render main deployment includes the merged commits and `/healthz` returns healthy/database connected.
-- [ ] CraftFish public search fallback is ported to the deployment branch; live search and fetch are successful and unlisted host is rejected.
+- [ ] CraftFish public search fallback deployment completes; MCP initialize, live search, fetch success and unlisted-host rejection are verified.
 - [ ] Secure MCP Tunnel OAuth login, authorization-code/refresh flow and authenticated browser action succeed from ChatGPT.
 - [ ] External email, Google, B2, payment and admin operations pass staging tests.
 - [ ] Local/cloud save, sync, conflict, recovery and export pass on supported devices.
