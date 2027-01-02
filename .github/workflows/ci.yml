@@ -137,6 +137,24 @@ jobs:
             sleep 1
           done
           node e2e/kokoro-tts-inference.mjs
+      - name: KittenTTS 2 Mini browser inference and Craft Motion audio import
+        if: ${{ success() }}
+        run: |
+          python voice-bridge/server.py > /tmp/craftos-kitten-bridge.log 2>&1 &
+          bridge=$!
+          npm run dev -- --host 127.0.0.1 --port 4173 --strictPort > /tmp/craftos-kitten-vite.log 2>&1 &
+          studio=$!
+          trap 'kill "$studio" "$bridge" || true' EXIT
+          for i in $(seq 1 90); do
+            if curl -fsS http://127.0.0.1:8765/health > /dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8765/voices > /tmp/craftos-kitten-voices.json
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node e2e/kitten-tts-inference.mjs
       - name: Production offline shell acceptance
         if: ${{ success() }}
         run: |
