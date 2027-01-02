@@ -124,6 +124,27 @@ class BrowserController:
         await locator.first.fill(value, timeout=10000)
         return await self.snapshot(profile)
 
+
+    async def select(self, profile: str, selector: str, value: str) -> dict[str, Any]:
+        """Select one option in an enabled native HTML select control."""
+        if not isinstance(value, str) or not value or len(value) > 500:
+            raise ValueError("value must contain 1–500 characters")
+        locator = await self._locator(profile, selector)
+        field = await locator.first.evaluate(
+            "(el) => { const style = getComputedStyle(el); return {tag: el.tagName.toLowerCase(), "
+            "disabled: !!el.disabled, multiple: !!el.multiple, "
+            "visible: !!el.getClientRects().length && style.visibility !== 'hidden' && style.display !== 'none'}; }"
+        )
+        if field["tag"] != "select":
+            raise PermissionError("The selected element must be a native HTML select control")
+        if not field["visible"]:
+            raise PermissionError("The selected control must be visible")
+        if field["disabled"]:
+            raise PermissionError("The selected control is disabled")
+        if field["multiple"]:
+            raise PermissionError("Multi-select controls are not supported; choose a single option")
+        await locator.first.select_option(value=value, timeout=10000)
+        return await self.snapshot(profile)
     async def press(self, profile: str, selector: str, key: str) -> dict[str, Any]:
         if key not in {"Enter", "Tab", "Escape", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"}:
             raise ValueError("Unsupported key")
