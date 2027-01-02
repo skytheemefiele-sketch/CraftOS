@@ -137,3 +137,26 @@ CraftOS may be called launch-ready only when the creator can draw, edit, organis
 ---
 
 **Working rule:** Continue from the existing mainline and preserve working features. Prefer small reversible changes, run tests, document exact evidence, and do not claim an integration, connection, training run or deployment until it has actually been verified.
+
+
+## 11. Free-first model registry and Kaggle bootstrap — implementation status (2 January 2027)
+
+A new implementation branch `craftos/ai-registry-kaggle-bootstrap` introduces the first runtime acquisition catalogue and Kaggle bootstrap notebook. These files are not yet merged or deployed.
+
+- `ai/model-registry.json` is the runtime acquisition catalogue and is distinct from `training/model-registry.json`, which remains a training/research candidate list.
+- `training/kaggle/craftos_gpu_bootstrap.ipynb` performs hardware/disk preflight, reads the registry, refuses unapproved or unpinned downloads, downloads explicitly approved Hugging Face snapshots, hashes files and writes an artifact manifest.
+- The notebook supports optional B2-compatible S3 upload through Kaggle Secrets; no credentials are embedded.
+- All eight catalogue entries default to `approvedForDownload=false`; no revisions are pinned and no weights are downloaded by this change. This is intentional until exact checkpoint IDs, revisions, licence evidence and hardware requirements are reviewed.
+- Kaggle working disk is temporary. B2 is the intended durable archive, a future persistent worker's NVMe is the model cache, GPU VRAM holds only active models, and Neon stores metadata/job/billing records only.
+- Kaggle Free is a temporary batch execution environment, not an always-on GPU service. It cannot by itself provide real-time remote job processing when a notebook session is stopped.
+- VTracer is a CPU vectorization utility, not a GPU model. Whisper and RVC require explicit checkpoint selection; repository code alone does not identify a production-approved weight artifact. DWPose also needs a verified downloadable checkpoint source. Do not force every catalogue item through the Hugging Face snapshot downloader.
+- The current notebook is a bootstrap/preflight and gated downloader. Model-specific inference adapters, worker API/queue, CraftOS UI handlers, and real inference acceptance are still separate work and must not be claimed complete.
+
+### Exact next engineering gates
+
+1. Resolve the exact official checkpoint/repository and immutable revision for each selected model; verify model-card, checkpoint, code and dependency licences independently.
+2. Add source-specific acquisition handlers (Hugging Face, Git release/source, package/runtime download) rather than assuming all models are Hugging Face repositories.
+3. Run Kaggle preflight and selected model downloads only after approval; measure disk, VRAM and session feasibility before downloading large Wan/FLUX checkpoints.
+4. Implement model-specific inference adapters and tests, then connect them to an authenticated, resumable job workflow.
+5. Configure B2 through Kaggle Secrets and verify an upload/download round-trip. No B2 credentials are currently available to this implementation.
+6. Keep all remote or GPU inference creator-credit-billable; do not enable production jobs until positive task prices, positive spend cap and end-to-end hold/settle/refund acceptance are complete.
