@@ -10,7 +10,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastmcp import FastMCP
-from fastmcp.server.auth.providers.jwt import StaticTokenVerifier
+from fastmcp.server.auth.providers.jwt import JWTVerifier
 from fastmcp.utilities.types import Image
 
 from .agent_runner import AgentRunner
@@ -35,10 +35,20 @@ DOWNLOADS_DIR = Path(os.getenv("CRAFTFISH_DOWNLOADS_DIR", "./downloads")).expand
 UPLOADS_DIR = Path(os.getenv("CRAFTFISH_UPLOADS_DIR", "./uploads")).expanduser()
 MAX_TRANSFER_BYTES = max(1, min(int(os.getenv("CRAFTFISH_MAX_TRANSFER_BYTES", str(25 * 1024 * 1024))), 100 * 1024 * 1024))
 
-AUTH_TOKEN = os.getenv("CRAFTFISH_MCP_AUTH_TOKEN", "").strip()
+AUTH_SECRET = os.getenv("CRAFTFISH_MCP_JWT_SECRET", "").strip()
+AUTH_ISSUER = os.getenv("CRAFTFISH_MCP_JWT_ISSUER", "https://craftfish.local").strip()
+AUTH_AUDIENCE = os.getenv("CRAFTFISH_MCP_JWT_AUDIENCE", "craftfish-mcp").strip()
+if AUTH_SECRET and len(AUTH_SECRET.encode("utf-8")) < 32:
+    raise RuntimeError("CRAFTFISH_MCP_JWT_SECRET must contain at least 32 bytes for HS256.")
 AUTH = (
-    StaticTokenVerifier(tokens={AUTH_TOKEN: {"client_id": "craftfish-owner", "scopes": ["craftfish:use"]}})
-    if AUTH_TOKEN else None
+    JWTVerifier(
+        public_key=AUTH_SECRET,
+        issuer=AUTH_ISSUER,
+        audience=AUTH_AUDIENCE,
+        algorithm="HS256",
+        required_scopes=["craftfish:use"],
+    )
+    if AUTH_SECRET else None
 )
 mcp = FastMCP("CraftFish", auth=AUTH)
 
@@ -241,8 +251,11 @@ def main() -> None:
         host = os.getenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
         port = int(os.getenv("CRAFTFISH_MCP_PORT", "8000"))
         is_loopback = host in {"127.0.0.1", "localhost", "::1"}
-        if not is_loopback and not PUBLIC_MODE:
-            raise RuntimeError("Set CRAFTFISH_PUBLIC_MODE=true to explicitly enable an unauthenticated public MCP endpoint.")
+        if not is_loopback and not PUBLIC_MODE and not AUTH_SECRET:
+            raise RuntimeError(
+                "Remote private CraftFish HTTP requires CRAFTFISH_MCP_JWT_SECRET; "
+                "otherwise use local stdio/loopback or explicitly enable read-only public mode."
+            )
         if PUBLIC_MODE and not ALLOWED:
             raise RuntimeError("Public mode requires CRAFTFISH_ALLOWED_DOMAINS; public fetches must be allowlisted.")
         if not PUBLIC_MODE:

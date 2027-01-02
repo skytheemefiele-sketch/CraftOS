@@ -71,3 +71,16 @@ This public connector is for public web research only. It does not provide brows
 - HTTP GET to `/mcp` returned 406, consistent with an endpoint awaiting MCP negotiation; this is not a successful MCP initialize handshake.
 - The source branch has unit tests for domain restrictions, public-mode tool exposure, response limits, and browser security controls.
 - A live ChatGPT plugin connection has **not** yet been verified. Do not describe CraftFish as connected to this assistant until the user completes the plugin connection and tool discovery succeeds.
+
+
+## Authenticated remote private mode
+
+The public Render endpoint remains read-only and unauthenticated. Do not change its CRAFTFISH_PUBLIC_MODE=true setting.
+
+A separate private HTTP deployment can expose the full browser toolset behind a signed, short-lived HS256 JWT. Configure CRAFTFISH_PUBLIC_MODE=false, CRAFTFISH_MCP_TRANSPORT=http, CRAFTFISH_MCP_HOST=0.0.0.0, CRAFTFISH_MCP_JWT_SECRET (a randomly generated secret of at least 32 bytes), CRAFTFISH_MCP_JWT_ISSUER (the exact issuer used in tokens), and CRAFTFISH_MCP_JWT_AUDIENCE (craftfish-mcp unless deliberately changed).
+
+A non-loopback private HTTP listener refuses to start without the JWT secret. Tokens are signed with HS256 and checked for issuer, audience, expiry and the craftfish:use scope. Generate a 24-hour owner token on a trusted machine with craftfish-token --hours 24; do not put the signing secret in the MCP client. Rotate the secret to revoke every outstanding token.
+
+This is a single-owner bearer-JWT setup, not a multi-tenant OAuth authorization server. Do not expose it to multiple users without per-user identity, profile isolation and audit controls. Keep the public and private services separate. Browser profiles and the task database on Render Free remain ephemeral; local stdio mode is preferred when persistent browser sessions are required.
+
+A remote MCP client must send Authorization: Bearer followed by the short-lived JWT over HTTPS. The current public CraftFish connector remains limited to public research; a successful authenticated ChatGPT connection and browser-tool discovery must be verified separately before calling it connected.

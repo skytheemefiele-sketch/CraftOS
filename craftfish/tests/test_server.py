@@ -11,7 +11,9 @@ def _set_paths(monkeypatch, tmp_path):
     monkeypatch.setenv("CRAFTFISH_STATE_DB", str(tmp_path / "state" / "craftfish.sqlite3"))
     monkeypatch.setenv("CRAFTFISH_MCP_TRANSPORT", "http")
     monkeypatch.setenv("CRAFTFISH_MCP_HOST", "0.0.0.0")
-    monkeypatch.delenv("CRAFTFISH_MCP_AUTH_TOKEN", raising=False)
+    monkeypatch.delenv("CRAFTFISH_MCP_JWT_SECRET", raising=False)
+    monkeypatch.delenv("CRAFTFISH_MCP_JWT_ISSUER", raising=False)
+    monkeypatch.delenv("CRAFTFISH_MCP_JWT_AUDIENCE", raising=False)
     monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "true")
     monkeypatch.setenv("CRAFTFISH_ALLOWED_DOMAINS", "google.com,colab.research.google.com,github.com")
 
@@ -28,13 +30,13 @@ def test_server_allows_explicit_unauthenticated_public_mode(monkeypatch, tmp_pat
     assert server.AUTH is None
 
 
-def test_server_refuses_public_http_without_explicit_opt_in(monkeypatch, tmp_path):
+def test_server_refuses_remote_private_http_without_jwt_secret(monkeypatch, tmp_path):
     _set_paths(monkeypatch, tmp_path)
     monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "false")
     sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
 
-    with pytest.raises(RuntimeError, match="CRAFTFISH_PUBLIC_MODE"):
+    with pytest.raises(RuntimeError, match="CRAFTFISH_MCP_JWT_SECRET"):
         server.main()
 
 
@@ -101,3 +103,44 @@ def test_private_http_starts_and_stops_monitor_scheduler(monkeypatch, tmp_path):
     server.monitor_scheduler.start.assert_called_once()
     server.monitor_scheduler.stop.assert_called_once()
     server.mcp.run.assert_called_once_with(transport="http", host="127.0.0.1", port=8000)
+
+
+def test_remote_private_http_requires_jwt_secret(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "false")
+    monkeypatch.delenv("CRAFTFISH_MCP_JWT_SECRET", raising=False)
+    sys.modules.pop("craftfish.server", None)
+    server = importlib.import_module("craftfish.server")
+
+    with pytest.raises(RuntimeError, match="CRAFTFISH_MCP_JWT_SECRET"):
+        server.main()
+
+
+def test_remote_private_http_accepts_configured_jwt_verifier(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "false")
+    monkeypatch.setenv("CRAFTFISH_MCP_JWT_SECRET", "a" * 48)
+    monkeypatch.setenv("CRAFTFISH_MCP_JWT_ISSUER", "https://craftfish.test")
+    monkeypatch.setenv("CRAFTFISH_MCP_JWT_AUDIENCE", "craftfish-test")
+    sys.modules.pop("craftfish.server", None)
+    server = importlib.import_module("craftfish.server")
+    server.mcp.run = Mock()
+    server.monitor_scheduler.start = Mock()
+    server.monitor_scheduler.stop = Mock()
+
+    server.main()
+
+    assert server.AUTH is not None
+    server.mcp.run.assert_called_once_with(transport="http", host="0.0.0.0", port=8000)
+    server.monitor_scheduler.start.assert_called_once()
+    server.monitor_scheduler.stop.assert_called_once()
+
+
+def test_short_jwt_secret_is_rejected(monkeypatch, tmp_path):
+    _set_paths(monkeypatch, tmp_path)
+    monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "false")
+    monkeypatch.setenv("CRAFTFISH_MCP_JWT_SECRET", "too-short")
+    sys.modules.pop("craftfish.server", None)
+
+    with pytest.raises(RuntimeError, match="at least 32 bytes"):
+        importlib.import_module("craftfish.server")
