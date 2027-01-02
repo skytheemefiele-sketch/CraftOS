@@ -29,7 +29,10 @@ class FakeModel:
 
 
 @pytest.fixture
-def fake_model(monkeypatch):
+def fake_model(monkeypatch, tmp_path):
+    monkeypatch.setattr(server, "MODEL_CACHE", str(tmp_path))
+    (tmp_path / "voices_en.npz").write_bytes(b"fake-en-voice-pack")
+    (tmp_path / "voices_de.npz").write_bytes(b"fake-de-voice-pack")
     monkeypatch.setattr(server, "_MODEL", FakeModel())
     monkeypatch.setattr(server, "ensure_voice_pack", lambda language: None)
     return server._MODEL
