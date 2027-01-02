@@ -137,3 +137,102 @@ CraftOS may be called launch-ready only when the creator can draw, edit, organis
 ---
 
 **Working rule:** Continue from the existing mainline and preserve working features. Prefer small reversible changes, run tests, document exact evidence, and do not claim an integration, connection, training run or deployment until it has actually been verified.
+
+
+---
+
+## 10. Feature-reality audit — 2 January 2027
+
+This section supersedes any broad interpretation that "94/95 criteria verified" means every feature in the full CraftOS vision or professional animation-app parity is finished. The 95-item ledger is a bounded acceptance checklist, not an exhaustive feature inventory. Source inspection below is based on current `main` after PR #47; it is not a claim that every user journey has been physically tested.
+
+### 10.1 Remote GPU: what actually exists
+
+**There is no CraftOS-owned or provisioned remote GPU worker attached at present.**
+
+- Production `/api/ai/capabilities` was checked on 2 January 2027 and returned `providerMode:"pollinations"`, `providerConfigured:true`, `supportedTasks:["illustration"]`, `creditsRequired:true`, `creditsReady:true`, `taskCosts:{}`, `enabled:false`.
+- This means the only configured remote image provider is the hosted Pollinations Classic endpoint. It is external inference; CraftOS does not own its GPU, choose its hardware, or have direct visibility into its compute class. "Free provider" means no provider invoice to CraftOS, not local inference and not free-to-creator.
+- The server contains a generic remote provider adapter using `GPU_ENDPOINT_URL` and `GPU_ENDPOINT_TOKEN` for an external `/jobs` API. The generic render-job endpoint also checks for those settings. This is integration code only: no dedicated GPU Render service/worker is present in the connected Render service inventory, and production is not configured in that mode.
+- The live capability response shows that remote AI is disabled by the admin flag; task prices are empty. The daily GPU cap was previously confirmed as zero. Do not turn on remote jobs until a real provider is selected, endpoint and credentials are configured, positive task prices and a positive spend cap are set, and submit/poll/cancel/success/failure/refund and spend-accounting tests pass.
+- Billing policy: all remote inference is creator-credit-billable even if the provider invoice is zero. Only verified browser-local CPU inference and non-AI editing can be zero-credit. Browser GPU/WebGPU inference is not part of the zero-credit policy.
+
+### 10.2 Current AI engines versus candidates
+
+| Engine / capability | Actually integrated | Execution and output | Important limit |
+|---|---|---|---|
+| Pollinations Classic illustration | Yes; only configured remote AI provider | Hosted remote inference; native-raster cel/patch | AI currently disabled; no reference-image editing/inpainting, no multi-frame generation, watermark/size/rate constraints |
+| MediaPipe Pose Landmarker | Yes | Browser CPU; editable native-vector landmark guide | Pose guide only; does not author a rig or animate it |
+| MediaPipe Selfie Segmenter | Yes | Browser CPU; transparent native-raster cutout | Person/background segmentation, not general object tracking |
+| MediaPipe MagicTouch Interactive Segmenter | Yes | Browser CPU; transparent native-raster cutout from positive/negative point prompts | One-image interactive mask; not SAM 2 video tracking |
+| RIFE v4.9 ONNX | Yes | Browser CPU/WASM; adds an opaque native-raster inbetween cel | Interpolation only; no text-to-video, alpha preservation or generated editable vector sequence |
+| Kokoro-82M | Yes | Browser CPU/WASM; WAV/audio track | Seven preset English voices; no voice cloning or Yoruba/Igbo |
+| KittenTTS 2 Mini | Yes, optional local helper | User's computer, ONNX CPU; WAV/audio track | 118 preset voices / 16 languages incl. Swahili; no Yoruba/Igbo and no voice cloning |
+| FLUX.2 Klein, SDXL, Wan 2.2, SAM 2, DWPose, VTracer, Whisper, Qwen3-TTS, RVC | No, candidates/research only | Not part of the shipped runtime | Do not advertise as available or route production work to them |
+| CraftOS-trained model / LoRA | No | No successfully trained checkpoint exists | Training remains deferred pending a measured need and rights-cleared data |
+
+The generic AI job contract has six task types in code (illustration, component edit, frame sequence, full scene, continuation, storyboard). They are not six functioning model capabilities today. Production Pollinations advertises only illustration, and the live UI filters the selector to the provider's supported tasks. The other job types need a real provider implementation, supported output contract and end-to-end acceptance before being considered delivered.
+
+### 10.3 Where model files and creator projects are saved
+
+Model weights are **not** currently stored in a central CraftOS model vault, Neon database, B2 bucket, or Google Drive.
+
+- **RIFE:** downloaded on first use from its pinned Hugging Face model URL, integrity-checked, then held in browser memory and requested with browser `force-cache`. The app does not create a durable project-owned model archive.
+- **MediaPipe Pose / Selfie Segmenter / MagicTouch:** model and runtime assets are fetched from Google Storage / Hugging Face when needed. They rely on browser/network caching; the app does not copy them into the creator's project or a central CraftOS model store.
+- **Kokoro:** `kokoro-js` loads the pinned q8 ONNX model revision in the browser. The library manages model download/cache; CraftOS does not save it to Drive or B2.
+- **KittenTTS:** downloaded by the optional local helper into `~/.cache/craftos-kitten` on the user's own computer (overridable with `CRAFTOS_KITTEN_CACHE`). Language voice packs are downloaded into that same local cache.
+- **Creator projects:** local scene and animation documents plus recovery snapshots are stored in browser IndexedDB database `craftos-local`. Cloud projects are stored by the CraftOS API in Neon; uploaded assets use the configured B2-compatible object storage path. Character identity profile text and selected asset IDs are currently stored in browser localStorage and are not synced between devices.
+- Clearing browser/site data can remove local projects and browser model caches; local KittenTTS files remain on the machine unless that cache directory is removed. Cloud saving is the separate persistence path for creator projects/assets, not for model weights.
+
+### 10.4 Vector versus raster: the exact answer
+
+Craft Motion's document format supports vector strokes/meshes and raster cels, and its AI patch validator accepts `native-vector`, `native-raster`, and `hybrid` representations. That is a format capability, **not proof that every AI engine can generate vector or hybrid artwork**.
+
+- Native brush/pencil/shape/vector-node drawing is editable vector artwork.
+- The pose guide emits a native-vector layer.
+- Pollinations illustration currently emits native-raster artwork.
+- Person cutout, object cutout and RIFE interpolation emit native-raster cels.
+- Voice engines emit audio, not artwork.
+- There is no production AI model/provider returning native-vector or hybrid illustration patches today. The candidate VTracer/vectorization pipeline is not integrated as a production vectorizer. The existing scan contour tracer is a limited deterministic utility, not a full semantic raster-to-vector solution.
+- Therefore: users can create and edit vector artwork manually, but AI illustration and cutout outputs are not universally vector. Raster-to-vector conversion is approximate and needs an artist-review workflow.
+
+### 10.5 Current Craft Motion tool rail — what is actually exposed
+
+The current left rail has named, actionable controls grouped in flyouts:
+
+- **Selection:** Object Select, Rig Select, Marquee, Lasso.
+- **Vector editing:** Point Edit, Cut.
+- **View/drawing:** Pan/View, Zoom, Brush, Pencil, Sketch.
+- **Shapes:** Line, Rectangle, Ellipse, Polyline, Polygon, Freeform.
+- **Paint:** Eraser, Eyedropper/Sample, Fill.
+- **Rigging:** Mesh, Weight Paint, Add Bone, Reset.
+- **Elsewhere in workspace:** object transform handles, camera preview/camera keys, timeline/exposure controls, onion skin, import/export and AI Studio.
+
+The flyout controls have distinct labels and handlers. However, not every tool has a permanently visible standalone toolbar button: tools are grouped behind family flyouts. Some shape tools reuse a similar icon (Polyline/Polygon/Freeform), so labels and tooltips carry the distinction. AI task types are a dropdown, not one button per task.
+
+The source itself has an **Additional tools** catalogue that explicitly labels these as **planned / not implemented**, not delivered: Text, Airbrush, Stencil Brush, Contour Editor, Centerline Editor, Pencil Editor, Smooth Editor, Perspective, Envelope, Gradient/Texture Editor, Paint/Ink/Repaint/Unpaint, Close Gap, Drawing Pivot, Layer Transform/Reposition All Drawings, advanced deformers, IK target and pin tools. These are genuine remaining build items if they remain in the product scope.
+
+### 10.6 Big Three benchmark: essential gaps to close
+
+Benchmarks reviewed: [Moho Pro 14.5 official feature list](https://moho.lostmarble.com/pages/features), [Toon Boom Harmony 25 Premium tools, layers and deformers](https://docs.toonboom.com/help/harmony-25/premium/reference/toolbar/top/tools-toolbar.html), [Harmony drawing tool catalogue](https://docs.toonboom.com/help/harmony-25/premium/drawing/about-drawing-tool.html), [Adobe Animate drawing tools](https://helpx.adobe.com/animate/desktop/multimedia-and-video/drawing.html), [Adobe Animate timeline layers](https://helpx.adobe.com/animate/desktop/workspace-and-workflow/timeline-layers.html), and [Adobe Animate bone/pose layers](https://helpx.adobe.com/animate/desktop/animation/bone-tool-animation.html). This is a targeted essentials comparison, not a promise of complete parity.
+
+| Benchmark capability | Craft Motion status | Priority / decision |
+|---|---|---|
+| Comprehensive vector contour, centreline and pencil editing; brush presets/pressure curves; gap closing and professional paint/ink modes | Basic vector point edit, brush/pencil/sketch, fill and eraser exist; advanced editors and paint modes are explicitly planned | **P1 build**: add tool-specific properties and core vector editors; defer niche texture tools |
+| Blank artwork-first creation, proper object selection and separate viewport navigation | Blank document, object selection, pan and zoom have implementation paths | **Keep covered by regression tests**; physical touch/stylus acceptance remains provisional |
+| Distinct rig setup, pose and selection; custom bones and mesh/weight foundations | Present | **Keep improving**: bone targets/pins, constraint editing, FK/IK workflow and corrective deformation remain gaps |
+| Moho Smart Bones/actions, Vitruvian bones, squash/stretch, physics, Curvers and liquid shapes | Not present as equivalent shipped systems | **P1/P2**: prioritize Smart-Bone-like corrective actions, pins/constraints and curve deformers; defer physics/liquid FX until core rigging is robust |
+| Harmony deformation families and node-based compositing/workflow | Basic mesh/weight workflow exists; no Harmony-equivalent deformation tool family or node graph | **P1/P2**: add robust deformation controls; node graph can be later unless product direction requires compositing |
+| Adobe-style frame/tween/pose layers, contextual properties and timeline organization | Layers, exposures, keyframes, inspector tabs and timeline exist | **P1**: finish graph/channel editing and prove all timeline operations persist/undo correctly |
+| Xsheet / node view and advanced exposure editing | Timeline/exposure sheet foundations exist; no full Harmony-equivalent node view | **P2**: add only if target creator workflows need it |
+| PSD/layered interchange and game-engine/Blender export | PNG/JPEG/WebP/SVG import paths and video/image exports exist; parity and preservation are not established | **P2**: define file-fidelity tests and export contracts before advertising PSD or rig interchange |
+| Full text, airbrush, stencil, gradient/texture and advanced selection/transform tools | Explicitly listed as planned in the live tool catalogue | **P1** for Text/Contour/Brush; **P2** for specialist tools |
+
+### 10.7 Conclusion and release classification
+
+- **No:** it is not accurate to say that everything in CraftOS and Craft Motion works or that nothing remains to be built.
+- **Yes:** the current shipped tool rail has many real, individually named controls and several AI/local-inference tools; it is not merely a mock-up.
+- **No:** not every planned tool appears as an actionable button. The Additional tools catalogue is an honest list of planned items.
+- **No:** CraftOS has not provisioned a remote GPU. It has a generic external GPU-provider adapter and a configured hosted Pollinations image route. The current production AI feature is disabled.
+- **No:** all AI outputs are not vector. The document format is hybrid-capable, but current image generation/cutout/inbetween engines mostly output raster.
+- **No:** all planned AI features are not integrated. The candidate model registry must not be presented as an installed model catalogue.
+
+The next implementation tranche should be scoped from Sections 10.2, 10.5 and 10.6, starting with the missing high-value Craft Motion drawing/vector tools and rigging capabilities, then selecting and integrating an actual remote GPU provider only if the product wants more than the currently hosted illustration endpoint. Keep the existing billing gate closed until that provider and the complete financial controls have passed acceptance.
