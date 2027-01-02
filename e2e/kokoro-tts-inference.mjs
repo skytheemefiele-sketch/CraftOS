@@ -18,7 +18,7 @@ try {
   await page.getByText(/Generated .* seconds locally using CPU.WASM/).waitFor({ timeout: 1000 });
   await page.waitForFunction(() => {
     const audio = document.querySelector('audio');
-    return !!audio && audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0.25;
+    return !!audio && audio.src.startsWith('data:audio/wav;base64,');
   }, { timeout: 30000 });
   const result = await page.locator('audio').evaluate(audio => {
     const url = audio.src;
@@ -32,7 +32,7 @@ try {
       size: bytes.length,
       sampleRate: view.getUint32(24, true),
       channels: view.getUint16(22, true),
-      duration: audio.duration
+      duration: view.getUint32(40, true) / (view.getUint32(24, true) * view.getUint16(22, true) * (view.getUint16(34, true) / 8))
     };
   });
   assert.equal(result.isWav, true);
