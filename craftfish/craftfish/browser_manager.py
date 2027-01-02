@@ -46,11 +46,12 @@ class BrowserManager:
             profile_path = self._profile_path(name)
             lock = FileLock(str(self.lock_dir / f"{name}.lock"))
             try:
-                await asyncio.to_thread(lock.acquire, timeout=0)
+                lock.acquire(timeout=0)
             except Timeout as exc:
                 raise RuntimeError(f"Profile '{name}' is already in use by another process") from exc
-            playwright = await async_playwright().start()
+            playwright = None
             try:
+                playwright = await async_playwright().start()
                 context = await playwright.chromium.launch_persistent_context(
                     user_data_dir=str(profile_path),
                     headless=self.headless,
@@ -58,8 +59,11 @@ class BrowserManager:
                     accept_downloads=True,
                 )
             except Exception:
-                await playwright.stop()
-                lock.release()
+                try:
+                    if playwright is not None:
+                        await playwright.stop()
+                finally:
+                    lock.release()
                 raise
             session = BrowserSession(name, context, playwright, lock)
             self._sessions[name] = session
@@ -73,8 +77,10 @@ class BrowserManager:
         try:
             await session.context.close()
         finally:
-            await session.playwright.stop()
-            session.lock.release()
+            try:
+                await session.playwright.stop()
+            finally:
+                session.lock.release()
 
     async def status(self, name: str) -> dict[str, object]:
         session = self._sessions.get(name)
