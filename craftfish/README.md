@@ -116,4 +116,12 @@ Local/private CraftFish hosts can monitor allowlisted public pages on a schedule
 
 ### Automated real-browser coverage (2 January 2027)
 
-PR #36 is merged. Mainline CI run 53278838958 passed a real Patchright/Chromium integration test against a local fixture page, exercising navigation, native single-select, text fill, click and a post-action snapshot. This verifies the headless browser-control path without accessing third-party accounts. It does not replace a headed host-machine acceptance test for manual login/2FA handoff, persistent profile reuse across process restarts, multi-process contention, or secure remote OAuth/ChatGPT connection.
+PR #36 is merged. Mainline CI run 53278838958 passed a real Patchright/Chromium integration test against a local fixture page, exercising navigation, native single-select, text fill, click and a post-action snapshot.
+
+PR #39 is merged. Mainline CI run 53284242151 passed browser-manager restart persistence, profile-lock recovery, navigation allowlist and checkpoint URL-redaction regression tests. This verifies local headless profile persistence and recovery across manager restarts; it does not replace a headed host-machine acceptance test for manual login/2FA handoff or a real third-party account session.
+
+The public Render CraftFish service remains read-only research. Private authenticated browser automation is intended to run locally behind the OpenAI Secure MCP Tunnel; the ChatGPT connection is not complete until the user creates and runs that tunnel.
+
+### Private authenticated ChatGPT connection
+
+See [docs/CRAFTFISH_SECURE_MCP_TUNNEL.md](../docs/CRAFTFISH_SECURE_MCP_TUNNEL.md) for the local HTTP server, Neon Auth, Secure MCP Tunnel and ChatGPT setup.
