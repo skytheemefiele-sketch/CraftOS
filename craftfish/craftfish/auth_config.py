@@ -2,20 +2,80 @@
 
 from __future__ import annotations
 
+import asyncio
 import os
 from collections.abc import Mapping
 
-from fastmcp.server.auth import RemoteAuthProvider
+import jwt
+from fastmcp.server.auth import AccessToken, RemoteAuthProvider, TokenVerifier
 from fastmcp.server.auth.providers.jwt import JWTVerifier
 from pydantic import AnyHttpUrl
+
+
+class NeonEdDSATokenVerifier(TokenVerifier):
+    """Verify Neon Auth Ed25519 access tokens against its rotating JWKS."""
+
+    def __init__(
+        self,
+        *,
+        jwks_uri: str,
+        issuer: str,
+        audience: str,
+        required_scopes: list[str] | None = None,
+    ) -> None:
+        super().__init__(required_scopes=required_scopes or ["openid"])
+        self.issuer = issuer
+        self.audience = audience
+        self._jwks_client = jwt.PyJWKClient(jwks_uri)
+
+    async def verify_token(self, token: str) -> AccessToken | None:
+        try:
+            signing_key = await asyncio.to_thread(
+                self._jwks_client.get_signing_key_from_jwt, token
+            )
+            claims = jwt.decode(
+                token,
+                signing_key.key,
+                algorithms=["EdDSA"],
+                issuer=self.issuer,
+                audience=self.audience,
+                options={"require": ["exp", "iat", "sub"]},
+            )
+        except jwt.PyJWTError:
+            return None
+        except Exception:
+            # JWKS network/key errors fail closed; never accept an unverified token.
+            return None
+
+        scope_claim = claims.get("scope") or claims.get("scopes") or claims.get("scp") or []
+        if isinstance(scope_claim, str):
+            scopes = scope_claim.split()
+        elif isinstance(scope_claim, list):
+            scopes = [str(scope) for scope in scope_claim]
+        else:
+            scopes = []
+        if not set(self.required_scopes).issubset(set(scopes)):
+            return None
+
+        subject = claims.get("sub")
+        client_id = claims.get("azp") or claims.get("client_id") or subject
+        if not subject or not client_id:
+            return None
+        return AccessToken(
+            token=token,
+            client_id=str(client_id),
+            scopes=scopes,
+            expires_at=int(claims["exp"]),
+            claims=claims,
+        )
 
 
 def build_auth_provider(environ: Mapping[str, str] | None = None):
     """Build Neon OAuth resource-server auth, with legacy HS256 fallback.
 
-    Neon Auth tokens are checked against the exact branch issuer, JWKS URL,
-    MCP resource audience, and the OpenID scope. Public read-only mode is
-    intentionally handled by the server entry point and does not use this.
+    Neon Auth currently publishes Ed25519/EdDSA keys. FastMCP 2.x's built-in
+    JWTVerifier does not support EdDSA, so Neon tokens use the PyJWT verifier
+    above. Public read-only mode is handled by the server entry point.
     """
     env = os.environ if environ is None else environ
     neon_issuer = env.get("NEON_AUTH_BASE_URL", "").strip()
@@ -32,7 +92,7 @@ def build_auth_provider(environ: Mapping[str, str] | None = None):
             raise RuntimeError(
                 "NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL must both be configured."
             )
-        verifier = JWTVerifier(
+        verifier = NeonEdDSATokenVerifier(
             jwks_uri=neon_jwks,
             issuer=neon_issuer,
             audience=resource,
