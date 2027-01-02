@@ -17,6 +17,7 @@
 - PR #46 CI run [53288128364](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53288128364) passed the same full suite.
 - Mainline post-merge CI run [53289987928](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53289987928) passed, including CraftFish tests/lint, real Chromium, KittenTTS ONNX CPU inference, Node tests, typecheck, build and browser acceptance.
 - CraftOS Render service `craftos-mrdk-mrdk` is on the Free plan, Frankfurt, configured to auto-deploy from `main`. Deployment `dep-dcsdqag9v81s73978b60` for commit `66375d89823313aa7413de910885189c44734d70` is live; a fresh `/healthz` fetch returned `{"status":"ok","database":"connected"}`.
+- Live Neon read-only inspection confirmed migration 012 / `ai_job_credit_holds` exists. The Admin config had `ai_jobs_enabled=true`, daily GPU spend cap `0`, and AI task credit prices `{}`. The deployed Pollinations capability endpoint consequently reported `enabled=true` and `creditsRequired=false`, which violated the user's billing policy. I immediately set `ai_jobs_enabled=false` in Neon and re-fetched the endpoint; it now reports `enabled=false` with the administrator-disabled message. The old deployed code remains until the billing PR passes and deploys; keep the flag off.
 - Public CraftFish remains a separate Render Free service on `craftfish-self-hosted-browser`; PR #44 is merged as `6a3000bece57f7231eeddb8ba42e9889d1422b78`, and its Render deployment was still building at the time of this update. A direct GET to `/mcp` returned 406, which is expected without Streamable HTTP initialization; a real MCP initialize and `web_search` tool call have not yet been verified.
 
 ## 2. Billing and execution policy — authoritative
@@ -72,7 +73,7 @@ These are real launch gates, not reasons to rebuild existing code:
 - **Google sign-in:** configure OAuth client ID/secret and exact callback URI; test complete sign-in.
 - **Payments:** configure Paystack and/or Flutterwave sandbox credentials, run signed webhook, duplicate-event, idempotency, reconciliation and refund tests before enabling live checkout.
 - **Object storage:** configure Backblaze B2 key, secret, bucket, region, endpoint and CORS; verify upload, completion, download, ownership, quota and cleanup.
-- **AI/GPU:** apply migration 012; set positive task prices and daily cap; configure provider credentials/endpoint; run submit/poll/success/failure/cancel/timeout/invalid-patch/refund tests. Keep AI jobs disabled until all pass.
+- **AI/GPU:** migration 012 is confirmed applied. Set positive task prices and a positive daily cap; configure/validate provider endpoint; run submit/poll/success/failure/cancel/timeout/invalid-patch/refund tests. The live AI flag has been switched off as a protective measure and must remain off until the billing PR is merged/deployed and these values/tests are complete.
 - **Earnings:** keep claims/rewards paused until YouTube/Monetag approval, active-watch verification, fraud controls and payout policy are tested. Never issue simulated rewards.
 - **Legal/operations:** publish approved Terms, Privacy, Refund and promotion-expiry notices; establish support, moderation, abuse and incident procedures.
 - **Admin:** test authenticated role assignment, provider config, wallet operations, review queues, audit logs and operational recovery in staging.
