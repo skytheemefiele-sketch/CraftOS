@@ -2,8 +2,6 @@
 
 Run with CRAFTFISH_BROWSER_E2E=1 after installing Patchright's Chromium runtime.
 """
-from __future__ import annotations
-
 import os
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
