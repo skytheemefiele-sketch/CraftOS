@@ -38,7 +38,10 @@ def _safe_checkpoint_url(value: str) -> str:
             (key, "[REDACTED]" if key.casefold() in _SENSITIVE_QUERY_KEYS else item)
             for key, item in urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
         ]
-        return urllib.parse.urlunsplit((parsed.scheme, host, parsed.path, urllib.parse.urlencode(query, doseq=True), ""))[:2000]
+        safe_url = urllib.parse.urlunsplit(
+            (parsed.scheme, host, parsed.path, urllib.parse.urlencode(query, doseq=True), "")
+        )
+        return safe_url[:2000]
     except (TypeError, ValueError):
         return "[invalid URL]"
 
