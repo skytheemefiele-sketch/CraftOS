@@ -64,7 +64,7 @@ async function auth(q,s,n){
  }catch{return s.status(401).json({error:'invalid_session'})}
 }
 async function requireVerifiedEmail(q,s,n){const r=await pool.query('select email_verified from users where id=$1 and status=\'active\'',[q.user.sub]);if(!r.rowCount)return s.status(401).json({error:'account_not_active'});if(!r.rows[0].email_verified)return s.status(403).json({error:'email_verification_required'});n();}
-async function requireAIProviderVerification(q,s,n){if(resolveAIProviderConfig().isFree)return n();return requireVerifiedEmail(q,s,n);}
+async function requireAIProviderVerification(q,s,n){if(resolveAIProviderConfig().billingRequired)return requireVerifiedEmail(q,s,n);return n();}
 async function requireFreeWorkspaceVerification(q,s,n){if(resolveAIProviderConfig().isFree)return n();return requireVerifiedEmail(q,s,n);}
 const admin=(q,s,n)=>q.user?.role==='admin'?n():s.status(403).json({error:'admin_required'});
 async function enforceProjectStorage(userId,document,excludeProjectId){
@@ -425,7 +425,7 @@ async function syncGpuRenderJobs(){
      const invalidAIOutput=!!job.request_payload?.taskType&&status==='succeeded'&&!hasValidAIProviderPatch(data.projectPatch,job.request_payload.baseRevision);
      if(invalidAIOutput)status='failed';
      const outputUrl=typeof data.outputUrl==='string'&&data.outputUrl.startsWith('https://')?data.outputUrl:null;
-     const actualCost=Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0;
+     const actualCost=provider.isFree?0:(Number.isFinite(Number(data.actualCost??data.cost))?Math.max(0,Number(data.actualCost??data.cost)):0);
      const estimatedCost=Number.isFinite(Number(data.estimatedCost))?Math.max(0,Number(data.estimatedCost)):0;
      await pool.query("update gpu_render_jobs set provider_job_id=$2,status=$3,progress=$4,output_url=$5,error_message=$6,estimated_cost=$7,actual_cost=$8,provider_payload=$9,updated_at=now(),completed_at=case when $3 in('succeeded','failed','cancelled') then now() else null end where id=$1",[job.id,providerId||null,status,Math.max(0,Math.min(100,Number(data.progress)||0)),outputUrl,String(invalidAIOutput?'provider_missing_or_invalid_editable_project_patch':data.error||'').slice(0,500),estimatedCost,actualCost,data]);
      if(['succeeded','failed','cancelled'].includes(status))await finalizeAIJobCredits(job.id,status);
