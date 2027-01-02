@@ -40,7 +40,7 @@ Every asset needs source URI, licence, attribution, SHA-256, allowed uses, split
 
 ## Current CraftOS implementation boundary
 
-PR #8 has task/job/character/scene/patch contracts, AI Studio UI, authenticated job creation/poll/cancel, billing guards, provider protocol, manifest validation and an evaluation gate. It does not include a production model provider or trained animation model. The current importer only accepts native-vector patches and vector cels; native-raster/hybrid are reserved in the type union but rejected by validation/import. Raster-only output must remain preview/reference-only until native raster cel support exists.
+PR #8 introduced task/job/character/scene/patch contracts, AI Studio UI, authenticated job creation/poll/cancel, billing guards, provider protocol, manifest validation and an evaluation gate. Later mainline work added the Pollinations Classic free illustration adapter. No custom-trained CraftOS animation model or LoRA is integrated. The AI patch contract and importer support `native-vector` and `native-raster` cels, including bounded base64 PNG/JPEG/WebP raster payloads. Pollinations Classic currently emits a single-frame `native-raster` illustration layer (up to the provider's 768×768 area limit) and the patch engine validates/applies it as an editable raster cel. This is not reference-image editing/inpainting, component editing, a multi-frame sequence, or a mixed vector/raster hybrid pipeline; those outputs must not be advertised as supported until a provider and end-to-end tests exist.
 
 ## References
 
@@ -52,3 +52,24 @@ PR #8 has task/job/character/scene/patch contracts, AI Studio UI, authenticated 
 - SAM 2: https://github.com/facebookresearch/sam2
 - DWPose: https://huggingface.co/fashn-ai/DWPose
 - Practical-RIFE: https://github.com/hzwer/Practical-RIFE
+
+
+## Verified integration state — 2 January 2027
+
+The candidate shortlist above is not the same as the shipped runtime. Current integrated components are:
+
+| Component | CraftOS integration | Execution / verification | Boundary |
+|---|---|---|---|
+| Pollinations Classic | AI illustration provider adapter | Free hosted inference path in CraftOS | Not a local model, custom checkpoint, guaranteed capacity, multi-reference editor or inpainting pipeline. |
+| MediaPipe Pose Landmarker | Pose guide | Browser-local inference | Keypoints/guide data, not a full animation rig or motion generator. |
+| MediaPipe Selfie Segmenter | Person cutout | Browser-local inference | Person segmentation, not general object segmentation. |
+| MediaPipe MagicTouch | Interactive object cutout | Browser-local inference | User-guided object mask; not SAM 2 integration. |
+| RIFE | Frame interpolation | Browser-local ONNX path; CI inference smoke test | Inbetweening only; not text-to-video or full video generation. |
+| Kokoro-82M | Character Voice Studio TTS | Browser-local q8 WASM; CI inference and audio-import acceptance | Preset English voices; no voice cloning. |
+| KittenTTS 2 Mini | Character Voice Studio TTS | Optional local CPU ONNX bridge; CI real inference smoke test | 118 preset voices / 16 languages; no Yoruba or Igbo; no voice cloning. |
+
+No custom CraftOS foundation model, LoRA or character-style adapter has been trained. The earlier SDXL T4 attempt exited with code -9 and produced no checkpoint; it is not a successful training run. Training stays deferred until benchmark evidence shows a real gap that cannot be closed by prompting, references, model routing or deterministic native editing. Any future training corpus must pass the asset-level rights/consent manifest gate.
+
+Qwen3-TTS remains a candidate local GPU voice-design/authorised-cloning adapter, not an integrated engine. RVC remains a candidate conversion adapter; the RVC software licence does not grant rights to third-party voice checkpoints or recordings. Do not advertise either as available until an actual inference adapter, rights gate and CI/runtime benchmark pass.
+
+For current deployment and release blockers, see [BUILD_STATUS.md](../BUILD_STATUS.md). Raster AI patches are supported as editable single-frame native raster cels. Reference-guided editing/inpainting, multi-frame AI output and mixed vector/raster hybrid generation remain unimplemented.
