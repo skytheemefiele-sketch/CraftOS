@@ -10,14 +10,15 @@
 
 ### Current repository and CI baseline
 
-- Mainline before the two latest CraftFish merges: `8a7b982a170b8e7c3eac66bb9fadf06d558afc94`.
+- Current mainline merge commit: `c177dfa85f2785417c012906c6d4387cb33e64a6` (PR #47, after PRs #45/#46).
 - PR #45 (keyless CraftFish search fallback) merged as `de0719aa638a724ea9f092bb719cbe1deb226ec5`.
 - PR #46 (Neon OAuth / Secure MCP Tunnel runbook and status refresh) merged as `66375d89823313aa7413de910885189c44734d70`.
 - PR #45 CI run [53288457237](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53288457237) passed all jobs, including CraftFish tests/lint, real Chromium, KittenTTS ONNX CPU inference, Node tests, typecheck, build and browser acceptance.
 - PR #46 CI run [53288128364](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53288128364) passed the same full suite.
+- PR #47 full CI run [53291894919](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53291894919) passed all 30 verification steps, including the new browser-local CPU-only AI regression test, RIFE inference, Kokoro and KittenTTS synthesis/audio import, typecheck, build and browser acceptance.
 - Mainline post-merge CI run [53289987928](https://github.com/skytheemefiele-sketch/CraftOS/actions/runs/53289987928) passed, including CraftFish tests/lint, real Chromium, KittenTTS ONNX CPU inference, Node tests, typecheck, build and browser acceptance.
-- CraftOS Render service `craftos-mrdk-mrdk` is on the Free plan, Frankfurt, configured to auto-deploy from `main`. Deployment `dep-dcsdqag9v81s73978b60` for commit `66375d89823313aa7413de910885189c44734d70` is live; a fresh `/healthz` fetch returned `{"status":"ok","database":"connected"}`.
-- Live Neon read-only inspection confirmed migration 012 / `ai_job_credit_holds` exists. The Admin config had `ai_jobs_enabled=true`, daily GPU spend cap `0`, and AI task credit prices `{}`. The deployed Pollinations capability endpoint consequently reported `enabled=true` and `creditsRequired=false`, which violated the user's billing policy. I immediately set `ai_jobs_enabled=false` in Neon and re-fetched the endpoint; it now reports `enabled=false` with the administrator-disabled message. The setting remains off. The old deployed code remains until the billing PR passes and deploys; keep the flag off.
+- CraftOS Render service `craftos-mrdk-mrdk` is on the Free plan, Frankfurt, configured to auto-deploy from `main`. Deployment `dep-dcse5c8473hc73frp860` for commit `c177dfa85f2785417c012906c6d4387cb33e64a6` is live; a fresh `/healthz` fetch returned `{"status":"ok","database":"connected"}`.
+- Live Neon inspection confirms migration 012 / `ai_job_credit_holds` exists and `ai_jobs_enabled=false`; daily GPU spend cap is `0` and AI task credit prices are `{}`. The deployed `/api/ai/capabilities` now reports `enabled=false`, `freeInference=true`, `creditsRequired=true`, and `creditsReady=true`. The feature remains safely disabled because task prices and the daily cap have not been configured. This confirms the merged billing enforcement is live; do not enable AI until positive task prices, a positive cap and provider success/failure/refund tests are completed.
 - Public CraftFish remains a separate Render Free service on `craftfish-self-hosted-browser`; PR #44 is merged as `6a3000bece57f7231eeddb8ba42e9889d1422b78`, and its Render deployment `dep-dcsdslrncjis73cmnhgg` is now live. A direct GET to `/mcp` returned 406, which is expected without Streamable HTTP initialization; a real MCP initialize and `web_search` tool call have not yet been verified.
 
 ## 2. Billing and execution policy — authoritative
@@ -31,7 +32,7 @@ The billing distinction is based on **where inference executes**, not whether th
 5. Browser-local CPU tools currently include MediaPipe pose/person segmentation/object cutout with explicit CPU delegates, RIFE frame interpolation forced to WASM only, Kokoro TTS on WASM, and the optional KittenTTS CPU ONNX bridge. A review found RIFE had previously preferred WebGPU; this PR removes that GPU path and adds a regression test proving it cannot activate. Never infer CPU-only merely from the model name.
 6. The `freeInference`/provider-cost concept is not the same as `creditsRequired`. UI and API responses must show both concepts unambiguously.
 
-**Implementation in progress on this branch:** `server/aiProviderConfig.js` now distinguishes provider invoice status (`isFree`) from creator billing (`billingRequired` and `computeClass`). `server/index.js` requires credit migration, positive task pricing, daily cap and transactional holds for all remote AI modes, including Pollinations; AI submission requires a verified account. A regression test covers Pollinations, no-key remote and metered providers. This change is not complete until CI passes and the PR is merged/deployed. Do not enable AI jobs in production until the database migration, task prices, cap and provider contract are checked.
+**Implementation merged and deployed:** `server/aiProviderConfig.js` distinguishes provider invoice status (`isFree`) from creator billing (`billingRequired` and `computeClass`). `server/index.js` requires credit migration, positive task pricing, daily cap and transactional holds for all remote AI modes, including Pollinations; AI submission requires a verified account. Regression tests cover Pollinations, no-key remote and metered providers, and verify browser-local inference stays CPU-only. Production capabilities now report `creditsRequired=true`. AI jobs remain disabled until positive task prices, a positive daily cap and provider success/failure/refund tests are completed.
 
 ## 3. What is built and verified
 
@@ -44,7 +45,7 @@ The billing distinction is based on **where inference executes**, not whether th
 | Animation AI | RIFE browser-local frame interpolation path with inference smoke test; it is now forced to CPU/WASM only (WebGPU removed) to preserve zero-credit eligibility under the user's policy. | Interpolation is not text-to-video, video generation or editable multi-frame AI output. |
 | Voice | Kokoro browser-local q8 WASM TTS; KittenTTS 2 Mini optional user-run CPU ONNX bridge; CI exercises actual synthesis and audio import. | Preset voices only; no cloning. Yoruba/Igbo coverage is not established. Qwen3-TTS and RVC are candidates, not integrated. |
 | Training | Rights-aware training governance, manifests, registries and Colab notebooks exist. | No successful CraftOS foundation model, LoRA or style checkpoint. Earlier SDXL T4 run exited -9 and produced no checkpoint. Training remains deferred until benchmarks prove a need and every training asset is rights-cleared/consented. |
-| CraftFish public research | Free Render service exposes read-only `web_search`, `web_fetch`, `web_research`; fetch allowlist/SSRF controls and rate limits are tested. | Public search fallback PR #45 merged on main but must be ported to the public deployment branch and live search verified. Free Render is ephemeral and may sleep. |
+| CraftFish public research | Free Render service exposes read-only `web_search`, `web_fetch`, `web_research`; fetch allowlist/SSRF controls and rate limits are tested. | PR #45's search fallback is merged to main and PR #44 ported it to the public Render branch; the public deployment is live. The connected CraftFish search tool returned results, but direct MCP initialize/tool calls against the public `/mcp` endpoint still need verification. Free Render is ephemeral and may sleep. |
 | CraftFish private browser | Local Patchright Chromium automation, persistent profile recovery, checkpoint redaction, OAuth resource-server verifier and Neon OAuth login/consent pages are implemented; CI tests local browser controls and EdDSA verifier. | No authenticated browser session is connected to this ChatGPT conversation. User must create/run the OpenAI Secure MCP Tunnel, authorize OAuth, and verify a real authenticated browser tool call. Do not expose browser profiles on the public endpoint. |
 
 ## 4. Craft Motion ledger: count correction and caveats
@@ -73,7 +74,7 @@ These are real launch gates, not reasons to rebuild existing code:
 - **Google sign-in:** configure OAuth client ID/secret and exact callback URI; test complete sign-in.
 - **Payments:** configure Paystack and/or Flutterwave sandbox credentials, run signed webhook, duplicate-event, idempotency, reconciliation and refund tests before enabling live checkout.
 - **Object storage:** configure Backblaze B2 key, secret, bucket, region, endpoint and CORS; verify upload, completion, download, ownership, quota and cleanup.
-- **AI/GPU:** migration 012 is confirmed applied. Set positive task prices and a positive daily cap; configure/validate provider endpoint; run submit/poll/success/failure/cancel/timeout/invalid-patch/refund tests. The live AI flag has been switched off as a protective measure and must remain off until the billing PR is merged/deployed and these values/tests are complete.
+- **AI/GPU:** migration 012 is applied and the merged billing enforcement is live. The AI flag is off, task prices are empty and daily cap is zero. Set positive task prices and a positive daily cap; then run submit/poll/success/failure/cancel/timeout/invalid-patch/refund tests before enabling AI.
 - **Earnings:** keep claims/rewards paused until YouTube/Monetag approval, active-watch verification, fraud controls and payout policy are tested. Never issue simulated rewards.
 - **Legal/operations:** publish approved Terms, Privacy, Refund and promotion-expiry notices; establish support, moderation, abuse and incident procedures.
 - **Admin:** test authenticated role assignment, provider config, wallet operations, review queues, audit logs and operational recovery in staging.
@@ -85,11 +86,11 @@ These are real launch gates, not reasons to rebuild existing code:
 Priority is to complete the usable product path, not train models prematurely.
 
 ### P0 — finish the existing integrations
-- Verify the newly merged keyless CraftFish public search fallback deployment; then run an MCP initialize and live `web_search`, `web_fetch` success and allowlist-rejection tests.
+- Run a direct Streamable HTTP MCP initialize against the live public CraftFish endpoint and verify `web_search`, `web_fetch` success and allowlist rejection.
 - Complete CraftFish private connection: user-created Secure MCP Tunnel, OAuth login/consent, discovery, token exchange/refresh and one real authenticated browser call. Keep private browser state local and private.
-- Verify mainline after PR #45/#46 merges and confirm Render auto-deploy health.
-- Enforce Section 2 billing policy in code, tests, UI/capabilities response and admin setup. No zero-credit remote GPU fallback.
-- Reconcile ledger header and old CraftFish connector guide; make this document the single current operational status link.
+- PR #47 is merged; full PR CI passed and the new mainline commit is live on Render with healthy database connectivity.
+- Configure positive task prices and daily GPU cap, then test remote AI holds, settlement and refunds before enabling any remote task. The code/UI/API billing policy is already merged and deployed.
+- The ledger header and legacy CraftFish connector guide have been reconciled; this document is the canonical operational status.
 
 ### P1 — creator workflow acceptance
 - Cloud sync/recovery/conflict resolution and asset storage with real configured B2/Neon services.
@@ -118,10 +119,10 @@ Priority is to complete the usable product path, not train models prematurely.
 A feature is only “done” when the evidence matches its claim. Record the exact commit, environment, test, result and remaining limitations.
 
 - [x] Post-merge mainline CI run 53289987928 passed; rerun for subsequent changes.
-- [ ] Billing-policy branch CI passes; tests prove remote no-key/Pollinations/metered jobs all reserve credits, and local browser CPU inference remains zero-credit without remote fallback.
-- [ ] Billing-policy PR is merged; deployment is live; AI jobs remain disabled until migration 012, prices, cap and provider tests pass.
-- [ ] Render main deployment includes the merged commits and `/healthz` returns healthy/database connected.
-- [ ] CraftFish public search fallback deployment completes; MCP initialize, live search, fetch success and unlisted-host rejection are verified.
+- [x] PR #47 full CI run 53291894919 passed; tests cover remote no-key/Pollinations/metered billing and browser-local CPU-only inference.
+- [x] PR #47 is merged and deployed; production capabilities report `creditsRequired=true`. AI jobs remain disabled until positive prices, positive cap and provider acceptance tests pass.
+- [x] Render deployment `dep-dcse5c8473hc73frp860` is live and `/healthz` returns healthy/database connected.
+- [x] CraftFish public search fallback deployment is live; [ ] direct MCP initialize/tool calls against the public endpoint remain unverified. Connected CraftFish search and allowlist fetch checks have passed.
 - [ ] Secure MCP Tunnel OAuth login, authorization-code/refresh flow and authenticated browser action succeed from ChatGPT.
 - [ ] External email, Google, B2, payment and admin operations pass staging tests.
 - [ ] Local/cloud save, sync, conflict, recovery and export pass on supported devices.
