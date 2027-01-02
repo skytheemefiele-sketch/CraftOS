@@ -9,8 +9,7 @@ from urllib.parse import urlparse
 
 import pytest
 
-from craftfish import browser_control
-from craftfish.browser_control import BrowserController
+import craftfish.browser_control as browser_control
 from craftfish.browser_manager import BrowserManager
 
 
@@ -56,7 +55,7 @@ async def test_real_chromium_select_fill_click_and_snapshot(tmp_path, monkeypatc
 
     monkeypatch.setattr(browser_control, "is_url_allowed", allow_fixture)
     manager = BrowserManager(tmp_path / "profiles", headless=True)
-    controller = BrowserController(manager, {"127.0.0.1"})
+    controller = browser_control.BrowserController(manager, {"127.0.0.1"})
 
     try:
         snapshot = await controller.open("integration", url)
