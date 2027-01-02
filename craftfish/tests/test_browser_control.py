@@ -95,3 +95,38 @@ async def test_upload_rejects_oversized_staged_files(tmp_path):
 def test_download_filename_is_sanitized():
     assert BrowserController._safe_filename("../../bad\\name?.zip") == "name_.zip"
     assert BrowserController._safe_filename("../") == "download.bin"
+
+
+@pytest.mark.asyncio
+async def test_select_changes_one_option_on_enabled_native_select():
+    page = FakePage()
+    selected = AsyncMock()
+    first = type("FakeSelect", (), {})()
+    first.evaluate = AsyncMock(return_value={"tag": "select", "disabled": False, "multiple": False})
+    first.select_option = selected
+    locator = type("FakeLocator", (), {"first": first})()
+    page.locator = lambda selector: locator
+    manager = FakeManager(FakeSession(FakeContext(page)))
+    controller = BrowserController(manager, {"example.com"})
+
+    result = await controller.select("default", "select#language", "fr")
+
+    selected.assert_awaited_once_with(value="fr", timeout=10000)
+    assert result["url"] == "about:blank"
+
+
+@pytest.mark.asyncio
+async def test_select_rejects_non_select_and_disabled_controls():
+    page = FakePage()
+    first = type("FakeSelect", (), {})()
+    first.evaluate = AsyncMock(return_value={"tag": "input", "disabled": False, "multiple": False})
+    first.select_option = AsyncMock()
+    page.locator = lambda selector: type("FakeLocator", (), {"first": first})()
+    controller = BrowserController(FakeManager(FakeSession(FakeContext(page))), {"example.com"})
+
+    with pytest.raises(PermissionError, match="native HTML select"):
+        await controller.select("default", "#not-select", "fr")
+
+    first.evaluate = AsyncMock(return_value={"tag": "select", "disabled": True, "multiple": False})
+    with pytest.raises(PermissionError, match="disabled"):
+        await controller.select("default", "select#disabled", "fr")
