@@ -427,7 +427,7 @@ export default function AIStudioPanel({ open, projectId, projectRevision, docume
       <div className="ai-panel-note"><Clapperboard size={16}/><span>Frame-by-frame output is the target. Character rigs are optional; generated frames must remain reviewable and manually editable.</span></div>
       {capabilities?.enabled && capabilities.creditsRequired !== false && taskCost<=0 && <p className="ai-panel-warning"><AlertCircle size={15}/> An administrator must configure the credit cost for this task before generation can be enabled.</p>}
       {capabilities?.creditsRequired !== false && taskCost>0 && <p className="ai-task-hint">Credit hold for this task: <strong>{taskCost} credits</strong>. Failed or cancelled jobs are refunded.</p>}
-      {capabilities?.creditsRequired === false && <p className="ai-task-hint">Free inference: no CraftOS credits are charged. The public service's rate limits apply.</p>}
+      {capabilities?.creditsRequired === false && <p className="ai-task-hint">This provider has no API fee, but remote AI still uses CraftOS credits. Failed or cancelled jobs are refunded.</p>}
       {!projectId && <p className="ai-panel-warning"><AlertCircle size={15}/> Save this project to the cloud to submit an AI job.</p>}
       {capabilities && (!capabilities.enabled || !capabilities.providerConfigured) && <p className="ai-panel-warning"><AlertCircle size={15}/>{capabilities.message || (!capabilities.enabled ? 'AI jobs are disabled by the administrator.' : 'No AI generation provider is connected yet.')}</p>}
       {error && <p className="ai-panel-error" role="alert">{error}</p>}{notice && <p className="ai-job-success" role="status">{notice}</p>}
