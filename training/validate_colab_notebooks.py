@@ -92,6 +92,12 @@ required = {
         "sha256",
         "B2_ENDPOINT",
         "No models selected",
+        "CRAFTOS_API_BASE_URL",
+        "CRAFTOS_GPU_WORKER_TOKEN",
+        "worker not started",
+        "craftos_worker_client.py",
+        "subprocess.Popen",
+        "start_new_session=True",
     ],
 }
 
