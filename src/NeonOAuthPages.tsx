@@ -181,7 +181,7 @@ export default function NeonOAuthPages() {
         <form onSubmit={submitCredentials} className="neon-auth-form">
           {register && <label>Display name<input autoComplete="name" value={name} onChange={(event) => setName(event.target.value)} placeholder="Your name" /></label>}
           <label>Email address<input type="email" autoComplete="username" required value={email} onChange={(event) => setEmail(event.target.value)} placeholder="you@example.com" /></label>
-          <label>Password<input type="password" autoComplete={register ? "new-password" : "current-password"} minLength={10} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 10 characters" /></label>
+          <label>Password<input type="password" autoComplete={register ? "new-password" : "current-password"} minLength={register ? 10 : 1} required value={password} onChange={(event) => setPassword(event.target.value)} placeholder="At least 10 characters" /></label>
           <button className="neon-auth-primary" type="submit" disabled={busy}>{busy ? "Please wait…" : register ? "Create account" : "Sign in"}</button>
         </form>
         <button className="neon-auth-link" type="button" onClick={() => { setRegister((value) => !value); setError(""); setNotice(""); }}>
