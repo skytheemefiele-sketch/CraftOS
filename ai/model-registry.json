@@ -9,7 +9,7 @@
     "requireArtifactManifest": true,
     "commercialUseMustBeVerifiedPerCheckpoint": true,
     "noTrainingDataIncluded": true,
-    "note": "Repository/code licences do not automatically cover weights, training data, voices, likenesses or downstream dependencies. Review the exact revision and all notices before setting approvedForDownload=true."
+    "note": "Repository/code licences do not automatically cover weights, training data, voices, likenesses or downstream dependencies. Review the exact revision and all notices before setting approvedForDownload=true. A downloader is currently implemented only for Hugging Face snapshot sources; GitHub-source and runtime-weight entries remain deliberately disabled until a source-specific installer and exact checkpoint are verified."
   },
   "storage": {
     "kaggleWorkspace": "/kaggle/working/craftos-ai",
@@ -30,12 +30,16 @@
         "image-editing"
       ],
       "runtime": "diffusers",
-      "license": "Apache-2.0 stated by upstream model card; re-verify exact revision and components",
+      "license": "Apache-2.0 stated by official model card; 4B only. 9B family uses a different non-commercial licence.",
       "commercialUse": "requires-human-verification",
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Do not substitute Klein 9B or FLUX.1-dev. Confirm exact model repository spelling and current model card before acquisition."
+      "notes": "Do not substitute Klein 9B or FLUX.1-dev. Confirm exact model repository spelling and current model card before acquisition.",
+      "sourceType": "huggingface",
+      "downloadMethod": "huggingface-snapshot",
+      "sourceUrl": "https://huggingface.co/black-forest-labs/FLUX.2-klein-4B",
+      "hardware": "Approx. 13 GB VRAM per current model card; Kaggle 16 GB T4 may be tight; benchmark with offload/quantization before use."
     },
     {
       "id": "video.wan22-ti2v-5b",
@@ -47,12 +51,16 @@
         "image-to-video"
       ],
       "runtime": "wan",
-      "license": "Apache-2.0 stated upstream; verify exact checkpoint and dependencies",
+      "license": "Apache-2.0 stated by official model card; verify exact snapshot and dependencies.",
       "commercialUse": "requires-human-verification",
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Large checkpoint; Kaggle quota/disk/VRAM may be insufficient. Download only after resource preflight."
+      "notes": "Large checkpoint; Kaggle quota/disk/VRAM may be insufficient. Download only after resource preflight.",
+      "sourceType": "huggingface",
+      "downloadMethod": "huggingface-snapshot",
+      "sourceUrl": "https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B",
+      "hardware": "Large video model; verify actual checkpoint size and VRAM needs against Kaggle quota before download."
     },
     {
       "id": "vision.sam2.1",
@@ -65,12 +73,16 @@
         "tracking"
       ],
       "runtime": "pytorch",
-      "license": "Verify code, checkpoint and dependency terms separately",
+      "license": "Checkpoint and code terms must be checked independently.",
       "commercialUse": "requires-human-verification",
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Repository/checkpoint ID and exact licence must be verified; do not assume source-code licence covers weights."
+      "notes": "Repository/checkpoint ID and exact licence must be verified; do not assume source-code licence covers weights.",
+      "sourceType": "huggingface",
+      "downloadMethod": "huggingface-snapshot",
+      "sourceUrl": "https://huggingface.co/facebook/sam2-hiera-small",
+      "hardware": "Small checkpoint; confirm upstream repository and weight terms before acquisition."
     },
     {
       "id": "pose.dwpose",
@@ -82,12 +94,16 @@
         "whole-body-keypoints"
       ],
       "runtime": "pytorch",
-      "license": "Verify repository and individual checkpoint terms",
+      "license": "Listed Apache-2.0 on this model card; validate files and upstream provenance.",
       "commercialUse": "requires-human-verification",
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Repository may not itself be a Hugging Face checkpoint; resolve exact downloadable weights before enabling."
+      "notes": "Repository may not itself be a Hugging Face checkpoint; resolve exact downloadable weights before enabling.",
+      "sourceType": "huggingface",
+      "downloadMethod": "huggingface-snapshot",
+      "sourceUrl": "https://huggingface.co/RedHash/DWPose",
+      "hardware": "ONNX checkpoints; confirm provenance and exact upstream checkpoint lineage."
     },
     {
       "id": "speech.whisper",
@@ -99,12 +115,16 @@
         "transcription"
       ],
       "runtime": "pytorch",
-      "license": "MIT for upstream repository; verify selected weights and dependencies",
+      "license": "MIT upstream code; weights/dependencies and download provenance must be checked.",
       "commercialUse": "requires-human-verification",
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Choose an explicit model size (tiny/base/small/medium/large) after VRAM and quality benchmark."
+      "notes": "Choose an explicit model size (tiny/base/small/medium/large) after VRAM and quality benchmark.",
+      "sourceType": "github-plus-runtime-weights",
+      "downloadMethod": "manual-checkpoint-review",
+      "sourceUrl": "https://github.com/openai/whisper",
+      "hardware": "Choose tiny/base/small/medium/large by GPU memory and accuracy benchmark."
     },
     {
       "id": "audio.qwen3-tts",
@@ -116,12 +136,16 @@
         "voice-design"
       ],
       "runtime": "pytorch",
-      "license": "Apache-2.0 stated by upstream; verify exact checkpoint, voice assets and dependencies",
+      "license": "Apache-2.0 stated by official model card; voice references require consent.",
       "commercialUse": "requires-human-verification",
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Voice cloning/conversion requires rights and consent for source voices and likenesses."
+      "notes": "Voice cloning/conversion requires rights and consent for source voices and likenesses.",
+      "sourceType": "huggingface",
+      "downloadMethod": "huggingface-snapshot",
+      "sourceUrl": "https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign",
+      "hardware": "1.7B voice-design model; likely too large for standard free Kaggle T4 without optimization. Benchmark before acquisition."
     },
     {
       "id": "vector.vtracer",
@@ -132,12 +156,16 @@
         "raster-to-vector"
       ],
       "runtime": "native-cli-or-library",
-      "license": "MIT/Apache-2.0 dual licence stated upstream; verify release and dependencies",
+      "license": "MIT/Apache-2.0 dual licence stated upstream; verify release/dependency notices.",
       "commercialUse": "requires-human-verification",
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Not a GPU model; run on CPU. Converts raster contours approximately; preserve source raster."
+      "notes": "Not a GPU model; run on CPU. Converts raster contours approximately; preserve source raster.",
+      "sourceType": "github-source",
+      "downloadMethod": "manual-checkpoint-review",
+      "sourceUrl": "https://github.com/visioncortex/vtracer",
+      "hardware": "CPU utility; no GPU required."
     },
     {
       "id": "voice.rvc",
@@ -148,12 +176,16 @@
         "voice-conversion"
       ],
       "runtime": "pytorch",
-      "license": "MIT code; individual voice checkpoints/datasets have separate terms",
+      "license": "MIT code; voice checkpoints/datasets are separately licensed and consent-gated.",
       "commercialUse": "checkpoint-specific-review-required",
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "No generic approved checkpoint. Do not download or use a person's voice without documented consent."
+      "notes": "No generic approved checkpoint. Do not download or use a person's voice without documented consent.",
+      "sourceType": "github-source-plus-user-checkpoint",
+      "downloadMethod": "manual-checkpoint-review",
+      "sourceUrl": "https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI",
+      "hardware": "GPU recommended for inference/training; depends on selected checkpoint."
     }
   ]
 }
