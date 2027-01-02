@@ -94,3 +94,8 @@ This is a self-hosted foundation, not a claim of full production equivalence to 
 ## Free public MCP prototype
 
 The Render free-tier prototype runs the MCP HTTP transport with `CRAFTFISH_PUBLIC_MODE=true` and an explicit `CRAFTFISH_ALLOWED_DOMAINS` list. This mode is unauthenticated: anyone who discovers the endpoint can call its **read-only public research tools** (`web_search` and `web_fetch`). In public mode, browser controls, browser profiles, task execution, and the LLM planner are not registered. Public `web_fetch` is restricted to the configured domain allowlist, rejects private/loopback/link-local destinations and redirects, accepts only HTML/plain text, and caps each response at 5 MB. Do not use it for private accounts, credentials, secrets, downloads, or sensitive content. Free instances have ephemeral storage and may sleep/restart. The public prototype is for public web research only; it is not a secure multi-user browser automation service. Use local stdio mode for interactive browser automation until authenticated remote access and tenant isolation are implemented.
+
+
+## Private browser file transfer
+
+Private mode additionally exposes `browser_download(selector, profile)` and `browser_upload(selector, file_path, profile)`. Downloads are saved under `CRAFTFISH_DOWNLOADS_DIR`; uploads must be pre-staged as regular files under `CRAFTFISH_UPLOADS_DIR`. The default per-file cap is 25 MiB (`CRAFTFISH_MAX_TRANSFER_BYTES`, hard-capped at 100 MiB). Upload attaches a file to a file input but deliberately does not submit the form. Public mode never registers either tool. Review the target site and selected file before upload; form submission, payment, account changes and other consequential actions remain explicit user decisions.
