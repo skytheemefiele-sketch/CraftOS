@@ -3,7 +3,7 @@ name: CraftOS CI
 on:
   workflow_dispatch:
   push:
-    branches: [main, craftos/build-2026-12-23, craft-motion-harmony-workspace, craftos-pr6-pr7-implementation]
+    branches: [main, craftos/build-2026-12-23, craft-motion-harmony-workspace, craftos-pr6-pr7-implementation, craftfish-scheduled-monitoring-v2, craftfish-scheduled-monitoring-v3]
   pull_request:
     branches: [main, craftos-pr6-pr7-implementation]
 
