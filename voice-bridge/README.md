@@ -24,7 +24,7 @@ bash install.sh
 python server.py
 ```
 
-The install script installs KittenML without its optional PyTorch dependencies, then installs the ONNX CPU runtime and the model's text-processing dependencies. It downloads the small English spaCy model needed by the English phonemizer.
+The speech model itself runs through ONNX Runtime on CPU. The English text front-end also uses a small BART grapheme-to-phoneme fallback, so the install script adds CPU-only PyTorch and Transformers for text processing (no CUDA runtime), then installs the ONNX CPU runtime and the remaining dependencies. It downloads the small English spaCy model needed by the phonemizer.
 
 ## Connect CraftOS
 
