@@ -30,13 +30,13 @@ def test_server_allows_explicit_unauthenticated_public_mode(monkeypatch, tmp_pat
     assert server.AUTH is None
 
 
-def test_server_refuses_public_http_without_explicit_opt_in(monkeypatch, tmp_path):
+def test_server_refuses_remote_private_http_without_jwt_secret(monkeypatch, tmp_path):
     _set_paths(monkeypatch, tmp_path)
     monkeypatch.setenv("CRAFTFISH_PUBLIC_MODE", "false")
     sys.modules.pop("craftfish.server", None)
     server = importlib.import_module("craftfish.server")
 
-    with pytest.raises(RuntimeError, match="CRAFTFISH_PUBLIC_MODE"):
+    with pytest.raises(RuntimeError, match="CRAFTFISH_MCP_JWT_SECRET"):
         server.main()
 
 
