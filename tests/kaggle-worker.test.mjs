@@ -51,7 +51,7 @@ test('Kaggle worker claim validates worker ID and returns an empty queue safely'
   };
   await withServer({
     env: { AI_PROVIDER_MODE: 'KAGGLE-BATCH', CRAFTOS_GPU_WORKER_TOKEN: TOKEN },
-    pool: { connect: async () => client },
+    pool: { query: async () => ({ rows: [{ key: 'ai_jobs_enabled', value: true }, { key: 'daily_gpu_spend_cap', value: 1 }] }), connect: async () => client },
     finalizeAIJobCredits: async () => {}
   }, async base => {
     const invalid = await fetch(base + '/claim', { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/json' }, body: JSON.stringify({ workerId: 'x' }) });
