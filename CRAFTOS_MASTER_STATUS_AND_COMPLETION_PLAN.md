@@ -149,7 +149,7 @@ A new implementation branch `craftos/ai-registry-kaggle-bootstrap` introduces th
 - All eight catalogue entries default to `approvedForDownload=false`; no revisions are pinned and no weights are downloaded by this change. This is intentional until exact checkpoint IDs, revisions, licence evidence and hardware requirements are reviewed.
 - Kaggle working disk is temporary. B2 is the intended durable archive, a future persistent worker's NVMe is the model cache, GPU VRAM holds only active models, and Neon stores metadata/job/billing records only.
 - Kaggle Free is a temporary batch execution environment, not an always-on GPU service. It cannot by itself provide real-time remote job processing when a notebook session is stopped.
-- VTracer is a CPU vectorization utility, not a GPU model. Whisper and RVC require explicit checkpoint selection; repository code alone does not identify a production-approved weight artifact. DWPose also needs a verified downloadable checkpoint source. Do not force every catalogue item through the Hugging Face snapshot downloader.
+- VTracer is a CPU vectorization utility, not a GPU model. Whisper and RVC require explicit checkpoint selection; repository code alone does not identify a production-approved weight artifact. A DWPose ONNX checkpoint mirror has been identified; its upstream lineage and exact artifact hashes still need verification. Do not force GitHub-source/runtime-weight entries through the Hugging Face snapshot downloader.
 - The current notebook is a bootstrap/preflight and gated downloader. Model-specific inference adapters, worker API/queue, CraftOS UI handlers, and real inference acceptance are still separate work and must not be claimed complete.
 
 ### Exact next engineering gates
