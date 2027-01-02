@@ -250,8 +250,8 @@ app.get('/api/ai/jobs/:id',auth,db,async(q,s)=>{
  s.json({job:{id:row.id,taskType:row.request_payload?.taskType||'illustration',status:row.status,progress:row.progress,outputUrl:row.output_url, errorMessage:row.error_message,projectPatch,creditsRequired:Number(row.credits_required||0)}});
 });
 app.post('/api/ai/jobs/:id/cancel',auth,db,async(q,s)=>{
- const r=await pool.query("update gpu_render_jobs set status='cancelled',error_message='Cancelled by creator',updated_at=now(),completed_at=now() where id=$1 and user_id=$2 and status='queued' returning id,status",[q.params.id,q.user.sub]);
- if(!r.rowCount)return s.status(409).json({error:'job_not_queued_or_not_found'});
+ const r=await pool.query("update gpu_render_jobs set status='cancelled',error_message='Cancelled by creator',worker_id=null,lease_expires_at=null,updated_at=now(),completed_at=now() where id=$1 and user_id=$2 and status in('queued','running') returning id,status",[q.params.id,q.user.sub]);
+ if(!r.rowCount)return s.status(409).json({error:'job_not_cancellable_or_not_found'});
  await finalizeAIJobCredits(q.params.id,'cancelled');
  s.json({job:r.rows[0]});
 });
