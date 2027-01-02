@@ -18,6 +18,7 @@ from .browser_control import BrowserController
 from .browser_manager import BrowserManager
 from .fast_web import web_fetch as fetch_page
 from .fast_web import web_search as search_web
+from .monitor import MonitorScheduler, MonitorStore
 from .research import create_dataset as build_dataset
 from .research import deep_research as run_deep_research
 from .research import enrich_records as run_enrichment
@@ -59,6 +60,8 @@ if not PUBLIC_MODE:
     store = TaskStore(STATE_DB)
     agent = AgentRunner(manager, store, ALLOWED, public_mode=False)
     browser = BrowserController(manager, ALLOWED, public_mode=False)
+    monitor_store = MonitorStore(STATE_DB)
+    monitor_scheduler = MonitorScheduler(monitor_store, allowed_domains=ALLOWED)
 
 
 @mcp.tool()
@@ -174,11 +177,49 @@ if not PUBLIC_MODE:
         """Close a browser profile and release its lock."""
         return await browser.close(profile)
 
+    @mcp.tool()
+    async def create_monitor(url: str, interval_minutes: int = 60) -> dict:
+        """Monitor an allowlisted public page on this private CraftFish host."""
+        if not ALLOWED:
+            raise RuntimeError("Scheduled monitoring requires CRAFTFISH_ALLOWED_DOMAINS")
+        page = await fetch_page(url, allowed_domains=ALLOWED)
+        return monitor_store.create(url, interval_minutes, page)
+
+
+    @mcp.tool()
+    def list_monitors() -> list[dict]:
+        """List scheduled local website monitors."""
+        return monitor_store.list()
+
+
+    @mcp.tool()
+    async def check_monitor_now(monitor_id: str) -> dict:
+        """Check one monitor immediately and record a change if its content differs."""
+        return await monitor_scheduler.check_one(monitor_id)
+
+
+    @mcp.tool()
+    def list_monitor_events(limit: int = 20) -> list[dict]:
+        """List recent detected website changes."""
+        return monitor_store.events(limit)
+
+
+    @mcp.tool()
+    def delete_monitor(monitor_id: str) -> dict:
+        """Delete a monitor and its recorded change events."""
+        return {"deleted": monitor_store.delete(monitor_id), "monitor_id": monitor_id}
+
 
 def main() -> None:
     transport = os.getenv("CRAFTFISH_MCP_TRANSPORT", "stdio").lower()
     if transport == "stdio":
-        mcp.run()
+        if not PUBLIC_MODE:
+            monitor_scheduler.start()
+        try:
+            mcp.run()
+        finally:
+            if not PUBLIC_MODE:
+                monitor_scheduler.stop()
         return
     if transport == "http":
         host = os.getenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
@@ -188,7 +229,13 @@ def main() -> None:
             raise RuntimeError("Set CRAFTFISH_PUBLIC_MODE=true to explicitly enable an unauthenticated public MCP endpoint.")
         if PUBLIC_MODE and not ALLOWED:
             raise RuntimeError("Public mode requires CRAFTFISH_ALLOWED_DOMAINS; public fetches must be allowlisted.")
-        mcp.run(transport="http", host=host, port=port)
+        if not PUBLIC_MODE:
+            monitor_scheduler.start()
+        try:
+            mcp.run(transport="http", host=host, port=port)
+        finally:
+            if not PUBLIC_MODE:
+                monitor_scheduler.stop()
         return
     raise ValueError("CRAFTFISH_MCP_TRANSPORT must be 'stdio' or 'http'")
 
