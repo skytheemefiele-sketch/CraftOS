@@ -1,5 +1,7 @@
 # CraftOS — Live Build Status
 
+> Canonical operational status and completion queue: [CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md](CRAFTOS_MASTER_STATUS_AND_COMPLETION_PLAN.md). This document retains dated deployment evidence; consult the canonical record for the current consolidated view.
+
 
 ## Verified platform checkpoint — 2 January 2027
 
