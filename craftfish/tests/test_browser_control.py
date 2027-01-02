@@ -1,8 +1,12 @@
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
+from filelock import FileLock
 
+import craftfish.browser_manager as browser_manager_module
 from craftfish.browser_control import BrowserController
+from craftfish.browser_manager import BrowserManager, BrowserSession
 
 
 class FakePage:
@@ -152,3 +156,34 @@ async def test_select_rejects_empty_or_oversized_option_values():
 
     with pytest.raises(ValueError, match="1–500 characters"):
         await controller.select("default", "select#language", "x" * 501)
+
+
+@pytest.mark.asyncio
+async def test_open_releases_profile_lock_when_playwright_start_fails(tmp_path, monkeypatch):
+    manager = BrowserManager(tmp_path / "profiles", headless=True)
+    fake_playwright_context = SimpleNamespace(start=AsyncMock(side_effect=RuntimeError("startup failed")))
+    monkeypatch.setattr(browser_manager_module, "async_playwright", lambda: fake_playwright_context)
+
+    with pytest.raises(RuntimeError, match="startup failed"):
+        await manager.open("default")
+
+    probe = FileLock(str(manager.lock_dir / "default.lock"))
+    probe.acquire(timeout=0)
+    probe.release()
+
+
+@pytest.mark.asyncio
+async def test_close_releases_profile_lock_even_when_playwright_shutdown_fails(tmp_path):
+    manager = BrowserManager(tmp_path / "profiles", headless=True)
+    lock = FileLock(str(manager.lock_dir / "default.lock"))
+    lock.acquire(timeout=0)
+    context = SimpleNamespace(close=AsyncMock())
+    playwright = SimpleNamespace(stop=AsyncMock(side_effect=RuntimeError("shutdown failed")))
+    manager._sessions["default"] = BrowserSession("default", context, playwright, lock)
+
+    with pytest.raises(RuntimeError, match="shutdown failed"):
+        await manager.close("default")
+
+    probe = FileLock(str(manager.lock_dir / "default.lock"))
+    probe.acquire(timeout=0)
+    probe.release()
