@@ -37,6 +37,14 @@ jobs:
       - name: KittenTTS local bridge unit tests
         working-directory: voice-bridge
         run: pytest -q
+      - name: Install KittenTTS 2 Mini CPU inference dependencies
+        run: |
+          python -m pip install --no-deps "kittenml==0.9.9"
+          python -m pip install -r voice-bridge/requirements.txt
+          python -m spacy download en_core_web_sm
+      - name: KittenTTS 2 Mini real ONNX CPU inference
+        working-directory: voice-bridge
+        run: python smoke_test.py
       - run: npm install
       - run: node --check server/index.js
       - run: npm test
