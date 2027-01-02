@@ -93,5 +93,5 @@ async def test_upload_rejects_oversized_staged_files(tmp_path):
 
 
 def test_download_filename_is_sanitized():
-    assert BrowserController._safe_filename("../../bad\\\\name?.zip") == "name_.zip"
+    assert BrowserController._safe_filename("../../bad\\name?.zip") == "name_.zip"
     assert BrowserController._safe_filename("../") == "download.bin"
