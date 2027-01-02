@@ -1,8 +1,6 @@
 import express from 'express';
 import { timingSafeEqual } from 'node:crypto';
 import { hasValidAIProviderPatch } from './aiProviderContract.js';
-
-const router = express.Router();
 const equalSecret = (left, right) => {
   const a = Buffer.from(String(left || ''));
   const b = Buffer.from(String(right || ''));
@@ -10,6 +8,7 @@ const equalSecret = (left, right) => {
 };
 
 export function createKaggleWorkerRouter({ pool, finalizeAIJobCredits, env = process.env }) {
+  const router = express.Router();
   const token = String(env.CRAFTOS_GPU_WORKER_TOKEN || '');
   const authenticate = (req, res, next) => {
     if (String(env.AI_PROVIDER_MODE || '').trim().toLowerCase() !== 'kaggle-batch' || !equalSecret((req.headers.authorization || '').replace(/^Bearer\s+/i, ''), token)) {
