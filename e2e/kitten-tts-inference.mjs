@@ -14,7 +14,6 @@ try {
   await page.getByRole('button', { name: 'Connect and load voices' }).click();
   await page.getByText(/Connected · 118 preset voices · 16 languages · 24 kHz/).waitFor({ timeout: 120000 });
   await page.getByLabel('Language').selectOption('en');
-  await page.getByLabel('KittenTTS local language').count().catch(()=>0);
   await page.getByLabel(/Character voice/).waitFor();
   await page.getByLabel('Character dialogue').fill('Hello CraftOS. This is a real KittenTTS Mini local inference and audio timeline test.');
   await page.getByRole('button', { name: 'Generate and add to audio track', exact: true }).click();
