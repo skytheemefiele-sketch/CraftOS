@@ -10,8 +10,6 @@ from urllib.parse import urlparse
 
 import pytest
 
-
-
 pytestmark = pytest.mark.skipif(
     os.getenv("CRAFTFISH_BROWSER_E2E") != "1",
     reason="set CRAFTFISH_BROWSER_E2E=1 to run real Chromium integration tests",
