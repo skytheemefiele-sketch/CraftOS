@@ -182,7 +182,7 @@ app.get('/api/ai/capabilities',async(_q,s)=>{
  const providerConfigured=provider.configured;
  const billingReady=creditsReady;
  const spendReady=spendCap>0;
- const supportedTasks=provider.mode==='pollinations'?['illustration']:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'];
+ const supportedTasks=['pollinations','kaggle-batch'].includes(provider.mode)?['illustration']:['illustration','component_edit','frame_sequence','scene_animation','continuation','storyboard'];
  s.json({enabled:enabled&&spendReady&&providerConfigured&&billingReady,providerConfigured,providerMode:provider.mode,freeInference:provider.isFree===true,creditsRequired:true,creditsReady:billingReady,taskCosts,supportedTasks,message:!enabled?'AI jobs are disabled by the administrator.':!providerConfigured?(provider.error||'No AI generation provider is connected yet.'):!billingReady?'AI credit migration 012 must be applied before remote AI jobs can run.':!spendReady?'The daily GPU spend cap is not configured.':undefined});
 });
 app.post('/api/ai/jobs',auth,requireAIProviderVerification,userActionLimit('ai-job',12,60*60*1000),db,async(q,s)=>{
@@ -198,7 +198,7 @@ app.post('/api/ai/jobs',auth,requireAIProviderVerification,userActionLimit('ai-j
  if(!(config.ai_jobs_enabled===true||config.ai_jobs_enabled==='true'))return s.status(503).json({error:'ai_jobs_disabled'});
  const creditSchema=await pool.query("select to_regclass('public.ai_job_credit_holds') is not null ready");
  const provider=resolveAIProviderConfig();
- if(!provider.configured)return s.status(503).json({error:provider.error||'ai_provider_not_configured'});
+ if(!provider.configured)return s.status(503).json({error:provider.error||'ai_provider_not_configured'});\n if(provider.mode==='kaggle-batch'&&taskType!=='illustration')return s.status(400).json({error:'kaggle_worker_task_not_supported'});
  if(creditSchema.rows[0]?.ready!==true)return s.status(503).json({error:'ai_credit_migration_required'});
  if(!(Number(config.daily_gpu_spend_cap)>0))return s.status(503).json({error:'gpu_spend_cap_not_configured'});
  const taskCosts=config.ai_task_credit_costs&&typeof config.ai_task_credit_costs==='object'?config.ai_task_credit_costs:{};
