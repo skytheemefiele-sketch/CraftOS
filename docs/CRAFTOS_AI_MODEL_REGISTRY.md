@@ -52,3 +52,24 @@ PR #8 has task/job/character/scene/patch contracts, AI Studio UI, authenticated 
 - SAM 2: https://github.com/facebookresearch/sam2
 - DWPose: https://huggingface.co/fashn-ai/DWPose
 - Practical-RIFE: https://github.com/hzwer/Practical-RIFE
+
+
+## Verified integration state — 2 January 2027
+
+The candidate shortlist above is not the same as the shipped runtime. Current integrated components are:
+
+| Component | CraftOS integration | Execution / verification | Boundary |
+|---|---|---|---|
+| Pollinations Classic | AI illustration provider adapter | Free hosted inference path in CraftOS | Not a local model, custom checkpoint, guaranteed capacity, multi-reference editor or inpainting pipeline. |
+| MediaPipe Pose Landmarker | Pose guide | Browser-local inference | Keypoints/guide data, not a full animation rig or motion generator. |
+| MediaPipe Selfie Segmenter | Person cutout | Browser-local inference | Person segmentation, not general object segmentation. |
+| MediaPipe MagicTouch | Interactive object cutout | Browser-local inference | User-guided object mask; not SAM 2 integration. |
+| RIFE | Frame interpolation | Browser-local ONNX path; CI inference smoke test | Inbetweening only; not text-to-video or full video generation. |
+| Kokoro-82M | Character Voice Studio TTS | Browser-local q8 WASM; CI inference and audio-import acceptance | Preset English voices; no voice cloning. |
+| KittenTTS 2 Mini | Character Voice Studio TTS | Optional local CPU ONNX bridge; CI real inference smoke test | 118 preset voices / 16 languages; no Yoruba or Igbo; no voice cloning. |
+
+No custom CraftOS foundation model, LoRA or character-style adapter has been trained. The earlier SDXL T4 attempt exited with code -9 and produced no checkpoint; it is not a successful training run. Training stays deferred until benchmark evidence shows a real gap that cannot be closed by prompting, references, model routing or deterministic native editing. Any future training corpus must pass the asset-level rights/consent manifest gate.
+
+Qwen3-TTS remains a candidate local GPU voice-design/authorised-cloning adapter, not an integrated engine. RVC remains a candidate conversion adapter; the RVC software licence does not grant rights to third-party voice checkpoints or recordings. Do not advertise either as available until an actual inference adapter, rights gate and CI/runtime benchmark pass.
+
+For current deployment and release blockers, see [BUILD_STATUS.md](../BUILD_STATUS.md). The native AI patch importer remains vector-focused; raster/hybrid output must not be described as editable native content until raster cel creation and round-trip tests are implemented.
