@@ -102,3 +102,8 @@ The Render free-tier prototype runs the MCP HTTP transport with `CRAFTFISH_PUBLI
 ## Research and datasets
 
 The research tools return evidence, not unsupported AI conclusions. Every result row includes the URL it came from. `web_research` runs complementary searches and fetches a bounded set of pages. `create_dataset` discovers up to 25 rows for a topic and requested fields. `enrich_records` preserves every supplied input row and attaches public evidence for each requested field; it deliberately does not fabricate field values when sources are missing. In public mode, page fetches are restricted to `CRAFTFISH_ALLOWED_DOMAINS`; use local/private mode with an operator-reviewed allowlist for broader research.
+
+
+## Scheduled monitoring
+
+Local/private CraftFish hosts can monitor allowlisted public pages on a schedule. A monitor records a baseline when it is created, then the local scheduler checks due pages every minute and records an event only when extracted page content changes. The monitor and event tables share the configured CraftFish state database. Intervals are bounded from 15 minutes to 7 days. Public free mode does not register monitors or run the scheduler because its filesystem and process lifetime are ephemeral. Monitoring requires a non-empty CRAFTFISH_ALLOWED_DOMAINS allowlist and runs in both local stdio and private HTTP modes.
