@@ -27,7 +27,7 @@ function isOAuthRequest(): boolean {
 
 function requiresFreshSignIn(): boolean {
   const prompt = new URLSearchParams(window.location.search).get("prompt") ?? "";
-  return prompt.split(/\\s+/).some((value) => value === "login" || value === "create");
+  return prompt.split(/\s+/).some((value) => value === "login" || value === "create");
 }
 
 export default function NeonOAuthPages() {
