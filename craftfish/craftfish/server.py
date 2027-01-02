@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import tempfile
 import threading
 import time
 from collections import deque
@@ -51,7 +52,13 @@ def _enforce_public_rate_limit() -> None:
         if len(_PUBLIC_RATE_TIMES) >= _PUBLIC_RATE_LIMIT:
             raise RuntimeError("CraftFish public rate limit exceeded; retry after a short wait.")
         _PUBLIC_RATE_TIMES.append(now)
-if not PUBLIC_MODE:
+if PUBLIC_MODE:
+    # Public browsing is stateless across process restarts and has no login-capable controls.
+    PUBLIC_PROFILE_TEMP = tempfile.TemporaryDirectory(prefix="craftfish-public-")
+    manager = BrowserManager(PUBLIC_PROFILE_TEMP.name, headless=True)
+    browser = BrowserController(manager, ALLOWED, public_mode=True)
+else:
+    PUBLIC_PROFILE_TEMP = None
     manager = BrowserManager(PROFILES, headless=HEADLESS)
     store = TaskStore(STATE_DB)
     agent = AgentRunner(manager, store, ALLOWED, public_mode=False)
@@ -69,6 +76,67 @@ def web_search(query: str, max_results: int = 5) -> list[dict[str, str]]:
 async def web_fetch(url: str) -> dict[str, str]:
     """Fetch a public HTTP(S) page and extract readable text."""
     return await fetch_page(url, allowed_domains=ALLOWED if PUBLIC_MODE else None)
+
+
+if PUBLIC_MODE:
+    @mcp.tool()
+    async def browser_status(profile: str = "public") -> dict:
+        """Report the temporary public browser state; no cookies or credentials are exposed."""
+        _enforce_public_rate_limit()
+        return {
+            "browser": await manager.status(profile),
+            "session_mode": "temporary_public_only",
+            "note": "No login, form submission, file download, or persistent profile is available in public mode.",
+        }
+
+
+    @mcp.tool()
+    async def browser_open(profile: str = "public", url: str = "about:blank") -> dict:
+        """Open a temporary public browser session on an allowlisted public site."""
+        _enforce_public_rate_limit()
+        return await browser.open(profile, url)
+
+
+    @mcp.tool()
+    async def browser_navigate(url: str, profile: str = "public") -> dict:
+        """Navigate the temporary public browser to an allowlisted HTTP(S) URL."""
+        _enforce_public_rate_limit()
+        return await browser.navigate(profile, url)
+
+
+    @mcp.tool()
+    async def browser_snapshot(profile: str = "public") -> dict:
+        """Read visible public page text and allowlisted links, excluding form values and cookies."""
+        _enforce_public_rate_limit()
+        return await browser.snapshot(profile)
+
+
+    @mcp.tool()
+    async def browser_screenshot(profile: str = "public") -> Image:
+        """Capture the temporary public browser viewport."""
+        _enforce_public_rate_limit()
+        return await browser.screenshot(profile)
+
+
+    @mcp.tool()
+    async def browser_click(selector: str, profile: str = "public") -> dict:
+        """Follow a visible allowlisted link; public mode blocks buttons and form actions."""
+        _enforce_public_rate_limit()
+        return await browser.click(profile, selector)
+
+
+    @mcp.tool()
+    async def browser_scroll(direction: str = "down", profile: str = "public") -> dict:
+        """Scroll a temporary public page without submitting forms."""
+        _enforce_public_rate_limit()
+        return await browser.scroll(profile, direction)
+
+
+    @mcp.tool()
+    async def browser_close(profile: str = "public") -> dict:
+        """Close a temporary public browser session."""
+        _enforce_public_rate_limit()
+        return await browser.close(profile)
 
 
 if not PUBLIC_MODE:
