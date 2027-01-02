@@ -4,13 +4,18 @@ import assert from 'node:assert/strict';
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 1000 } });
 try {
+  page.on('pageerror', error => console.error('Kokoro page error:', error.message));
+  page.on('console', message => { if (message.type() === 'error') console.error('Kokoro console error:', message.text()); });
   await page.goto((process.env.CRAFTOS_E2E_URL || 'http://127.0.0.1:4173') + '/motion/kokoro-model-smoke');
   await page.locator('canvas.rig-canvas').waitFor();
   await page.getByRole('button', { name: 'AI Studio' }).click();
   await page.getByText('Local character voice', { exact: true }).waitFor();
   await page.getByLabel('Character dialogue').fill('Hello CraftOS. This is a local voice synthesis check for an animated character speaking a short line clearly and naturally.');
   await page.getByRole('button', { name: 'Generate and add to audio track', exact: true }).click();
-  await page.getByText(/Generated .* seconds locally using CPU.WASM/).waitFor({ timeout: 180000 });
+  await page.waitForFunction(() => /Generated .* seconds locally using CPU.WASM/.test(document.body.innerText) || !!document.querySelector('.ai-panel-error'), { timeout: 180000 });
+  const voiceError = await page.locator('.ai-panel-error').allInnerTexts();
+  if (voiceError.length) throw new Error('Kokoro inference failed in UI: ' + voiceError.join(' | '));
+  await page.getByText(/Generated .* seconds locally using CPU.WASM/).waitFor({ timeout: 1000 });
   await page.waitForFunction(() => {
     const audio = document.querySelector('audio');
     return !!audio && audio.readyState >= 1 && Number.isFinite(audio.duration) && audio.duration > 0.25;
