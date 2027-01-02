@@ -165,7 +165,7 @@
       "id": "vision.sam2.1",
       "name": "SAM 2.1",
       "repository": "facebook/sam2.1-hiera-small",
-      "revision": null,
+      "revision": "e07df6aa19f5c6545121551bf89957b7663ee715",
       "task": [
         "image-segmentation",
         "video-segmentation",
@@ -177,7 +177,7 @@
       "approvedForDownload": false,
       "downloadStatus": "not-downloaded",
       "integrationStatus": "not-integrated",
-      "notes": "Use SAM 2.1 Hiera Small checkpoint; this HF repository is a SAM 2.1 checkpoint. Pin immutable commit before download.",
+      "notes": "Pinned to the immutable Hugging Face commit containing the official Hiera Small .pt checkpoint and Transformers safetensors weights. The .pt file SHA-256 is recorded; validate the remaining snapshot files at download.",
       "sourceType": "huggingface",
       "downloadMethod": "huggingface-snapshot",
       "sourceUrl": "https://huggingface.co/facebook/sam2.1-hiera-small",
@@ -235,7 +235,8 @@
       "acceptanceStatus": "not-integrated",
       "installationStatus": "not-installed",
       "commercialUseStatus": "review-required",
-      "checkpointLicenseStatus": "not-independently-verified"
+      "checkpointLicenseStatus": "not-independently-verified",
+      "revisionVerifiedAt": "2027-01-02"
     },
     {
       "id": "pose.dwpose",
