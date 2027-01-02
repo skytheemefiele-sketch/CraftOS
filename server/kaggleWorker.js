@@ -111,7 +111,7 @@ export function createKaggleWorkerRouter({ pool, finalizeAIJobCredits, env = pro
         set status = 'succeeded', progress = 100, provider_payload = $3,
             actual_cost = 0, error_message = '', completed_at = now(),
             lease_expires_at = null, updated_at = now()
-        where id = $1 and worker_id = $2 and status = 'running'
+        where id = $1 and worker_id = $2 and status = 'running' and lease_expires_at > now()
         returning id, status, progress
       `, [req.params.id, workerId, { projectPatch, worker: 'kaggle' }]);
       if (!saved.rowCount) return res.status(409).json({ error: 'worker_lease_lost' });
