@@ -48,3 +48,9 @@ test('RIFE patch rejects boundary frames, invalid revisions and malformed raster
   assert.throws(() => interpolation.buildRifeInterpolationPatch({ ...base, baseRevision: 0 }), /invalid_interpolation_patch/);
   assert.throws(() => interpolation.buildRifeInterpolationPatch({ ...base, rasterDataUrl: 'https://example.com/frame.png' }), /invalid_interpolation_patch/);
 });
+
+test('RIFE uses CPU/WASM only and never invokes WebGPU', async () => {
+  const source = await readFile(new URL('../src/ai/frameInterpolation.ts', import.meta.url), 'utf8');
+  assert.match(source, /executionProviders:\s*\['wasm'\]/);
+  assert.doesNotMatch(source, /webgpu|ort\.webgpu|navigator\.gpu/i);
+});
