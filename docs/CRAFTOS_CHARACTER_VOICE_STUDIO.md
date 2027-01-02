@@ -1,6 +1,6 @@
 # CraftOS Character Voice Studio
 
-**Status:** model shortlist and integration contract; no additional model is production-enabled by this document alone.
+**Status (2027-01-02):** Kokoro browser-local TTS and KittenTTS 2 Mini local CPU bridge are integrated into Craft Motion. KittenTTS requires the optional user-run local helper; Qwen3-TTS and RVC remain candidates, not integrated engines.
 **Principle:** maximise useful character voices without paid inference, while separating TTS model licences from the rights in individual voices, recordings and character performances.
 
 ## Product goal
@@ -19,12 +19,12 @@ A model that can clone a voice is not permission to clone every person or fictio
 
 | Engine | What it contributes | Licence / model terms | Resource profile | Decision |
 |---|---|---|---|---|
-| [KittenTTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini) | 118 built-in voices, 16 languages, 24 kHz; int8 ONNX around 82.7 MB and int4 around 47.5 MB; CPU inference | Model card declares Apache-2.0. Verify exact pinned model revision and included runtime dependencies before redistribution. | Strong first candidate for a large preset library on ordinary CPU hardware. | First benchmark candidate; not yet integrated. |
+| [KittenTTS 2 Mini](https://huggingface.co/KittenML/kitten-tts-2-mini) | 118 built-in voices, 16 languages, 24 kHz; int8 ONNX around 82.7 MB and int4 around 47.5 MB; CPU inference | Model card declares Apache-2.0. Verify exact pinned model revision and included runtime dependencies before redistribution. | Strong first candidate for a large preset library on ordinary CPU hardware. | Integrated as an optional local CPU bridge; real ONNX inference and Craft Motion audio-track import pass CI. |
 | [Qwen3-TTS 12Hz 0.6B Base](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base) | Reference-audio voice cloning; ten languages. Use only with the speaker's permission. | Official model family declares Apache-2.0; verify pinned checkpoint, tokenizer and runtime. | Larger than the tiny preset engines; test RAM/VRAM and latency on CPU and supported GPU. | Optional authorised voice-clone backend after benchmark. |
 | [Qwen3-TTS 12Hz 1.7B VoiceDesign](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-1.7B-VoiceDesign) | Create an original voice from a text description; ten languages. | Apache-2.0 per official model card; verify exact revision and dependencies. | Multi-GB checkpoint; desktop/high-memory or separately managed local runtime, not Render Free. | Higher-quality optional voice-design backend. |
 | [Qwen3-TTS 12Hz CustomVoice](https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-CustomVoice) | Nine curated speaker timbres with multilingual generation. | Apache-2.0 per official model card; verify checkpoint and runtime. | 0.6B is preferred for initial test; 1.7B offers stronger instruction/style control. | Candidate secondary preset engine. |
 | [RVC](https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI) | Converts an existing spoken performance into a target timbre; useful for user-imported voice packs. | RVC software is MIT. Every checkpoint, index, pretrained component, source recording and target voice has separate rights. | Requires a local Python/ONNX/PyTorch runtime and model-specific GPU/CPU tests; not browser-first. | Optional advanced conversion adapter; import only provenance-cleared packs. |
-| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Lightweight browser-local TTS; current CraftOS PR adds sentence markers and timeline import. | Apache-2.0 model card; voice assets still need separate review. | 82M, q8 WASM; practical browser-first baseline. | Keep as quick/lightweight fallback. |
+| [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) | Lightweight browser-local TTS; current CraftOS PR adds sentence markers and timeline import. | Apache-2.0 model card; voice assets still need separate review. | 82M, q8 WASM; practical browser-first baseline. | Integrated browser-local q8 WASM engine and lightweight fallback. |
 
 ## Runtime architecture
 
@@ -68,3 +68,12 @@ Unknown provenance means local-only quarantine; do not publish to the shared cat
 - Qwen3-TTS model cards and usage: https://huggingface.co/Qwen/Qwen3-TTS-12Hz-0.6B-Base and https://github.com/QwenLM/Qwen3-TTS
 - RVC software licence: https://github.com/RVC-Project/Retrieval-based-Voice-Conversion-WebUI/blob/main/LICENSE
 - Voice rights and model asset provenance must be reviewed separately from software licences.
+
+
+## Current implementation and verification
+
+- **Kokoro-82M:** integrated in Craft Motion as browser-local q8 WASM speech synthesis. The studio exposes seven English preset voices, speaking speed, WAV generation, sentence-level markers and explicit replacement confirmation when adding the generated audio to the scene's single audio track.
+- **KittenTTS 2 Mini:** integrated as a second engine using the optional local bridge in `voice-bridge/`. The bridge pins revision `8e89ae2a718ee4bb893c67d67657e520e6112faf`, uses ONNX Runtime CPU with int8 weights, and downloads language voice packs on demand. The UI loads the 118-voice/16-language catalogue, supports voice previews, language voice-pack downloads, speed control and explicit audio-track import.
+- **Verification:** GitHub CI performs actual KittenTTS CPU synthesis, validates the 118-voice catalogue and 16 languages, tests the local bridge API, and runs a browser test that downloads a language pack, previews a voice, generates dialogue and verifies the imported 24 kHz mono WAV and sentence markers. Kokoro has its own real browser inference and timeline-import test.
+- **Not yet integrated:** Qwen3-TTS Base/VoiceDesign, RVC conversion, user-uploaded checkpoint packs, named archetype presets and Yoruba/Igbo voice support. No named actor or fictional-character clones are shipped. Use original descriptions or user-provided voice packs only when the source recordings and intended use are authorised.
+- **Timing limitation:** markers are sentence-level only; they are not phoneme, viseme or mouth-shape alignment.
