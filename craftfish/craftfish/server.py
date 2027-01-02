@@ -240,7 +240,6 @@ def main() -> None:
     if transport == "http":
         host = os.getenv("CRAFTFISH_MCP_HOST", "127.0.0.1")
         port = int(os.getenv("CRAFTFISH_MCP_PORT", "8000"))
-        is_loopback = host in {"127.0.0.1", "localhost", "::1"}
         if not PUBLIC_MODE and AUTH is None:
             raise RuntimeError(
                 "Private CraftFish HTTP requires Neon Auth OAuth or a configured HS256 JWT verifier; "
