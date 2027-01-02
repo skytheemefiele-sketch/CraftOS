@@ -16,7 +16,7 @@ This addendum supersedes the 25 December release-checkpoint date above for platf
 
 ### Release truth
 
-CraftOS is not complete or publicly launch-cleared. The core editor and several AI/voice/visual tools are implemented and CI-verified, but production-ready AI image editing, native editable AI project import beyond the existing vector patch contract, full video generation, robust authenticated remote CraftFish browser automation, and final device/security acceptance remain open. Report each capability as implemented, integrated, tested, deployed, or candidate separately.
+CraftOS is not complete or publicly launch-cleared. The core editor and several AI/voice/visual tools are implemented and CI-verified, but reference-based AI image editing/inpainting, multi-frame and hybrid AI project output beyond the current single-frame native-raster illustration patch, full video generation, robust authenticated remote CraftFish browser automation, and final device/security acceptance remain open. Report each capability as implemented, integrated, tested, deployed, or candidate separately.
 
 ## Current release checkpoint — 25 December 2026
 
