@@ -40,7 +40,7 @@ Every asset needs source URI, licence, attribution, SHA-256, allowed uses, split
 
 ## Current CraftOS implementation boundary
 
-PR #8 has task/job/character/scene/patch contracts, AI Studio UI, authenticated job creation/poll/cancel, billing guards, provider protocol, manifest validation and an evaluation gate. It does not include a production model provider or trained animation model. The current importer only accepts native-vector patches and vector cels; native-raster/hybrid are reserved in the type union but rejected by validation/import. Raster-only output must remain preview/reference-only until native raster cel support exists.
+PR #8 has task/job/character/scene/patch contracts, AI Studio UI, authenticated job creation/poll/cancel, billing guards, provider protocol, manifest validation and an evaluation gate. It does not include a production model provider or trained animation model. The AI patch contract and importer support `native-vector` and `native-raster` cels, including bounded base64 PNG/JPEG/WebP raster payloads. Pollinations Classic currently emits a single-frame `native-raster` illustration layer (up to the provider's 768×768 area limit) and the patch engine validates/applies it as an editable raster cel. This is not reference-image editing/inpainting, component editing, a multi-frame sequence, or a mixed vector/raster hybrid pipeline; those outputs must not be advertised as supported until a provider and end-to-end tests exist.
 
 ## References
 
