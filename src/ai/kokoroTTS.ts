@@ -1,3 +1,5 @@
+import type { TextSplitterStream as KokoroTextSplitterStream } from 'kokoro-js';
+
 export type KokoroBackend = 'wasm';
 export type KokoroVoice = 'af_heart' | 'af_bella' | 'af_nicole' | 'am_michael' | 'am_fenrir' | 'bf_emma' | 'bm_george';
 
@@ -17,7 +19,7 @@ const MAX_DIALOGUE_CHARACTERS=1200;
 
 type KokoroAudio={audio:Float32Array; sampling_rate:number};
 type KokoroStreamChunk={text:string;phonemes:string;audio:KokoroAudio};
-type KokoroSplitter={push:(...chunks:string[])=>void;close:()=>void};
+type KokoroSplitter=KokoroTextSplitterStream;
 type KokoroInstance={stream:(text:KokoroSplitter,options:{voice:string;speed:number})=>AsyncIterable<KokoroStreamChunk>};
 type KokoroModule={KokoroTTS:{from_pretrained:(model:string,options:Record<string,unknown>)=>Promise<KokoroInstance>};TextSplitterStream:new()=>KokoroSplitter};
 
